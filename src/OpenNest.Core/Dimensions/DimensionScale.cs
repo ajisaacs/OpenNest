@@ -35,7 +35,7 @@ namespace OpenNest.Dimensions
         /// <summary>
         /// How many times its dimensioned size the geometry is drawn, and would be cut.
         /// </summary>
-        public string DrawnSize => Format(1 / Ratio);
+        public string DrawnSize => DrawnSizeOf(Ratio);
 
         /// <summary>
         /// Whether it is millimeters dimensioned on inch geometry, or the reverse: the same size
@@ -62,6 +62,8 @@ namespace OpenNest.Dimensions
                 .OrderByDescending(scale => scale.Count)
                 .ThenBy(scale => scale.Ratio)
                 .ToList();
+
+        internal static string DrawnSizeOf(double ratio) => Format(1 / ratio);
 
         internal static string LabelOf(double ratio) =>
             ratio > 1 ? $"1:{Format(ratio)}" : $"{Format(1 / ratio)}:1";

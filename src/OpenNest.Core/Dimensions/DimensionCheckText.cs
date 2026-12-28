@@ -15,9 +15,9 @@ namespace OpenNest.Dimensions
             var status = finding.Status switch
             {
                 DimensionStatus.Matches when finding.Scale is { } scale =>
-                    $"Matches at {DimensionScale.LabelOf(scale)}",
+                    $"{DrawnSize(scale)} size (drawn at {DimensionScale.LabelOf(scale)})",
                 DimensionStatus.Matches => "Matches",
-                DimensionStatus.Differs => "Differs",
+                DimensionStatus.Differs => $"Differs{AtScale(finding)}",
                 DimensionStatus.NotToScale => "Not to scale",
                 DimensionStatus.Shortened => "View is shortened with break lines",
                 _ => $"Not verified: {finding.Reason}",
@@ -26,12 +26,30 @@ namespace OpenNest.Dimensions
         }
 
         /// <summary>
-        /// The one line for a scale: what the views are drawn at and what cutting them as
-        /// drawn would give.
+        /// The one line for a scale: what cutting its views as drawn would give, and how to
+        /// make them full size.
         /// </summary>
         public static string Status(DimensionScale scale) =>
-            $"Drawn at {scale.Label}: cut as drawn, the part would be {scale.DrawnSize} times "
-            + "its dimensioned size";
+            $"Drawn at {scale.Label}, so it would be cut at {DrawnSize(scale.Ratio).ToLowerInvariant()} "
+            + "size. Use Tools > Scale... to make it full size";
+
+        // "Half", "Double" or "0.25 times": what is drawn against the size its dimensions state.
+        private static string DrawnSize(double scale) =>
+            DimensionScale.LabelOf(scale) switch
+            {
+                "1:2" => "Half",
+                "2:1" => "Double",
+                _ => $"{DimensionScale.DrawnSizeOf(scale)} times",
+            };
+
+        // The size drawn is listed beside what the drawing says. When the file states a scale
+        // for the dimension, it is compared at that scale instead.
+        private static string AtScale(DimensionFinding finding) =>
+            finding is { Drawn: { } drawn, Measured: { } measured }
+            && drawn > 0
+            && DimensionScale.IsScale(measured / drawn)
+                ? $": {finding.MeasuredText} at {DimensionScale.LabelOf(measured / drawn)}"
+                : "";
 
         /// <summary>"6 dimensions", how many are drawn to a scale.</summary>
         public static string Counted(DimensionScale scale) =>

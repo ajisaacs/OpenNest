@@ -78,11 +78,11 @@ public class CadConverterDimensionCheckTests
         Assert.Equal(
             new[]
             {
-                ("3 dimensions", "", "Drawn at 2:1: cut as drawn, the part would be 2 times its dimensioned size"),
+                ("3 dimensions", "", "Drawn at 2:1, so it would be cut at double size. Use Tools > Scale... to make it full size"),
                 ("3.50", "6.000", "Differs"),
-                ("5.00", "5.000", "Matches at 2:1"),
-                ("5.00", "5.000", "Matches at 2:1"),
-                ("3.00", "3.000", "Matches at 2:1"),
+                ("5.00", "10.000", "Double size (drawn at 2:1)"),
+                ("5.00", "10.000", "Double size (drawn at 2:1)"),
+                ("3.00", "6.000", "Double size (drawn at 2:1)"),
             },
             grid.Rows.Cast<DataGridViewRow>().Select(r =>
                 (r.Cells[0].Value!.ToString()!, r.Cells[1].Value!.ToString()!, r.Cells[2].Value!.ToString()!)));

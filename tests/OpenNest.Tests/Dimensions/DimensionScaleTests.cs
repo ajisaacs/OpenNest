@@ -382,7 +382,7 @@ public class DimensionScaleTests
         var scale = Assert.Single(result.Scales);
 
         Assert.Equal(
-            "Drawn at 2:1: cut as drawn, the part would be 2 times its dimensioned size",
+            "Drawn at 2:1, so it would be cut at double size. Use Tools > Scale... to make it full size",
             DimensionCheckText.Status(scale));
         Assert.Equal("3 dimensions", DimensionCheckText.Counted(scale));
         Assert.Equal("1 dimension differs, drawn at 2:1", DimensionCheckText.Flagged(result));

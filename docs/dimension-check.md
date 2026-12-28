@@ -3,7 +3,8 @@
 A customer drawing carries its own dimensions, and the text on one can disagree with the
 geometry under it: a value typed over the measurement, or a view marked not to scale. OpenNest
 cuts the geometry, so the CAD Converter compares the two when a DXF or DWG is added and says
-where they differ. It only reports: nothing in the drawing, its entities or its program changes.
+where they differ. The check itself changes nothing; its result decides whether a part is
+[brought to full size](scale-and-flip.md#automatic-scaling).
 
 ## What is read
 
@@ -124,7 +125,8 @@ the comparison.
 Geometry drawn at half size is cut at half size, whatever its dimensions say, so a scale flags
 the drawing like a differing dimension does. A dimension's scale is the dimensioned size over
 the drawn size (`DimensionFinding.Scale`, null at full size). A dimension drawn to a scale has
-the status Matches, and its `Measured` is the geometry at that scale, not as drawn. The scale
+the status Matches, its `Measured` is the geometry at that scale, and its `Drawn` the size it
+is and would be cut. The scale
 comes from one of two places:
 
 - **Stated:** the linear scale factor of the dimension or its style is not 1 and the dimension matches at
@@ -161,8 +163,8 @@ are grouped.
 largest group first, written as a drafter writes it (`1:2` for half size, `2:1` for double,
 four figures, never an exponent). `Issues` counts each differing dimension and each scale;
 a drawing is
-flagged when it is above zero. Which view is the part is not known until the part is
-extracted, so a full-size part beside a scaled detail is flagged too.
+flagged when it is above zero. A full-size part beside a scaled detail is flagged until the part
+is picked; `DimensionCheckResult.On` then leaves only the dimensions on it.
 
 [Scale...](scale-and-flip.md#scaling-and-the-dimension-check) resizes the drawing and compares the
 same measurements at its new size.
@@ -182,11 +184,12 @@ means nothing was checked, and the summary says so in words (`DimensionCheckText
   (`2 dimensions differ, drawn at 1:2`), so color is not the only cue.
 - **Check Dims...** in the bottom bar opens the **Dimension Check** window beside the view. It
   turns red and reads `Check Dims (N)` for a file with N issues.
-- The window gives each scale one line in red (`6 dimensions`, `Drawn at 1:2: cut as drawn, the
-  part would be 0.5 times its dimensioned size`). Every dimension follows, those drawn to a
-  scale included: what the drawing says, what the geometry measures and the status, differing
-  ones in red, then the ones not verified, then the matches. One drawn to a scale reads
-  `Matches at 1:2`, and its measurement is at that scale.
+- The window gives each scale one line in red (`6 dimensions`, `Drawn at 1:2, so it would be cut
+  at half size. Use Tools > Scale... to make it full size`). Every dimension follows, those drawn
+  to a scale included: what the drawing says, its size in the file (`Drawn`, never a scaled
+  measurement) and the status, differing ones in red, then the ones not verified, then the
+  matches. One drawn to a scale reads `Half size (drawn at 1:2)`. A wrong value whose file states
+  a scale says what it measures at that scale: `Differs: 20.000 at 1:2`.
   Selecting a row draws what was measured over the view: the two points and the line between
   them, or a curve's center and the point on it. The dimension itself is drawn heavier.
 - The view draws each of [the file's own dimensions](dimensions.md#the-files-own-dimensions) in
@@ -197,8 +200,8 @@ means nothing was checked, and the summary says so in words (`DimensionCheckText
   shortened view says `(view shortened)`.
 - **Accept** asks before adding flagged drawings, naming each with its reason. It asks every
   time; the answer is never remembered. Cancel never asks.
-- The parts **Separate** makes each keep the whole file's findings, since each records the same
-  file. Split pieces and drawings reopened from a nest have none: the findings come from the
+- All of this goes by the part on the **Part** tab: once a view is picked, by the dimensions on it.
+- The parts **Separate** makes each keep the findings of the part they came from. Split pieces and drawings reopened from a nest have none: the findings come from the
   source file while it is in the converter and are not stored in the drawing or the `.nest`.
 
 The Avalonia desktop does not show the check yet. `DimensionCheckText` holds the wording both

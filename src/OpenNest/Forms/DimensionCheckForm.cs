@@ -10,7 +10,7 @@ namespace OpenNest.Forms
 {
     /// <summary>
     /// A small tool window listing the dimensions the current drawing's file carries: what each
-    /// says, what the geometry measures and whether they agree. Dimensions that differ come
+    /// says, the size its geometry is and whether they agree. Dimensions that differ come
     /// first, and selecting a row raises <see cref="FindingSelected"/> so the view can show what
     /// was measured.
     /// </summary>
@@ -52,7 +52,7 @@ namespace OpenNest.Forms
                 TabStop = false,
             };
             AddColumn("Says", "Drawing says", 110);
-            AddColumn("Measures", "Measures", 80);
+            AddColumn("Drawn", "Size in file", 80);
             // Wide enough for a scale's sentence; columns only ever widen to their content.
             AddColumn("Status", "Status", 430);
             GridStyle.SizeColumnsOnceToContent(grid);
@@ -113,7 +113,7 @@ namespace OpenNest.Forms
         private void AddRow(DimensionFinding finding)
         {
             var status = DimensionCheckText.Status(finding);
-            var row = AddRow(finding.Says ?? string.Empty, finding.MeasuredText, status);
+            var row = AddRow(finding.Says ?? string.Empty, finding.DrawnText, status);
             row.DefaultCellStyle.ForeColor = DimensionCheckColors.InList(finding);
             if (finding.IsDiscrepancy)
                 row.DefaultCellStyle.Font = flaggedFont;
@@ -126,9 +126,9 @@ namespace OpenNest.Forms
                 FlaggedStyle();
         }
 
-        private DataGridViewRow AddRow(string says, string measures, string status)
+        private DataGridViewRow AddRow(string says, string drawn, string status)
         {
-            var row = grid.Rows[grid.Rows.Add(says, measures, status)];
+            var row = grid.Rows[grid.Rows.Add(says, drawn, status)];
             row.Cells[2].ToolTipText = status;
             return row;
         }

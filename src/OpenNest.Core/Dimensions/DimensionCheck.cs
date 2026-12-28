@@ -54,6 +54,12 @@ namespace OpenNest.Dimensions
         /// </summary>
         public double? Measured { get; internal init; }
 
+        /// <summary>
+        /// What the geometry measures as it is, before any scale: the size it would be cut. Null
+        /// when its points are not on the geometry.
+        /// </summary>
+        public double? Drawn { get; internal init; }
+
         /// <summary>Why the dimension was not verified; null when it was.</summary>
         public string Reason { get; internal init; }
 
@@ -72,6 +78,9 @@ namespace OpenNest.Dimensions
         /// <summary>The measurement to three places, as OpenNest's own dimensions show.</summary>
         public string MeasuredText =>
             Measured is { } measured ? DimensionCheck.Format(measured) : string.Empty;
+
+        /// <summary><see cref="Drawn"/>, written as <see cref="MeasuredText"/> is.</summary>
+        public string DrawnText => Drawn is { } drawn ? DimensionCheck.Format(drawn) : string.Empty;
     }
 
     /// <summary>
@@ -281,13 +290,13 @@ namespace OpenNest.Dimensions
         {
             var dimension = reading.Dimension;
             if (reading.Drawn is not { } drawn)
-                return Unverified(dimension, reading.Says, reading.Reason);
+                return Unverified(reading, reading.Says, reading.Reason);
 
             var measured = drawn * reading.Scale;
             if (!dimension.IsTyped)
                 return AsDrawn(reading, measured);
             if (reading.Stated == null)
-                return Unverified(dimension, reading.Says, NotAValue, measured);
+                return Unverified(reading, reading.Says, NotAValue, measured);
 
             // Resizing can bring the value to what is drawn, but a piece of the view is missing
             // still; or leave the value the smaller one, which no missing piece explains.
@@ -311,7 +320,7 @@ namespace OpenNest.Dimensions
             var says = reading.Says ?? Format(measured);
             return DrawsWhatIsMeasured(reading, measured)
                 ? Compared(reading, says, DimensionStatus.Matches)
-                : Unverified(reading.Dimension, says, NotAsDrawn, measured);
+                : Unverified(reading, says, NotAsDrawn, measured);
         }
 
         private static bool DrawsWhatIsMeasured(DimensionReading reading, double measured)
@@ -483,6 +492,7 @@ namespace OpenNest.Dimensions
             Status = status,
             Says = says,
             Measured = reading.Measured,
+            Drawn = reading.Drawn,
             IsReference = reading.Stated?.IsReference ?? false,
             Scale = status == DimensionStatus.Matches && DimensionScale.IsScale(reading.Scale)
                 ? reading.Scale
@@ -490,16 +500,17 @@ namespace OpenNest.Dimensions
         };
 
         private static DimensionFinding Unverified(
-            SourceDimension dimension,
+            DimensionReading reading,
             string says,
             string reason,
             double? measured = null
         ) => new()
         {
-            Dimension = dimension,
+            Dimension = reading.Dimension,
             Status = DimensionStatus.NotVerified,
             Says = says,
             Measured = measured,
+            Drawn = reading.Drawn,
             Reason = reason,
         };
     }

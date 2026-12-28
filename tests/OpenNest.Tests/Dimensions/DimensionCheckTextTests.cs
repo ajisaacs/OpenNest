@@ -35,9 +35,35 @@ public class DimensionCheckTextTests
     {
         var result = Check("5.00", "5.00", "(5.00)");
 
-        Assert.Equal("Matches at 2:1", DimensionCheckText.Status(result.Findings[0]));
-        Assert.Equal("Matches at 2:1 (reference)", DimensionCheckText.Status(result.Findings[2]));
+        Assert.Equal(
+            "Double size (drawn at 2:1)", DimensionCheckText.Status(result.Findings[0]));
+        Assert.Equal(
+            "Double size (drawn at 2:1) (reference)",
+            DimensionCheckText.Status(result.Findings[2]));
+        // The size it would be cut, not the size it stands for.
+        Assert.Equal("10.000", result.Findings[0].DrawnText);
     }
+
+    private static DimensionCheckResult Stated(double scale, string text) =>
+        DimensionCheck.Run(
+            [new SourceDimension { Second = new Vector(10, 0), Text = text, Scale = scale }], Edge);
+
+    [Theory]
+    [InlineData(2, "20.00", "Half size (drawn at 1:2)", "at half size")]
+    [InlineData(4, "40.00", "0.25 times size (drawn at 1:4)", "at 0.25 times size")]
+    public void AScale_SaysTheSizeItWouldBeCut(
+        double scale, string text, string status, string warning)
+    {
+        var result = Stated(scale, text);
+
+        Assert.Equal(status, DimensionCheckText.Status(result.Findings[0]));
+        Assert.Contains(warning, DimensionCheckText.Status(Assert.Single(result.Scales)));
+    }
+
+    [Fact]
+    public void AWrongValueInAStatedScale_SaysWhatItIsAtThatScale() =>
+        Assert.Equal(
+            "Differs: 20.000 at 1:2", DimensionCheckText.Status(Stated(2, "19.00").Findings[0]));
 
     [Fact]
     public void Differing_CountsTheDimensionsThatDiffer()
