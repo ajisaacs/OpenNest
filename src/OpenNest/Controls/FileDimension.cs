@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ACadSharp;
 using ACadSharp.Entities;
+using OpenNest.Converters;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
 using OpenNest.IO;
@@ -25,6 +26,20 @@ namespace OpenNest.Controls
         /// <summary>The corners of each filled arrowhead.</summary>
         public List<List<Vector>> Fills { get; init; } = new();
         public List<CadText> Texts { get; init; } = new();
+
+        /// <summary>
+        /// The dimension once <paramref name="transform"/> has moved the drawing, with its
+        /// <paramref name="finding"/> for the new size.
+        /// </summary>
+        internal FileDimension Moved(DrawingTransform transform, DimensionFinding finding) =>
+            new FileDimension
+            {
+                Finding = finding,
+                MeasuredPoint = transform.Map(MeasuredPoint),
+                Lines = Lines.Select(transform.Map).ToList(),
+                Fills = Fills.Select(fill => fill.Select(transform.Map).ToList()).ToList(),
+                Texts = Texts.Select(text => text.Moved(transform)).ToList(),
+            };
 
         /// <summary>
         /// The dimensions a DXF or DWG shows, each with its finding in

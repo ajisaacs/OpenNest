@@ -3,7 +3,9 @@ using System.Drawing;
 using System.Linq;
 using ACadSharp.Entities;
 using OpenNest.Bending;
+using OpenNest.Converters;
 using OpenNest.Geometry;
+using OpenNest.Math;
 
 namespace OpenNest.Controls
 {
@@ -43,6 +45,48 @@ namespace OpenNest.Controls
                 StringAlignment.Near => 0f,
                 StringAlignment.Center => 0.5f,
                 _ => 1f,
+            };
+
+        /// <summary>
+        /// The text once <paramref name="transform"/> has moved the drawing. A flipped drawing's
+        /// texts cover the place they covered and still read left to right, or upward; a bend
+        /// note gives the direction seen from the other face.
+        /// </summary>
+        internal CadText Moved(DrawingTransform transform)
+        {
+            var moved = (CadText)MemberwiseClone();
+            moved.Position = transform.Map(Position);
+            moved.Height *= transform.Factor;
+            if (!transform.IsFlip)
+                return moved;
+
+            moved.Value = Bend.TurnNoteOver(Value);
+            moved.HAlign = Opposite(HAlign);
+            moved.Rotation = System.Math.IEEERemainder(-Rotation, Angle.TwoPI);
+            if (IsUpsideDown(moved.Rotation) && !IsUpsideDown(Rotation))
+                moved.TurnHalfAround();
+            return moved;
+        }
+
+        private static bool IsUpsideDown(double rotation) =>
+            PortableMath.Cos(rotation) is var along
+            && (along < -Math.Tolerance.Epsilon
+                || along < Math.Tolerance.Epsilon && PortableMath.Sin(rotation) < 0);
+
+        // A half turn about its position, aligned the other way both ways, covers the same place.
+        private void TurnHalfAround()
+        {
+            Rotation += System.Math.PI;
+            HAlign = Opposite(HAlign);
+            VAlign = Opposite(VAlign);
+        }
+
+        private static StringAlignment Opposite(StringAlignment alignment) =>
+            alignment switch
+            {
+                StringAlignment.Near => StringAlignment.Far,
+                StringAlignment.Far => StringAlignment.Near,
+                _ => alignment,
             };
 
         /// <summary>

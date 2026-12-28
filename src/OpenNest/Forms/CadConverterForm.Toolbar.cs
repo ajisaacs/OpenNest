@@ -66,11 +66,13 @@ namespace OpenNest.Forms
         private static void ShowMenu(ContextMenuStrip menu, Control button) =>
             menu.Show(button, System.Drawing.Point.Empty, ToolStripDropDownDirection.AboveRight);
 
-        // Scale and Flip hold their places in the menu until they are built.
         private void OnToolsMenuOpening(object sender, CancelEventArgs e)
         {
             var item = CurrentItem;
             mnuSplit.Enabled = item != null;
+            mnuScale.Enabled = item != null;
+            mnuFlip.Enabled = item != null;
+            mnuFlip.Checked = item is { IsFlipped: true };
             mnuSimplify.Enabled = item != null;
             mnuLabelBox.Enabled = item != null;
             mnuExport.Enabled = item != null;

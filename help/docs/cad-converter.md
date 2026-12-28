@@ -44,8 +44,9 @@ nest: what you see in the preview is what will be cut.
     [Checking the drawing's dimensions](#dimension-check). **Holes** and **Check Dims** turn
     red when there's a problem.
 8. **Tools** and **View** hold the rest.
-    - **Tools > Split...** cuts a part too big for your sheets into pieces. **Simplify...**
-      replaces runs of short lines with true arcs. **Label Box** sets where the part number
+    - **Tools > Split...** cuts a part too big for your sheets into pieces. **Scale...** makes
+      the drawing larger or smaller; see [Scale a drawing](#scale). **Flip** turns the part
+      over to cut it bottom side up; see [Flip a part](#flip). **Simplify...** replaces runs of short lines with true arcs. **Label Box** sets where the part number
       is etched; see [Part number label](#label-box). **Export...** saves the drawing, as it is
       now, to a new file. Pick the file type in the save window: DXF (R14 through 2018), DWG
       (2004 through 2018) or SVG; the save window starts on the type you picked last time. The
@@ -163,7 +164,8 @@ file.
       not to scale. Cut as drawn, the part may not be that size.
     - **Gray** isn't verified. Check it yourself.
 - When you click **Accept** with a red file in the list, OpenNest names it and asks
-  whether to add it anyway. Fix the drawing in CAD if the dimension is the size you need.
+  whether to add it anyway. Fix the drawing in CAD if the dimension is the size you need, or
+  [scale it](#scale) if the whole view is drawn at another size.
 
 The results are:
 
@@ -188,6 +190,50 @@ window says so.
 A red file isn't always wrong. A drawing with the part at full size and a detail view at
 2:1 is flagged for the detail, because OpenNest can't yet tell which view is the part.
 Check that the part itself is drawn full size before you accept it.
+
+## Scale a drawing {#scale}
+
+Use this when a file is drawn at half size, or in millimeters when the nest is in inches.
+
+1. Click **Tools > Scale...** in the bar under the preview.
+2. Pick the size:
+    - **Full size** shows when the drawing's dimensions say it's drawn to a scale, such as
+      1:2. It's already picked.
+    - **Millimeters to inches** converts a file drawn in millimeters. In a millimeter nest
+      it's **Inches to millimeters**.
+    - **Multiply by** takes any number: `2` doubles the drawing, `0.5` or `1/2` halves it.
+3. Check **New size**, then click **Scale**.
+
+Everything on the drawing is resized with it: holes, bend lines, notes and dimensions. The
+tabs of breakoffs and tabbed cutouts keep their width.
+
+[Check Dims](#dimension-check) compares the dimensions with the new size straight away, so a
+half-size drawing scaled by 2 turns from red to clear, and a full-size one scaled by mistake
+turns red. After a change of units the check still reads in the file's own units, unless its
+dimensions were already in the nest's.
+
+The whole drawing is scaled by one number. If the file has other views or a border, use
+[Extract Part](#extract-part) first.
+
+## Flip a part to cut it bottom side up {#flip}
+
+Click **Tools > Flip** to turn the part over, left to right, so the side that faced up is face
+down on the machine. Use it on signs and on formed parts, or any other part, when the good side
+should be down or a bend's marks should be on the other side. **Flip** is checked in the menu
+while the part is flipped; click it again to turn the part back.
+
+- Up bends become down bends, and down bends become up, in the bend list and in their notes.
+  OpenNest etches marks on up bends, so those move to the bends that are up now.
+- Notes and dimensions move with the part but still read normally.
+- Other etched lines end up on the back of the part and read backward there. OpenNest tells
+  you when there are any; [exclude](#entities) them if you don't want them.
+- The list on the left says **flipped**, and so does the [part printout](nest-settings.md).
+
+To cut some copies each way up, add the file twice and flip one of them.
+
+A drawing already in a nest can be scaled or flipped too: right-click it in the **Drawings**
+list and choose **Open in CAD Converter...**. Its parts change on every plate when you click **Accept**,
+so check their spacing and plan the cutting again.
 
 ## Hole table {#hole-table}
 
@@ -318,8 +364,8 @@ Check the result before accepting:
   dimensions it can read, no closed outline, or nothing drawn outside the part. It can also
   mean the border was taken for the part; untick the border's layer under **Layers** and the
   button appears. Otherwise exclude what you don't want by hand.
-- A part drawn at half size is kept at half size. See
-  [Checking the drawing's dimensions](#dimension-check).
+- A part drawn at half size is kept at half size. Keep the part first, then
+  [scale it](#scale).
 
 ## Files with several parts {#separate}
 

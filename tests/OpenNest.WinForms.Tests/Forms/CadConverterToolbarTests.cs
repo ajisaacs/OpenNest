@@ -66,7 +66,7 @@ public class CadConverterToolbarTests
     });
 
     [Fact]
-    public void Tools_OffersWhatTheDrawingAllows_AndHoldsPlacesForScaleAndFlip() => WithDrawings(form =>
+    public void Tools_OffersWhatTheDrawingAllows() => WithDrawings(form =>
     {
         OpenTools(form);
         Assert.True(Item(form, "mnuSplit").Enabled);
@@ -74,8 +74,9 @@ public class CadConverterToolbarTests
         Assert.True(Item(form, "mnuExport").Enabled);
         Assert.True(Item(form, "mnuFindLabelBox").Enabled);
         Assert.False(Item(form, "mnuRemoveLabelBox").Enabled);
-        Assert.False(Item(form, "mnuScale").Enabled);
-        Assert.False(Item(form, "mnuFlip").Enabled);
+        Assert.True(Item(form, "mnuScale").Enabled);
+        Assert.True(Item(form, "mnuFlip").Enabled);
+        Assert.False(Item(form, "mnuFlip").Checked);
 
         Item(form, "mnuFindLabelBox").PerformClick();
         OpenTools(form);

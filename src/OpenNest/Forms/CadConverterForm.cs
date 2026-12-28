@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using OpenNest.Bending;
 using OpenNest.Breakoffs;
 using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Controls;
 using OpenNest.Converters;
 using OpenNest.Dimensions;
@@ -229,6 +230,11 @@ namespace OpenNest.Forms
             }
 
             LoadItem(item);
+            ReloadProgram();
+        }
+
+        private void ReloadProgram()
+        {
             staleProgram = true;
             if (viewTabs.SelectedTab == tabProgram)
                 LoadProgramTab();
@@ -493,7 +499,7 @@ namespace OpenNest.Forms
                 pgm.Offset(-originOffset);
             }
 
-            var drawing = new Drawing(item.Name, pgm);
+            var drawing = new Drawing(item.Name, pgm) { IsFlipped = item.IsFlipped };
             drawing.Bends = item
                 .Bends.Select(b => new Bend
                 {
@@ -550,6 +556,7 @@ namespace OpenNest.Forms
                     Quantity = item.Quantity,
                     Customer = item.Customer,
                     Bends = splitDrawing.Bends ?? new List<Bend>(),
+                    IsFlipped = splitDrawing.IsFlipped,
                     Bounds = result.Entities.GetBoundingBox(),
                     EntityCount = result.Entities.Count,
                 };
@@ -1542,6 +1549,8 @@ namespace OpenNest.Forms
                     TabbedCutouts = drawing.TabbedCutouts?.Select(c => c.Clone()).ToList() ?? new List<TabbedCutout>(),
                     Dimensions = drawing.Dimensions?.Select(d => d.Clone()).ToList() ?? new List<DrawingDimension>(),
                     LabelBox = drawing.LabelBox?.Clone(),
+                    IsFlipped = drawing.IsFlipped,
+                    CutPins = drawing.CutPins ?? new List<ContourCutPin>(),
                     SuppressedEntityIds =
                         drawing.SuppressedEntityIds.Count > 0
                             ? new HashSet<Guid>(drawing.SuppressedEntityIds)
@@ -1601,6 +1610,9 @@ namespace OpenNest.Forms
                     item.LabelBox
                 );
 
+                drawing.IsFlipped = item.IsFlipped;
+                if (item.CutPins != null)
+                    drawing.CutPins = item.CutPins;
                 drawings.Add(drawing);
 
                 Thread.Sleep(20);
@@ -1608,6 +1620,13 @@ namespace OpenNest.Forms
 
             return drawings;
         }
+
+        /// <summary>
+        /// The cut pins of the drawing named <paramref name="name"/>, moved with it; null when it
+        /// was read from a file, which says nothing about them.
+        /// </summary>
+        internal List<ContourCutPin> CutPinsOf(string name) =>
+            fileList.Items.FirstOrDefault(item => item.Name == name)?.CutPins;
 
         #endregion
 

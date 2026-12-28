@@ -454,15 +454,15 @@ namespace OpenNest.Forms
             // 
             mnuScale.Name = "mnuScale";
             mnuScale.Text = "Scale...";
-            mnuScale.Enabled = false;
-            mnuScale.ToolTipText = "Not available yet";
+            mnuScale.ToolTipText = "Make the drawing larger or smaller; its dimensions are checked at the new size";
+            mnuScale.Click += OnScaleClicked;
             // 
             // mnuFlip
             // 
             mnuFlip.Name = "mnuFlip";
             mnuFlip.Text = "Flip";
-            mnuFlip.Enabled = false;
-            mnuFlip.ToolTipText = "Not available yet";
+            mnuFlip.ToolTipText = "Turn the part over so it is cut bottom side up: up bends become down bends";
+            mnuFlip.Click += OnFlipClicked;
             // 
             // mnuSimplify
             // 

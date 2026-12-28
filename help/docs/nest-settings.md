@@ -205,7 +205,8 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   and bend lengths. Bend lines in a straight line with the same direction, angle and
   radius, such as one line split by a notch, count as one bend. A bend's length leaves
   out any notch or hole it crosses; when that makes it shorter than the bend from end
-  to end, the full span follows in parentheses.
+  to end, the full span follows in parentheses. A part
+  [flipped in the CAD Converter](cad-converter.md#flip) gets a **Cut bottom side up.** note.
   Choose which bend angle the labels show under **Tools > Options > Printout bend
   angle**. To
   print one part, right-click it in the drawing list and choose **View Part

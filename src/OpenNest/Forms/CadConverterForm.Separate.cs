@@ -258,6 +258,8 @@ namespace OpenNest.Forms
 
             var entities = item.Entities.Where(Owns).ToList();
             var ids = entities.Select(e => e.Id).ToHashSet();
+            // Marks a flip took away, which come back when the part is flipped back.
+            var etch = (item.Bends ?? []).SelectMany(bend => bend.EtchIds ?? []).ToHashSet();
             bool OwnsIds(IEnumerable<Guid> edgeIds) => edgeIds.Any(ids.Contains);
 
             return new FileListItem
@@ -268,6 +270,13 @@ namespace OpenNest.Forms
                 Path = item.Path,
                 // Every part records the same file, so each carries the file's findings.
                 DimensionFindings = item.DimensionFindings,
+                IsFlipped = item.IsFlipped,
+                HidesBendEtch = item.HidesBendEtch,
+                ExcludesBendEtch = item.ExcludesBendEtch,
+                CutPins = item.CutPins?
+                    .Where(pin =>
+                        NearestTo(item.Entities, pin.Point) is { } contour && Owns(contour))
+                    .ToList(),
                 Entities = entities,
                 OriginalEntities = item.OriginalEntities?.Where(Owns).ToList(),
                 RawEntities = item.RawEntities?.Where(Owns).ToList(),
@@ -281,7 +290,9 @@ namespace OpenNest.Forms
                 Dimensions = item.Dimensions.Where(d => ids.Contains(d.EntityId)
                     && (d.ToEntityId == Guid.Empty || ids.Contains(d.ToEntityId))).ToList(),
                 SuppressedEntityIds = item.SuppressedEntityIds?.Where(ids.Contains).ToHashSet(),
-                ExcludedEntityIds = item.ExcludedEntityIds.Where(ids.Contains).ToHashSet(),
+                ExcludedEntityIds = item.ExcludedEntityIds
+                    .Where(id => ids.Contains(id) || etch.Contains(id))
+                    .ToHashSet(),
                 EntityRoles = item.EntityRoles.Where(r => ids.Contains(r.Key)).ToDictionary(r => r.Key, r => r.Value),
                 Bounds = entities.GetBoundingBox(),
                 EntityCount = entities.Count,

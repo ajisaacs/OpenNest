@@ -164,6 +164,9 @@ a drawing is
 flagged when it is above zero. Which view is the part is not known until the part is
 extracted, so a full-size part beside a scaled detail is flagged too.
 
+[Scale...](scale-and-flip.md#scaling-and-the-dimension-check) resizes the drawing and compares the
+same measurements at its new size.
+
 ## What a result means
 
 `DimensionCheckResult` counts `Verified`, `Differing`, `Shortened` and `NotVerified`. A drawing is

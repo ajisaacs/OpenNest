@@ -142,5 +142,6 @@ The dimension check still lists the whole file's dimensions after a part is kept
 - Only the CAD Converter brings a block in. Every other import (BOM, library, console, MCP)
   leaves it out and passes on the warning.
 - A drawing of many small blocks, such as a wiring diagram's symbols, is offered one of them.
-- A view drawn to a scale is extracted at its drawn size; the dimension check flags the scale.
+- A view drawn to a scale is extracted at its drawn size; the dimension check flags the scale,
+  and [Scale...](scale-and-flip.md) resizes it.
 - Avalonia does not offer it yet.

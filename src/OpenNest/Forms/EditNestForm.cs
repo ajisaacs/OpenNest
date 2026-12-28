@@ -1909,7 +1909,8 @@ namespace OpenNest.Forms
             {
                 if (newByName.TryGetValue(existing.Name, out var updated))
                 {
-                    CadImporter.ApplyEdit(existing, updated);
+                    CadImporter.ApplyEdit(
+                        existing, updated, converter.CutPinsOf(updated.Name));
                     newByName.Remove(existing.Name);
                 }
                 else

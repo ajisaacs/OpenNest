@@ -35,6 +35,25 @@ namespace OpenNest.Controls
 
         /// <summary>Where the part number label would be etched, in the entities' frame; null when none is set.</summary>
         public Labels.LabelBox LabelBox { get; set; }
+
+        /// <summary>
+        /// True when the part has been turned over, to be cut bottom side up; everything here is
+        /// already turned over.
+        /// </summary>
+        public bool IsFlipped { get; set; }
+
+        /// <summary>
+        /// True when a filter hid all the bend marks it last had, so ones made later are hidden.
+        /// </summary>
+        public bool HidesBendEtch { get; set; }
+
+        /// <summary>
+        /// True when the user excluded all the bend marks it last had, so ones made later are too.
+        /// </summary>
+        public bool ExcludesBendEtch { get; set; }
+
+        /// <summary>The drawing's cut pins, in the entities' frame; null for a file.</summary>
+        public List<CNC.CuttingStrategy.ContourCutPin> CutPins { get; set; }
         public HashSet<Guid> SuppressedEntityIds { get; set; }
 
         /// <summary>Entities the user excluded one by one; they stay excluded whatever the filters show.</summary>
@@ -184,6 +203,13 @@ namespace OpenNest.Controls
             Invalidate();
         }
 
+        /// <summary>Shows a change to an item already in the list.</summary>
+        public void RefreshItems()
+        {
+            UpdateScrollBar();
+            Invalidate();
+        }
+
         public void RemoveAt(int index)
         {
             items.RemoveAt(index);
@@ -283,7 +309,7 @@ namespace OpenNest.Controls
         /// <summary>
         /// A row's second line: the part's size and its entity count. A flagged row first says
         /// what its dimensions disagree with the geometry about, so the reason is in words too
-        /// and stays in view in a narrow list.
+        /// and stays in view in a narrow list. A flipped part says so next.
         /// </summary>
         internal static string DetailText(FileListItem item)
         {
@@ -291,6 +317,8 @@ namespace OpenNest.Controls
             var detail = bounds != null
                 ? $"{bounds.Width:0.#} x {bounds.Length:0.#} — {item.EntityCount} entities"
                 : $"{item.EntityCount} entities";
+            if (item.IsFlipped)
+                detail = $"flipped — {detail}";
             var flagged = DimensionCheckText.Flagged(item.DimensionFindings);
             return flagged == null ? detail : $"{flagged} — {detail}";
         }
