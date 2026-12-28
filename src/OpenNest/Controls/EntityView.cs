@@ -430,19 +430,22 @@ namespace OpenNest.Controls
         private static bool IsOnText(Vector point, CadText text, double tolerance)
         {
             var fromAnchor = (point - text.Position).Rotate(-text.Rotation);
-            var width = text.Height * text.Value.Length * 0.6;
-            var left = -width * ShareBefore(text.HAlign);
-            var top = text.Height * ShareBefore(text.VAlign);
+            var lines = text.Lines;
+            var width = text.Height * lines.Max(line => line.Length) * 0.6;
+            var height = text.Height + (lines.Length - 1) * text.LineSpacing;
+            var left = -width * CadText.ShareBefore(text.HAlign);
+            var top = height * CadText.ShareBefore(text.VAlign);
             return fromAnchor.X >= left - tolerance
                 && fromAnchor.X <= left + width + tolerance
-                && fromAnchor.Y >= top - text.Height - tolerance
+                && fromAnchor.Y >= top - height - tolerance
                 && fromAnchor.Y <= top + tolerance;
         }
 
         private void ShowTextContextMenu(CadText text, Point location)
         {
             var menu = new ContextMenuStrip();
-            var item = menu.Items.Add($"Convert \"{text.Value}\" to Geometry");
+            var value = string.Join(' ', text.Lines);
+            var item = menu.Items.Add($"Convert \"{value}\" to Geometry");
             item.Click += (s, e) => TextConvertRequested?.Invoke(this, text);
             menu.Show(this, location);
         }
@@ -663,33 +666,38 @@ namespace OpenNest.Controls
                 LineAlignment = text.VAlign,
             };
             using var font = new Font("Segoe UI", fontSize, GraphicsUnit.Pixel);
-            g.DrawString(text.Value, font, brush, 0, 0, format);
+            var lines = text.Lines;
+            var spacing = LengthWorldToGui(text.LineSpacing);
+            g.TranslateTransform(
+                0, -spacing * (lines.Length - 1) * CadText.ShareBefore(text.VAlign));
+            foreach (var line in lines)
+            {
+                g.DrawString(line, font, brush, 0, 0, format);
+                g.TranslateTransform(0, spacing);
+            }
+
             if (remark != null)
-                DrawRemark(g, text, brush, font, format, remark);
+            {
+                g.TranslateTransform(0, -spacing);
+                DrawRemark(g, lines[^1], brush, font, format, remark);
+            }
+
             g.Restore(state);
         }
 
-        // On the view's own background, since the dimension's line often runs on past its value.
+        // After a text's last line, on the view's own background, since the dimension's line
+        // often runs on past its value.
         private void DrawRemark(
-            Graphics g, CadText text, Brush brush, Font font, StringFormat format, string remark)
+            Graphics g, string line, Brush brush, Font font, StringFormat format, string remark)
         {
-            var value = g.MeasureString(text.Value, font, PointF.Empty, format);
+            var value = g.MeasureString(line, font, PointF.Empty, format);
             var size = g.MeasureString(remark, font);
-            var right = value.Width * (1 - ShareBefore(text.HAlign));
-            var bottom = value.Height * (1 - ShareBefore(text.VAlign));
+            var right = value.Width * (1 - CadText.ShareBefore(format.Alignment));
+            var bottom = value.Height * (1 - CadText.ShareBefore(format.LineAlignment));
             var box = new RectangleF(new PointF(right, bottom - size.Height), size);
             g.FillRectangle(labelBackBrush, box);
             g.DrawString(remark, font, brush, box.Location);
         }
-
-        // How much of a text lies before the point it is aligned to.
-        private static float ShareBefore(StringAlignment alignment) =>
-            alignment switch
-            {
-                StringAlignment.Near => 0f,
-                StringAlignment.Center => 0.5f,
-                _ => 1f,
-            };
 
         private void DrawPoint(Graphics g, Vector pt, Pen pen)
         {

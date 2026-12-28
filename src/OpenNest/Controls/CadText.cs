@@ -28,6 +28,23 @@ namespace OpenNest.Controls
         public StringAlignment HAlign { get; set; }
         public StringAlignment VAlign { get; set; }
 
+        /// <summary>The text's lines, top to bottom.</summary>
+        internal string[] Lines => (Value ?? string.Empty).Split('\n');
+
+        /// <summary>From one line to the next: five thirds of the height, as in CAD.</summary>
+        internal double LineSpacing => Height * 5 / 3;
+
+        /// <summary>
+        /// How much of a text lies before the point it is aligned to: left of it, or above it.
+        /// </summary>
+        internal static float ShareBefore(StringAlignment alignment) =>
+            alignment switch
+            {
+                StringAlignment.Near => 0f,
+                StringAlignment.Center => 0.5f,
+                _ => 1f,
+            };
+
         /// <summary>
         /// The text as the file places it, showing <paramref name="value"/>: its own value with
         /// the formatting codes taken out.

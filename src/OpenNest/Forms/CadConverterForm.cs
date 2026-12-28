@@ -23,12 +23,6 @@ namespace OpenNest.Forms
 {
     public partial class CadConverterForm : Form
     {
-        private static readonly Regex MTextFormattingPattern = new(
-            @"\\[A-Za-z][^;]*;",
-            RegexOptions.None,
-            TimeSpan.FromSeconds(1)
-        );
-
         private SimplifierViewerForm simplifierViewer;
         private bool staleProgram = true;
 
@@ -1201,31 +1195,7 @@ namespace OpenNest.Forms
                 IsVisible = true,
             };
 
-            var entities = font.RenderText(text.Value, text.Height, Geometry.Vector.Zero, layer);
-            if (entities.Count > 0)
-            {
-                var box = entities.GetBoundingBox();
-                var shiftX = text.HAlign switch
-                {
-                    System.Drawing.StringAlignment.Center => text.Position.X
-                        - (box.Left + box.Right) / 2,
-                    System.Drawing.StringAlignment.Far => text.Position.X - box.Right,
-                    _ => text.Position.X - box.Left,
-                };
-                var shiftY = text.VAlign switch
-                {
-                    System.Drawing.StringAlignment.Center => text.Position.Y
-                        - (box.Top + box.Bottom) / 2,
-                    System.Drawing.StringAlignment.Near => text.Position.Y - box.Top,
-                    _ => text.Position.Y - box.Bottom,
-                };
-                var shift = new Geometry.Vector(shiftX, shiftY);
-                foreach (var e in entities)
-                {
-                    e.Offset(shift);
-                    e.Rotate(text.Rotation, text.Position);
-                }
-            }
+            var entities = TextEngraving.Render(font, text, layer);
             if (entities.Count == 0)
             {
                 MessageBox.Show(
@@ -1826,12 +1796,11 @@ namespace OpenNest.Forms
                 switch (entity)
                 {
                     case ACadSharp.Entities.MText mtext:
-                        texts.Add(CadText.From(
-                            mtext, ReplaceControlCodes(StripMTextFormatting(mtext.Value))));
+                        texts.Add(CadText.From(mtext, StripMTextFormatting(mtext.Value)));
                         break;
 
                     case ACadSharp.Entities.TextEntity text:
-                        texts.Add(CadText.From(text, ReplaceControlCodes(text.Value)));
+                        texts.Add(CadText.From(text, DrawingText.FromText(text.Value)));
                         break;
                 }
             }
@@ -1839,27 +1808,7 @@ namespace OpenNest.Forms
             return texts;
         }
 
-        internal virtual string StripMTextFormatting(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return text;
-            var result = MTextFormattingPattern.Replace(text, "");
-            result = result.Replace("{", "").Replace("}", "");
-            return result.Trim();
-        }
-
-        private static string ReplaceControlCodes(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return text;
-            return text.Replace("%%p", "±")
-                .Replace("%%P", "±")
-                .Replace("%%d", "°")
-                .Replace("%%D", "°")
-                .Replace("%%c", "⌀")
-                .Replace("%%C", "⌀")
-                .Replace("%%%", "%");
-        }
+        internal virtual string StripMTextFormatting(string text) => DrawingText.FromMText(text);
 
         private void filterPanel_Paint(object sender, PaintEventArgs e) { }
     }

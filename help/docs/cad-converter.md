@@ -66,7 +66,8 @@ they're for.
 
 Text in the file isn't cut. To engrave it, right-click the text and choose
 **Convert "…" to Geometry**; OpenNest asks for an engraving font (`.CHR`) the first
-time. The engraving goes where the preview shows the text, turned the same way.
+time. The engraving goes where the preview shows the text, turned the same way and with
+the same lines.
 
 ## Dimensions {#dimensions}
 

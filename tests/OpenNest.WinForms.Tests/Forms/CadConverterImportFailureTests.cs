@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.RegularExpressions;
 using ACadSharp;
 using ACadSharp.Entities;
@@ -11,15 +10,6 @@ namespace OpenNest.WinForms.Tests.Forms;
 
 public class CadConverterImportFailureTests
 {
-    [Fact]
-    public void MTextRegexHasExplicitTimeout()
-    {
-        var regex = Assert.IsType<Regex>(typeof(CadConverterForm)
-            .GetField("MTextFormattingPattern", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null));
-        Assert.Equal(TimeSpan.FromSeconds(1), regex.MatchTimeout);
-        Assert.Equal(RegexOptions.None, regex.Options);
-    }
-
     [Theory]
     [InlineData(@"{\H0.2;Label}", "Label")]
     [InlineData(@"\unterminated", @"\unterminated")]
@@ -38,8 +28,20 @@ public class CadConverterImportFailureTests
         var doc = Document(@"{\H0.2;Hole %%c}", "Angle %%d");
         doc.Entities.Add(new TextEntity { Value = "%%p %%P %%d %%D %%c %%C %%%" });
         var texts = form.ExtractTexts(doc);
-        Assert.Equal(new[] { "Hole ⌀", "Angle °", "± ± ° ° ⌀ ⌀ %" }, texts.Select(t => t.Value));
+        Assert.Equal(new[] { "Hole Ø", "Angle °", "± ± ° ° Ø Ø %" }, texts.Select(t => t.Value));
         Assert.Equal(2, form.SuccessfulMTexts);
+    });
+
+    [Fact]
+    public void Extraction_ReadsEachKindOfTextByItsOwnCodes() => ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new ImportTestForm();
+        var doc = Document(@"\LNOTE\PR 1{\S3/8;}; TYP");
+        doc.Entities.Add(new TextEntity { Value = @"%%uN:\Parts" });
+
+        Assert.Equal(
+            new[] { "NOTE\nR 1 3/8; TYP", @"N:\Parts" },
+            form.ExtractTexts(doc).Select(t => t.Value));
     });
 
     [Theory]

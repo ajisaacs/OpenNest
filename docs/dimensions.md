@@ -86,8 +86,12 @@ again, so a dimension looks as it does in CAD, typed text included.
   the dimension's layer.
 - Arrowheads kept as blocks are placed by their insert. A copied dimension is moved by its
   insertion point. Hatches are not drawn.
-- `DimensionText.Shown` turns the value's formatting codes into the text CAD shows, a stacked
-  fraction as `11 5/8` and a stacked tolerance as `+.010 -.004`.
+- `DrawingText.FromMText` turns the value's formatting codes into the text CAD shows, a stacked
+  fraction as `11 5/8` and a stacked tolerance as `+.010 -.004`. The converter reads the file's
+  notes with it too, and single-line texts with `DrawingText.FromText`, where a backslash is
+  only a backslash. A code it does not know stays in the text, so no words are lost.
+- `CadText.Lines` and `CadText.LineSpacing` place a text's lines wherever it is drawn, clicked or
+  engraved (`TextEngraving`): each starts five thirds of the text height below the last, as in CAD.
 - **Separate** gives each dimension to the part its first measured point is on. Zoom to fit
   takes them into view.
 

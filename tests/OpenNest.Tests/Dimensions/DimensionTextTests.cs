@@ -5,21 +5,6 @@ namespace OpenNest.Tests.Dimensions;
 public class DimensionTextTests
 {
     [Theory]
-    [InlineData("\\A1;1.38", "1.38")]
-    [InlineData("\\A1;11{\\H1.000000x;\\S5/8;}", "11 5/8")]
-    [InlineData("\\A1;.375\\S+.010^-.004;", ".375 +.010 -.004")]
-    [InlineData("2{\\H0.75x;\\S5/8;}{\\H0.375;\\S+1\\/8^-0;}", "2 5/8 +1/8 -0")]
-    [InlineData("\\U+22050.220", "\u00D80.220")]
-    [InlineData("90\\U+00B0", "90\u00B0")]
-    [InlineData("%%c.89", "\u00D8.89")]
-    [InlineData("{\\Fromanj.shx;5.00\\P(TYP.)}", "5.00\n(TYP.)")]
-    [InlineData("4.13 SQ", "4.13 SQ")]
-    [InlineData("", "")]
-    [InlineData(null, "")]
-    public void Shown_ReadsAsTheDrawingDoes(string raw, string expected) =>
-        Assert.Equal(expected, DimensionText.Shown(raw));
-
-    [Theory]
     [InlineData("\\A1;1.38", 1.3779, true)]
     [InlineData("\\A1;1.38", 1.3651, false)]
     [InlineData("25.08 0.987", 0.9874, true)]

@@ -52,9 +52,10 @@ namespace OpenNest.Controls
                 Texts = drawing.Texts.Select(TextOf).ToList(),
             };
 
+        // A dimension's text has the codes of an MTEXT even where it is drawn as a TEXT.
         private static CadText TextOf(ACadSharp.Entities.Entity text) =>
             text is MText mtext
-                ? CadText.From(mtext, DimensionText.Shown(mtext.Value))
-                : CadText.From((TextEntity)text, DimensionText.Shown(((TextEntity)text).Value));
+                ? CadText.From(mtext, DrawingText.FromMText(mtext.Value))
+                : CadText.From((TextEntity)text, DrawingText.FromMText(((TextEntity)text).Value));
     }
 }

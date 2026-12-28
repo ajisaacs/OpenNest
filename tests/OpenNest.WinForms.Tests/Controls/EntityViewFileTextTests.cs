@@ -42,6 +42,48 @@ public class EntityViewFileTextTests
             Assert.Equal(up, Side(drawn.Y - Middle.Y));
         });
 
+    // CAD starts each line five thirds of the height below the last.
+    [Theory]
+    [InlineData(StringAlignment.Near, 0, -5 / 3.0)]
+    [InlineData(StringAlignment.Center, 5 / 6.0, -5 / 6.0)]
+    [InlineData(StringAlignment.Far, 5 / 3.0, 0)]
+    public void EachLineOfAText_IsDrawnBelowTheLast(
+        StringAlignment vertical, double firstUp, double secondUp) => ArchUnitsTests.RunSta(() =>
+    {
+        Vector Center(string value)
+        {
+            var text = new CadText
+            {
+                Position = Middle,
+                Value = value,
+                Height = 1,
+                VAlign = vertical,
+            };
+            return CenterOfWhatIsAdded(view => view.Texts = [text]);
+        }
+
+        var alone = Center("MM");
+
+        AssertNear(new Vector(alone.X, alone.Y + firstUp), Center("MM\n"));
+        AssertNear(new Vector(alone.X, alone.Y + secondUp), Center("\nMM"));
+    });
+
+    [Fact]
+    public void RemarkOnADimension_FollowsItsLastLine() => ArchUnitsTests.RunSta(() =>
+    {
+        var text = new CadText { Position = new Vector(2, 7), Value = "5.00\nTYP", Height = 0.5 };
+        using var view = SheetView();
+
+        var remark = PixelsAdded(v => v.FileDimensions = [Checked("5.00", 1, text)])
+            .Select(p => view.PointControlToWorld(p.Place))
+            .Where(p => p.X > 4 && p.Y > 4)
+            .ToList();
+
+        // The second line starts 5/6 below the first, which is at 7.
+        Assert.NotEmpty(remark);
+        Assert.InRange(remark.Average(p => p.Y), 5.4, 6.17);
+    });
+
     [Fact]
     public void FileDimension_DrawsItsLinesArrowheadsAndValue() => ArchUnitsTests.RunSta(() =>
     {

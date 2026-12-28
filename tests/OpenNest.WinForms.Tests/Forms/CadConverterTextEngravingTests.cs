@@ -40,6 +40,24 @@ public class CadConverterTextEngravingTests
         AssertBox(
             Engrave(Text(90, horizontal, vertical)), left, bottom, left + 1, bottom + 3.5);
 
+    // A line starts five thirds of the height below the last. "LLLL" is 3.5 long and "L" 0.5.
+    [Theory]
+    [InlineData(StringAlignment.Near, StringAlignment.Near, 5, 5, 5)]
+    [InlineData(StringAlignment.Center, StringAlignment.Center, 3.25, 4.75, 5 + 4 / 3.0)]
+    [InlineData(StringAlignment.Far, StringAlignment.Far, 1.5, 4.5, 5 + 8 / 3.0)]
+    public void EachLine_IsEngravedBelowTheLastAndAlignedByItself(
+        StringAlignment horizontal, StringAlignment vertical,
+        double firstLeft, double secondLeft, double top)
+    {
+        var text = Text(0, horizontal, vertical);
+        text.Value = "LLLL\nL";
+
+        var engraved = Engrave(text).ToLookup(line => line.BoundingBox.Bottom > top - 1.5);
+
+        AssertBox(engraved[true], firstLeft, top - 1, firstLeft + 3.5, top);
+        AssertBox(engraved[false], secondLeft, top - 8 / 3.0, secondLeft + 0.5, top - 5 / 3.0);
+    }
+
     // The text's far end, or its middle when centered, and the same distance the other way.
     [Theory]
     [InlineData(0, StringAlignment.Near, 7, 5.3, 3, 5.3)]
@@ -52,17 +70,42 @@ public class CadConverterTextEngravingTests
         double onX, double onY, double offX, double offY) =>
         ArchUnitsTests.RunSta(() =>
         {
-            using var view = new EntityView { Size = new System.Drawing.Size(500, 500) };
-            view.Entities.Add(new Line(new Vector(0, 0), new Vector(10, 0)));
-            view.Entities.Add(new Line(new Vector(0, 10), new Vector(10, 10)));
-            view.CreateControl();
-            view.ZoomToFit();
+            using var view = SheetView();
             var text = Text(degrees, horizontal, StringAlignment.Far);
             view.Texts = [text];
 
             Assert.Same(text, TextAt(view, new Vector(onX, onY)));
             Assert.Null(TextAt(view, new Vector(offX, offY)));
         });
+
+    [Theory]
+    [InlineData(StringAlignment.Near, 5.3, 2.8, 5.3, 1.3)]
+    [InlineData(StringAlignment.Far, 5.3, 7.2, 5.3, 4)]
+    public void RightClick_FindsEveryLine(
+        StringAlignment vertical, double onX, double onY, double offX, double offY) =>
+        ArchUnitsTests.RunSta(() =>
+        {
+            using var view = SheetView();
+            var text = Text(0, StringAlignment.Near, vertical);
+            text.Value = "LLLL\nL";
+            view.Texts = [text];
+
+            Assert.Same(text, TextAt(view, new Vector(onX, onY)));
+            Assert.Null(TextAt(view, new Vector(offX, offY)));
+
+            // No wider than its longest line.
+            Assert.Null(TextAt(view, new Vector(8.5, onY)));
+        });
+
+    private static EntityView SheetView()
+    {
+        var view = new EntityView { Size = new System.Drawing.Size(500, 500) };
+        view.Entities.Add(new Line(new Vector(0, 0), new Vector(10, 0)));
+        view.Entities.Add(new Line(new Vector(0, 10), new Vector(10, 10)));
+        view.CreateControl();
+        view.ZoomToFit();
+        return view;
+    }
 
     private static CadText Text(
         double degrees, StringAlignment horizontal, StringAlignment vertical) => new()
@@ -80,10 +123,10 @@ public class CadConverterTextEngravingTests
             .GetMethod("HitTestText", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(view, [view.PointWorldToControl(point)]);
 
-    // Converts the text on a plain 10 x 10 part and returns the bounds of what was added.
-    private static Box Engrave(CadText text)
+    // Converts the text on a plain 10 x 10 part and returns what was added.
+    private static List<Entity> Engrave(CadText text)
     {
-        Box? added = null;
+        List<Entity> added = [];
         ArchUnitsTests.RunSta(() =>
         {
             using var form = new CadConverterForm();
@@ -99,14 +142,16 @@ public class CadConverterTextEngravingTests
                 .Invoke(form, [null, text]);
 
             Assert.Empty(item.Texts);
-            added = item.Entities.Where(e => e.Layer.Name == "ENGRAVE").GetBoundingBox();
+            added = item.Entities.Where(e => e.Layer.Name == "ENGRAVE").ToList();
             form.Close();
         });
-        return added!;
+        return added;
     }
 
-    private static void AssertBox(Box box, double left, double bottom, double right, double top)
+    private static void AssertBox(
+        IEnumerable<Entity> engraved, double left, double bottom, double right, double top)
     {
+        var box = engraved.GetBoundingBox();
         Assert.Equal(left, box.Left, 6);
         Assert.Equal(bottom, box.Bottom, 6);
         Assert.Equal(right, box.Right, 6);
