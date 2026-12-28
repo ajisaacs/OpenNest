@@ -89,6 +89,18 @@ public class OrdinateDimensionTests
         Assert.Equal(0, finding.Measured.Value, 9);
     }
 
+    // CAD starts the leader past the hole's edge, in line with its center.
+    [Fact]
+    public void HoleLocatedFromAPointInLineWithItsCenter_IsCompared()
+    {
+        var above = new Vector(3, 2.9);
+
+        Assert.Equal(
+            DimensionStatus.Matches, Check(Ordinate(Corner, above, AlongX, "3.00")).Status);
+        Assert.Equal(
+            DimensionCheck.OffGeometry, Check(Ordinate(Corner, above, AlongY, "2.00")).Reason);
+    }
+
     [Fact]
     public void FeatureOffTheGeometry_IsNotVerifiedAndNeverDiffers()
     {

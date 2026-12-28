@@ -19,7 +19,7 @@ namespace OpenNest.Dimensions
         /// The distance from the origin the file stores (<see cref="SourceDimension.First"/>),
         /// or from <paramref name="anchor"/> when the dimension's set shows another, to the
         /// feature (<see cref="SourceDimension.Second"/>) as drawn; or why it was not measured.
-        /// The feature must be on the geometry.
+        /// The feature must be on the geometry, or in line with the center of a hole.
         /// </summary>
         public static (double? Value, string Reason) Measure(
             SourceDimension dimension,
@@ -29,7 +29,7 @@ namespace OpenNest.Dimensions
         {
             if (Stored(dimension) is not { } stored)
                 return (null, DimensionCheck.TurnedAxes);
-            if (!DimensionCheck.IsOnGeometry(dimension.Second, geometry))
+            if (!DimensionCheck.IsAFeature(dimension.Second, dimension.Direction, geometry))
                 return (null, DimensionCheck.OffGeometry);
 
             return (System.Math.Abs(stored.Feature - (anchor ?? stored.Origin)), null);

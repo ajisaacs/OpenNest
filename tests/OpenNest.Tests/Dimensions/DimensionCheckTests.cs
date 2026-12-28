@@ -263,6 +263,66 @@ public class DimensionCheckTests
         Assert.Equal(0.5, finding.Measured.Value, 9);
     }
 
+    // The plate's hole is at (3, 2) with a radius of 0.75. CAD starts the line of a dimension to
+    // it short of its center mark or past the hole's edge, straight below the center.
+    private static SourceDimension HoleFromLeftEdge(Vector startsAt, string text) => new()
+    {
+        Kind = SourceDimensionKind.Linear,
+        First = new Vector(0, 0),
+        Second = startsAt,
+        Text = text,
+    };
+
+    [Theory]
+    [InlineData(3, 1.6)]
+    [InlineData(3, 1.15)]
+    [InlineData(3, 0.2)]
+    [InlineData(3, 3.8)]
+    public void HoleLocatedFromAPointInLineWithItsCenter_IsCompared(double x, double y)
+    {
+        var right = Check(HoleFromLeftEdge(new Vector(x, y), "3.00"));
+        var wrong = Check(HoleFromLeftEdge(new Vector(x, y), "3.25"));
+
+        Assert.Equal(DimensionStatus.Matches, right.Status);
+        Assert.Equal(3, right.Measured.Value, 9);
+        Assert.Equal(DimensionStatus.Differs, wrong.Status);
+    }
+
+    [Theory]
+    [InlineData(3.002, 1.15)]
+    [InlineData(3, 0.1)]
+    [InlineData(3, 3.9)]
+    public void PointBesideTheCenterLineOrFarFromTheHole_IsNotVerified(double x, double y)
+    {
+        var finding = Check(HoleFromLeftEdge(new Vector(x, y), "3.25"));
+
+        Assert.Equal(DimensionStatus.NotVerified, finding.Status);
+        Assert.Equal(DimensionCheck.OffGeometry, finding.Reason);
+    }
+
+    // Measuring up, a point below the hole is at no height of the hole's.
+    [Fact]
+    public void PointInLineTheOtherWay_IsNotVerified()
+    {
+        var height = new SourceDimension
+        {
+            Kind = SourceDimensionKind.Linear,
+            First = new Vector(0, 0),
+            Second = new Vector(3, 1.15),
+            Direction = System.Math.PI / 2,
+            Text = "2.00",
+        };
+
+        Assert.Equal(DimensionStatus.NotVerified, Check(height).Status);
+    }
+
+    [Fact]
+    public void ArcLocatedFromAPointInLineWithItsCenter_IsCompared()
+    {
+        Assert.Equal(
+            DimensionStatus.Matches, Check(HoleFromLeftEdge(new Vector(8, 1.4), "8.00")).Status);
+    }
+
     [Fact]
     public void RadialDimensionWhosePointIsOffTheCurve_IsNotVerified()
     {

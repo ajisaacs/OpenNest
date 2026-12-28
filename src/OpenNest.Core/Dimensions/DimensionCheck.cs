@@ -119,6 +119,10 @@ namespace OpenNest.Dimensions
         /// </summary>
         public const double SnapTolerance = 0.001;
 
+        // How far past a hole's edge, in radii, a line locating it may start. On customer drawings
+        // nearly all start within one; the smallest holes need a little more.
+        private const double PastEdgeInRadii = 1.5;
+
         public const string OffGeometry = "its points are not on the geometry";
         public const string NoCurve = "no circle or arc of that size is at its center";
         public const string NotAValue = "its text is a note, not a value";
@@ -234,6 +238,12 @@ namespace OpenNest.Dimensions
             switch (dimension.Kind)
             {
                 case SourceDimensionKind.Linear:
+                    if (!IsAFeature(dimension.First, dimension.Direction, geometry))
+                        return (null, OffGeometry);
+                    if (!IsAFeature(dimension.Second, dimension.Direction, geometry))
+                        return (null, OffGeometry);
+                    return (Span(dimension), null);
+
                 case SourceDimensionKind.Aligned:
                     if (!IsOnGeometry(dimension.First, geometry))
                         return (null, OffGeometry);
@@ -262,12 +272,11 @@ namespace OpenNest.Dimensions
                 return dimension.First.DistanceTo(dimension.Second);
 
             var span = dimension.Second - dimension.First;
-            var along = new Vector(
-                PortableMath.Cos(dimension.Direction),
-                PortableMath.Sin(dimension.Direction)
-            );
-            return System.Math.Abs(span.DotProduct(along));
+            return System.Math.Abs(span.DotProduct(Along(dimension.Direction)));
         }
+
+        private static Vector Along(double direction) =>
+            new(PortableMath.Cos(direction), PortableMath.Sin(direction));
 
         // A drafter often puts an aligned dimension across a slope to state the horizontal or
         // vertical distance it stands for; the geometry is right, so that is a match.
@@ -292,10 +301,31 @@ namespace OpenNest.Dimensions
                 ? System.Math.Abs(dimension.Scale)
                 : 1;
 
-        internal static bool IsOnGeometry(Vector point, IReadOnlyList<Entity> geometry) =>
+        private static bool IsOnGeometry(Vector point, IReadOnlyList<Entity> geometry) =>
             geometry.Any(entity =>
                 entity.ClosestPointTo(point).DistanceTo(point) <= SnapTolerance
                 || CenterOf(entity) is { } center && center.DistanceTo(point) <= SnapTolerance);
+
+        /// <summary>
+        /// True when a dimension measuring along <paramref name="direction"/> from
+        /// <paramref name="point"/> measures from the geometry: the point is on it, or in line
+        /// with the center of a hole or arc close by. CAD starts the line locating a hole short
+        /// of its center mark or past its edge, which leaves what is measured the same.
+        /// </summary>
+        internal static bool IsAFeature(
+            Vector point, double direction, IReadOnlyList<Entity> geometry) =>
+            IsOnGeometry(point, geometry)
+            || geometry.Any(entity => IsInLineWithCenter(point, direction, entity));
+
+        private static bool IsInLineWithCenter(Vector point, double direction, Entity entity)
+        {
+            if (CenterOf(entity) is not { } center || RadiusOf(entity) is not { } radius)
+                return false;
+
+            var offCenter = System.Math.Abs((center - point).DotProduct(Along(direction)));
+            var pastEdge = center.DistanceTo(point) - radius;
+            return offCenter <= SnapTolerance && pastEdge <= PastEdgeInRadii * radius;
+        }
 
         // The radius of the circle or arc the dimension's center and curve point both lie on.
         private static double? CurveRadius(

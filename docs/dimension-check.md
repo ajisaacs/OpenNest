@@ -36,7 +36,11 @@ read, as drawn (`CadImportResult.RawEntities`, before import cleanup), and gives
 
 - A dimension is compared only when its points are on the geometry: within
   `DimensionCheck.SnapTolerance` (0.001) of a line, arc or circle, or of a circle's or arc's
-  center. A radius or diameter needs a circle or arc at its center with the radius it points at.
+  center. A linear or ordinate dimension may also start in line with a hole's or arc's center,
+  across the direction it measures and at most one and a half radii past the edge: CAD starts
+  the line locating a hole short of its center mark or past its edge, and the size measured is
+  the same (`DimensionCheck.IsAFeature`). A radius or diameter needs a circle or arc at its
+  center with the radius it points at.
   Otherwise it is not verified; a dimension floating off the part is never called wrong.
 - Linear dimensions measure along their own direction, aligned ones the straight distance,
   radius and diameter the curve they sit on. The style's scale factor is applied, so a view
@@ -45,7 +49,8 @@ read, as drawn (`CadImportResult.RawEntities`, before import cleanup), and gives
   of a layout import reads.
 - An ordinate dimension measures how far its feature is from its datum along X or Y
   (`OrdinateMeasure`), and is then compared like a linear one; `0` at the datum itself
-  matches. Its feature must be on the geometry like any other point. The origin a file
+  matches. Its feature must be on the geometry, or in line with a hole's center, like any
+  other point. The origin a file
   stores for a set of ordinates (same axis, same stored origin) can be left anywhere once the
   values are typed over, so `OrdinateDatums` takes the set's origin from what shows it: the
   feature its `0` dimension points at, or the stored origin when a value in the set was not
