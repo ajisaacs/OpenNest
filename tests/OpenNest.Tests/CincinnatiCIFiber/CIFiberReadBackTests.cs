@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using OpenNest.CNC;
+using OpenNest.CNC.Reading;
 using OpenNest.Geometry;
 using OpenNest.Posts.CincinnatiCIFiber;
 
@@ -81,6 +82,19 @@ public class CIFiberReadBackTests
         var error = Assert.Throws<InvalidOperationException>(() => Check(nest, program.Remove(start, end - start)));
 
         Assert.Contains("has 2 cuts, not 4", error.Message);
+    }
+
+    [Fact]
+    public void ProgramThatCannotBeRead_IsRefusedWithTheReadersReason()
+    {
+        var nest = NestOf(SquareWithHole());
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => Check(nest, "( only a comment )"));
+
+        Assert.Contains(
+            "The program holds no motion: it is not a CI Fiber program. Check", error.Message);
+        Assert.IsType<PostedProgramReadException>(error.InnerException);
     }
 
     [Fact]

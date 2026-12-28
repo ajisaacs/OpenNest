@@ -13,8 +13,12 @@ Code: `src/OpenNest.Core/CNC/Reading/` (model, nest builder, comparison) and eac
 - **`IPostedProgramReader`** (Core), optional beside `IPostProcessor`. `Recognize` scores a
   file's first 8 KB from 0 to 1; `Read` parses a whole file into a `PostedProgram`. A reader never
   throws on a line it does not know: it records a warning with the line number and goes on. Only a
-  file with no motion at all fails (`PostedProgramReadException`). Understood dialect differences,
-  such as a code another program writes and this post does not, are notes, each kind once.
+  file with no motion at all, or one on which a pattern match runs out of time, fails
+  (`PostedProgramReadException`). A timeout's message names the time limit, the text, the pattern
+  and the method that ran the match (`MatchTimeouts.Describe`), and the timeout stays attached as
+  the inner exception; a start that cannot be scored in time scores 0. Understood
+  dialect differences, such as a code another program writes and this post does not, are notes,
+  each kind once.
 - **`PostedProgram`**: sheets with size and quantity, parts in cut order, and every cut with its
   pierce, sheet-absolute moves split into lead-in, cut, lead-out and scribe layers, the cutting
   condition as written, the compensation side, the restart label and whether the head is raised

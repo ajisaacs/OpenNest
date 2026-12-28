@@ -27,6 +27,15 @@ public sealed class CIFiberProgramReader
     /// <summary>The file extensions CI Fiber programs are saved with.</summary>
     public static IReadOnlyList<string> Extensions { get; } = new[] { ".cnc", ".nc" };
 
+    /// <summary>
+    /// The longest one match may take. Program lines and the start of a file that
+    /// <see cref="Recognize"/> is given match in a small fraction of it; it stops a damaged file
+    /// from stalling the read.
+    /// </summary>
+    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
+
+    private const RegexOptions AnyLineAnyCase = RegexOptions.Multiline | RegexOptions.IgnoreCase;
+
     private readonly CIFiberPostConfig _config;
 
     public CIFiberProgramReader(CIFiberPostConfig config)
@@ -37,37 +46,68 @@ public sealed class CIFiberProgramReader
     /// <summary>
     /// How sure the reader is that a file starting with <paramref name="head"/> is a CI Fiber
     /// program: the start macro call, the <c>V.E.</c> sheet values and <c>/L "</c> macro calls each
-    /// add to the score; all three give 1, none 0.
+    /// add to the score; all three give 1, none 0. A start that cannot be scored in time gives 0.
     /// </summary>
     public double Recognize(string head)
     {
         if (string.IsNullOrWhiteSpace(head))
             return 0;
 
+        try
+        {
+            return Score(head);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return 0;
+        }
+    }
+
+    private double Score(string head)
+    {
         var score = 0.0;
         var startMacro = string.IsNullOrWhiteSpace(_config.ProgramStartMacro) ? "PROGRAMSTART.NC" : _config.ProgramStartMacro.Trim();
-        if (Regex.IsMatch(head, @"^\s*L\s+" + Regex.Escape(startMacro) + @"\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase)
-            || Regex.IsMatch(head, @"^\s*L\s+PROGRAMSTART\.NC\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase))
+        if (HasLine(head, @"L\s+" + Regex.Escape(startMacro) + @"\s*$")
+            || HasLine(head, @"L\s+PROGRAMSTART\.NC\s*$"))
             score += 0.4;
-        if (Regex.IsMatch(head, @"^\s*V\.E\.(MATERIAL|THICKNESS|X_SIZE|Y_SIZE|UNIT)\s*=", RegexOptions.Multiline | RegexOptions.IgnoreCase))
+        if (HasLine(head, @"V\.E\.(MATERIAL|THICKNESS|X_SIZE|Y_SIZE|UNIT)\s*="))
             score += 0.3;
-        if (Regex.IsMatch(head, "^\\s*/\\s*L\\s*\"", RegexOptions.Multiline | RegexOptions.IgnoreCase))
+        if (HasLine(head, "/\\s*L\\s*\""))
             score += 0.3;
         return System.Math.Min(1.0, System.Math.Round(score, 6));
     }
 
+    /// <summary>
+    /// Whether a line of <paramref name="head"/> starts with <paramref name="pattern"/>, after
+    /// any indent and in either case.
+    /// </summary>
+    private static bool HasLine(string head, string pattern) =>
+        Regex.IsMatch(head, @"^\s*" + pattern, AnyLineAnyCase, MatchTimeout);
+
     /// <summary>Reads a whole program. <paramref name="sourceName"/> names it in warnings.</summary>
-    /// <exception cref="PostedProgramReadException">The file holds no motion at all.</exception>
+    /// <exception cref="PostedProgramReadException">
+    /// The file holds no motion at all, or a match on it ran out of time; the message then says
+    /// which pattern, on what text and in which method (<see cref="MatchTimeouts"/>).
+    /// </exception>
     public PostedProgram Read(TextReader text, string sourceName)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        var lines = new List<string>();
-        string line;
-        while ((line = text.ReadLine()) != null)
-            lines.Add(line);
+        try
+        {
+            var lines = new List<string>();
+            string line;
+            while ((line = text.ReadLine()) != null)
+                lines.Add(line);
 
-        return new ReadSession(_config, sourceName ?? "", lines).Run();
+            return new ReadSession(_config, sourceName ?? "", lines).Run();
+        }
+        catch (RegexMatchTimeoutException timeout)
+        {
+            var name = string.IsNullOrEmpty(sourceName) ? "The program" : sourceName;
+            throw new PostedProgramReadException(
+                $"{name} could not be read: {MatchTimeouts.Describe(timeout)}.", timeout);
+        }
     }
 
     /// <summary>A cut being read: the pierce macro up to ZHSOFF.</summary>
@@ -101,24 +141,30 @@ public sealed class CIFiberProgramReader
     {
         private const double PointTolerance = 1e-4;
 
-        private static readonly Regex Word = new(@"\G\s*([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))", RegexOptions.Compiled);
-        private static readonly Regex MacroCall = new("^L\\s*\"([^\"]*)\"$", RegexOptions.Compiled);
-        private static readonly Regex ExternalCall = new(@"^L\s+([^\s""]+)$", RegexOptions.Compiled);
-        private static readonly Regex Label = new(@"^N(\d+)\s*:$", RegexOptions.Compiled);
-        private static readonly Regex LineNumber = new(@"^N\d+(?!\d|\s*:)\s*(?=\S)", RegexOptions.Compiled);
-        private static readonly Regex Variable = new(@"^V\.E\.([A-Z0-9_]+)\s*=\s*(.*)$", RegexOptions.Compiled);
-        private static readonly Regex Parameter = new(@"^P\d+\s*=", RegexOptions.Compiled);
-        private static readonly Regex PartNumberComment = new(@"^PART\s*#\s*(\d+)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex PartNameComment = new(@"^PART\s*:\s*(.*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex PartEndComment = new(@"^PART\s+END$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex SheetComment = new(@"^SHEET\s+NUMBER\s*-\s*(\d+)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex LayoutComment = new(@"^LAYOUT\s+(\d+)\s*-\s*(\d+)\s+OF\s+(\d+)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex RunTimesComment = new(@"^RUN\s+THIS\s+PROGRAM\s+(\d+)\s+TIMES", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex RemainderComment = new(@"^COMMON\s+LINE\s+REMAINDER\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex Word = Pattern(@"\G\s*([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))");
+        private static readonly Regex MacroCall = Pattern("^L\\s*\"([^\"]*)\"$");
+        private static readonly Regex ExternalCall = Pattern(@"^L\s+([^\s""]+)$");
+        private static readonly Regex Label = Pattern(@"^N(\d+)\s*:$");
+        private static readonly Regex LineNumber = Pattern(@"^N\d+(?!\d|\s*:)\s*(?=\S)");
+        private static readonly Regex Variable = Pattern(@"^V\.E\.([A-Z0-9_]+)\s*=\s*(.*)$");
+        private static readonly Regex Parameter = Pattern(@"^P\d+\s*=");
+        private static readonly Regex PartNumberComment = AnyCase(@"^PART\s*#\s*(\d+)$");
+        private static readonly Regex PartNameComment = AnyCase(@"^PART\s*:\s*(.*)$");
+        private static readonly Regex PartEndComment = AnyCase(@"^PART\s+END$");
+        private static readonly Regex SheetComment = AnyCase(@"^SHEET\s+NUMBER\s*-\s*(\d+)$");
+        private static readonly Regex LayoutComment =
+            AnyCase(@"^LAYOUT\s+(\d+)\s*-\s*(\d+)\s+OF\s+(\d+)$");
+        private static readonly Regex RunTimesComment =
+            AnyCase(@"^RUN\s+THIS\s+PROGRAM\s+(\d+)\s+TIMES");
+        private static readonly Regex RemainderComment = AnyCase(@"^COMMON\s+LINE\s+REMAINDER\b");
         // Drawing and program file types a part comment may name; any other dot belongs to the name.
-        private static readonly Regex FileExtension = new(
-            @"\.(dxf|dwg|dwf|svg|geo|step|stp|iges|igs|sat|sldprt|ipt|par|prt|nc|cnc|nest)$",
-            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex FileExtension = AnyCase(
+            @"\.(dxf|dwg|dwf|svg|geo|step|stp|iges|igs|sat|sldprt|ipt|par|prt|nc|cnc|nest)$");
+
+        private static Regex Pattern(string pattern, RegexOptions options = RegexOptions.None) =>
+            new(pattern, RegexOptions.Compiled | options, MatchTimeout);
+
+        private static Regex AnyCase(string pattern) => Pattern(pattern, RegexOptions.IgnoreCase);
 
         private readonly CIFiberPostConfig _config;
         private readonly List<string> _lines;

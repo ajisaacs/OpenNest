@@ -68,7 +68,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             }
             catch (PostedProgramReadException ex)
             {
-                throw Refusal(ex.Message.TrimEnd('.'));
+                throw Refusal(ex.Message.TrimEnd('.'), ex);
             }
         }
 
@@ -224,8 +224,11 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         private static string Text(Vector point) => $"({point.X:0.####}, {point.Y:0.####})";
 
-        private static InvalidOperationException Refusal(string difference) =>
+        private static InvalidOperationException Refusal(
+            string difference, Exception cause = null) =>
             new("The Cincinnati CI Fiber program was not written: read back, it does not cut what the nest holds: "
-                + $"{difference}. Check the macros and codes in the post settings; if they are right, this is a fault in the post.");
+                + $"{difference}. Check the macros and codes in the post settings; "
+                + "if they are right, this is a fault in the post.",
+                cause);
     }
 }

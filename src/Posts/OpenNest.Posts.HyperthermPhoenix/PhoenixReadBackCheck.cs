@@ -40,7 +40,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
             }
             catch (FormatException ex)
             {
-                throw Refusal($"{plateName}, {ex.Message}");
+                throw Refusal($"{plateName}, {ex.Message}", ex);
             }
 
             var expected = ExpectedCuts(plate);
@@ -163,9 +163,10 @@ namespace OpenNest.Posts.HyperthermPhoenix
 
         private static string Text(Vector point) => $"({point.X:0.###}, {point.Y:0.###})";
 
-        private static InvalidOperationException Refusal(string difference) =>
+        private static InvalidOperationException Refusal(
+            string difference, Exception cause = null) =>
             new($"The {PhoenixProgramWriter.PostName} program was not written: read back, it does not cut what the "
                 + $"nest holds: {difference}. Check the values in the post settings; if they are right, this is a "
-                + "fault in the post.");
+                + "fault in the post.", cause);
     }
 }

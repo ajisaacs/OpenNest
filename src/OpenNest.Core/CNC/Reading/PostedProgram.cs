@@ -185,4 +185,7 @@ public sealed class PostedProgramReadException : Exception
 {
     public PostedProgramReadException(string message)
         : base(message) { }
+
+    public PostedProgramReadException(string message, Exception cause)
+        : base(message, cause) { }
 }

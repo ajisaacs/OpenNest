@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using OpenNest.CNC;
+using OpenNest.CNC.Reading;
 using OpenNest.Geometry;
 
 namespace OpenNest.Posts.HyperthermPhoenix
@@ -28,18 +29,27 @@ namespace OpenNest.Posts.HyperthermPhoenix
     /// <summary>
     /// Follows a program as the control would: incremental moves, torch, marker, compensation and
     /// height control. It reads only what <see cref="PhoenixProgramWriter"/> writes. A line it does
-    /// not know, or a code in a state that would damage something (a rapid with the torch on or the
-    /// height frozen, a cut with the torch off), is a <see cref="FormatException"/>.
+    /// not know, a match that runs out of time (described by <see cref="MatchTimeouts"/>), or a
+    /// code in a state that would damage something (a rapid with the torch on or the height
+    /// frozen, a cut with the torch off), is a <see cref="FormatException"/>.
     /// </summary>
     internal sealed class PhoenixProgramReader
     {
         private const string Number = @"(-?(?:\d+\.?\d*|\.\d+))";
 
-        private static readonly Regex Comment = new(@"\([^()]*\)", RegexOptions.Compiled);
-        private static readonly Regex Straight = new($"^G0([01])X{Number}Y{Number}$", RegexOptions.Compiled);
-        private static readonly Regex Curved = new($"^G0([23])X{Number}Y{Number}I{Number}J{Number}$", RegexOptions.Compiled);
-        private static readonly Regex Setting = new($@"^(G59 V\d+ F{Number}|G43X{Number}|F{Number})$", RegexOptions.Compiled);
-        private static readonly Regex HeightOff = new($"^M50( N| H{Number})?$", RegexOptions.Compiled);
+        /// <summary>
+        /// The longest one match may take. The writer's lines match in a small fraction of it; it
+        /// stops a damaged program from stalling the post.
+        /// </summary>
+        private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
+
+        private static readonly Regex Comment = Pattern(@"\([^()]*\)");
+        private static readonly Regex Straight = Pattern($"^G0([01])X{Number}Y{Number}$");
+        private static readonly Regex Curved =
+            Pattern($"^G0([23])X{Number}Y{Number}I{Number}J{Number}$");
+        private static readonly Regex Setting =
+            Pattern($@"^(G59 V\d+ F{Number}|G43X{Number}|F{Number})$");
+        private static readonly Regex HeightOff = Pattern($"^M50( N| H{Number})?$");
 
         private readonly List<PhoenixReadCut> _cuts = new();
         private readonly HashSet<string> _setup = new();
@@ -57,11 +67,21 @@ namespace OpenNest.Posts.HyperthermPhoenix
             foreach (var line in program.Split('\n'))
             {
                 reader._line++;
-                reader.ReadLine(Comment.Replace(line, "").Trim());
+                try
+                {
+                    reader.ReadLine(Comment.Replace(line, "").Trim());
+                }
+                catch (RegexMatchTimeoutException timeout)
+                {
+                    throw reader.Fault(MatchTimeouts.Describe(timeout), timeout);
+                }
             }
             reader.Require(reader._ended, "the program does not end with M02");
             return reader._cuts;
         }
+
+        private static Regex Pattern(string pattern) =>
+            new(pattern, RegexOptions.Compiled, MatchTimeout);
 
         private void ReadLine(string code)
         {
@@ -160,6 +180,7 @@ namespace OpenNest.Posts.HyperthermPhoenix
                 throw Fault(fault);
         }
 
-        private FormatException Fault(string fault) => new($"line {_line}: {fault}");
+        private FormatException Fault(string fault, Exception cause = null) =>
+            new($"line {_line}: {fault}", cause);
     }
 }

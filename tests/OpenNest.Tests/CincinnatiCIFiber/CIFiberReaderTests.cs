@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using OpenNest.CNC;
 using OpenNest.CNC.Reading;
 using OpenNest.CutOffs;
@@ -756,6 +757,43 @@ public class CIFiberReaderTests
         Assert.Equal(0, post.Recognize("G0X1Y1\nG1X2Y2\nM30"));
         Assert.Equal(0, post.Recognize(""));
         Assert.Equal(new[] { ".cnc", ".nc" }, post.ReadableExtensions);
+    }
+
+    [Fact]
+    public void Recognize_GivesNoScoreToAStartItCannotScoreInTime()
+    {
+        // No real file start: a start macro under so many blank lines that looking for the
+        // dialect's other marks would take minutes.
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+
+        Assert.Equal(0, post.Recognize(new string('\n', 400_000) + "L PROGRAMSTART.NC"));
+    }
+
+    [Fact]
+    public void AMatchThatTimesOutDuringTheRead_IsAProgramThatCannotBeRead_AndSaysWhere()
+    {
+        var reader = new CIFiberProgramReader(new CIFiberPostConfig());
+
+        var thrown = Assert.Throws<PostedProgramReadException>(
+            () => reader.Read(new TimedOutReader(), "N26-0001.cnc"));
+
+        Assert.Equal(
+            "N26-0001.cnc could not be read: it took longer than 1 s to match \"N10 G1X1Y1\" "
+                + @"against the pattern ^N(\d+)\s*:$, in "
+                + "OpenNest.Tests.CincinnatiCIFiber.CIFiberReaderTests.TimedOutReader.ReadLine.",
+            thrown.Message);
+        Assert.IsType<RegexMatchTimeoutException>(thrown.InnerException);
+    }
+
+    /// <summary>
+    /// Ends the read the way a match that runs out of time does. No line is known to be that
+    /// slow for this reader, so the timeout is raised directly.
+    /// </summary>
+    private sealed class TimedOutReader : TextReader
+    {
+        public override string ReadLine() =>
+            throw new RegexMatchTimeoutException(
+                "N10 G1X1Y1", @"^N(\d+)\s*:$", TimeSpan.FromSeconds(1));
     }
 
     // ----- the machine sample -----

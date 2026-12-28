@@ -107,6 +107,27 @@ public class PhoenixReadBackTests
     }
 
     [Fact]
+    public void ALineThatTakesTooLongToRead_IsRefused_AndSaysWhichMatchAndWhere()
+    {
+        // No line the post writes: thousands of digits where two coordinates belong, which
+        // takes minutes to rule out as a move.
+        var digits = new string('1', 8000);
+        var program = $"G00X{digits}Y{digits}!\r\n";
+
+        var plate = MarkedSquareNest().Plates[0];
+
+        var refusal = Assert.Throws<InvalidOperationException>(
+            () => PhoenixReadBackCheck.EnsureMatches(plate, program, "program 1"));
+
+        Assert.Contains(
+            $"program 1, line 1: it took longer than 1 s to match \"G00X{new string('1', 36)}...\" "
+                + @"against the pattern ^G0([01])X(-?(?:\d+\.?\d*|\.\d+))Y(-?(?:\d+\.?\d*|\.\d+))$"
+                + ", in OpenNest.Posts.HyperthermPhoenix.PhoenixProgramReader.ReadLine. Check",
+            refusal.Message);
+        Assert.IsType<RegexMatchTimeoutException>(refusal.InnerException?.InnerException);
+    }
+
+    [Fact]
     public void HeadLockedOvercutCutWithHeightControlOn_IsRefused()
     {
         var nest = MarkedSquareNest();
