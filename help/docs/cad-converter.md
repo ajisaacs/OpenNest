@@ -131,10 +131,11 @@ file.
   to open the **Dimension Check** window beside the preview.
 - The window lists the dimensions: what the drawing says, what the geometry measures, and
   the result. Rows that differ are red and come first.
-- A view drawn to a scale gets one red row in place of its dimensions, for example
-  **6 dimensions**, **Drawn at 1:2: cut as drawn, the part would be 0.5 times its
-  dimensioned size**. OpenNest takes a scale from the drawing's dimension style, or from
-  three or more typed sizes that are all off by the same simple ratio, such as a half.
+- A view drawn to a scale gets one red row at the top, for example **6 dimensions**,
+  **Drawn at 1:2: cut as drawn, the part would be 0.5 times its dimensioned size**. Its
+  dimensions are listed below with the others, as **Matches at 1:2**. OpenNest takes a scale
+  from the drawing's dimension style, or from three or more typed sizes that are all off by
+  the same simple ratio, such as a half.
 - Click a row to see what was measured: the two points, and the line between them, are
   marked on the preview.
 - When you click **Accept** with a red file in the list, OpenNest names it and asks
@@ -143,6 +144,7 @@ file.
 The results are:
 
 - **Matches**: the geometry measures what the drawing says, to the last place shown.
+  **Matches at 1:2** means it does once the view's scale is allowed for.
   `58.0` over a length of 57.8 doesn't match; `451` over 450.8 does.
 - **Differs**: the drawing says one size and the geometry is another.
 - **Not to scale**: it differs, and the drawing itself marks the dimension NTS.

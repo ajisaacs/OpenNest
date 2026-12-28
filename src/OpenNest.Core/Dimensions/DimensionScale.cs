@@ -51,7 +51,7 @@ namespace OpenNest.Dimensions
                 .ThenBy(scale => scale.Ratio)
                 .ToList();
 
-        private static string LabelOf(double ratio) =>
+        internal static string LabelOf(double ratio) =>
             ratio > 1 ? $"1:{Format(ratio)}" : $"{Format(1 / ratio)}:1";
 
         // Four figures (0.5, 2.667, 25.4), never an exponent: 25400, and 0.0002 for a part

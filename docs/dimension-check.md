@@ -145,11 +145,11 @@ means nothing was checked, and the summary says so in words (`DimensionCheckText
   (`2 dimensions differ, drawn at 1:2`), so color is not the only cue.
 - **Check Dims...** in the bottom bar opens the **Dimension Check** window beside the view. It
   turns red and reads `Check Dims (N)` for a file with N issues.
-- The window gives each scale one line standing for all the dimensions drawn to it
-  (`6 dimensions`, `Drawn at 1:2: cut as drawn, the part would be 0.5 times its dimensioned
-  size`); those dimensions are not listed one by one. Every other dimension follows: what the
-  drawing says, what the geometry measures and the status, differing ones in red, then the
-  ones not verified, then the matches.
+- The window gives each scale one line in red (`6 dimensions`, `Drawn at 1:2: cut as drawn, the
+  part would be 0.5 times its dimensioned size`). Every dimension follows, those drawn to a
+  scale included: what the drawing says, what the geometry measures and the status, differing
+  ones in red, then the ones not verified, then the matches. One drawn to a scale reads
+  `Matches at 1:2`, and its measurement is at that scale.
   Selecting a row draws what was measured over the view: the two points and the line between
   them, or a curve's center and the point on it.
 - **Accept** asks before adding flagged drawings, naming each with its reason. It asks every

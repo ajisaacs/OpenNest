@@ -14,6 +14,8 @@ namespace OpenNest.Dimensions
         {
             var status = finding.Status switch
             {
+                DimensionStatus.Matches when finding.Scale is { } scale =>
+                    $"Matches at {DimensionScale.LabelOf(scale)}",
                 DimensionStatus.Matches => "Matches",
                 DimensionStatus.Differs => "Differs",
                 DimensionStatus.NotToScale => "Not to scale",
@@ -30,7 +32,7 @@ namespace OpenNest.Dimensions
             $"Drawn at {scale.Label}: cut as drawn, the part would be {scale.DrawnSize} times "
             + "its dimensioned size";
 
-        /// <summary>"6 dimensions", the dimensions a scale's line stands for.</summary>
+        /// <summary>"6 dimensions", how many are drawn to a scale.</summary>
         public static string Counted(DimensionScale scale) =>
             scale.Count == 1 ? "1 dimension" : $"{scale.Count} dimensions";
 

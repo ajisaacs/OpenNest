@@ -49,7 +49,8 @@ public class CadConverterDimensionCheckTests
     });
 
     [Fact]
-    public void ViewDrawnToScale_IsOneLine_AndFlagsTheFile() => ArchUnitsTests.RunSta(() =>
+    public void ViewDrawnToScale_FlagsTheFile_AndListsItsDimensions() =>
+        ArchUnitsTests.RunSta(() =>
     {
         using var form = new CadConverterForm();
         Show(form);
@@ -79,6 +80,9 @@ public class CadConverterDimensionCheckTests
             {
                 ("3 dimensions", "", "Drawn at 2:1: cut as drawn, the part would be 2 times its dimensioned size"),
                 ("3.50", "6.000", "Differs"),
+                ("5.00", "5.000", "Matches at 2:1"),
+                ("5.00", "5.000", "Matches at 2:1"),
+                ("3.00", "3.000", "Matches at 2:1"),
             },
             grid.Rows.Cast<DataGridViewRow>().Select(r =>
                 (r.Cells[0].Value!.ToString()!, r.Cells[1].Value!.ToString()!, r.Cells[2].Value!.ToString()!)));
@@ -88,6 +92,9 @@ public class CadConverterDimensionCheckTests
         Assert.Null(view.CheckedSpan);
         grid.Rows[1].Selected = true;
         Assert.NotNull(view.CheckedSpan);
+        grid.Rows[4].Selected = true;
+        var span = Assert.NotNull(view.CheckedSpan);
+        Assert.Equal(new Vector(10, 6), span.To);
         form.Close();
     });
 

@@ -31,6 +31,15 @@ public class DimensionCheckTextTests
     }
 
     [Fact]
+    public void Status_OfADimensionDrawnToAScale_NamesTheScale()
+    {
+        var result = Check("5.00", "5.00", "(5.00)");
+
+        Assert.Equal("Matches at 2:1", DimensionCheckText.Status(result.Findings[0]));
+        Assert.Equal("Matches at 2:1 (reference)", DimensionCheckText.Status(result.Findings[2]));
+    }
+
+    [Fact]
     public void Differing_CountsTheDimensionsThatDiffer()
     {
         Assert.Null(DimensionCheckText.Differing(Check("10.00")));

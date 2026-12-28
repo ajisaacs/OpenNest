@@ -77,12 +77,13 @@ namespace OpenNest.Forms
                 : null;
 
         /// <summary>
-        /// Lists <paramref name="result"/>: one line for each scale, standing for every dimension
-        /// drawn to it, then the dimensions that differ, the ones not verified and the matches.
+        /// Lists <paramref name="result"/>: one line for each scale with how many dimensions are
+        /// drawn to it, then every dimension: the ones that differ, the ones not verified and
+        /// the matches, those at a scale included.
         /// </summary>
         public void ShowResult(DimensionCheckResult result, string drawingName)
         {
-            var listed = result.Findings.Where(finding => finding.Scale == null).OrderBy(Rank);
+            var listed = result.Findings.OrderBy(Rank).ToList();
             // A scale's row has no one finding to show on the view.
             rows = result.Scales.Select(_ => (DimensionFinding)null).Concat(listed).ToList();
             grid.Rows.Clear();
