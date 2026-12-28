@@ -384,16 +384,20 @@ public sealed partial class IrregularNestingEngine
         {
             // Grouped fills pack groups from singles and pairs: Fill blocks cost far more per fill
             // there and gave no denser groups. A banded fill's bands are Fill patterns already; its
-            // gap fill takes singles and pairs.
-            var offersBlocks = strategy.Rule == SheetRule.Frontier && !quick
-                && (!apart || blocks.ContainsKey(Clearance(stock)));
-            FrontierPacker Packer(IReadOnlyList<int>? ranks, double? reach) => new(types, CacheFor(stock),
-                PairsFor(stock), stock, strategy.Axis, strategy.Beta, Work, offersBlocks ? BlocksFor(stock) : null,
+            // gap fill takes singles and pairs, and only sheets filled to their end take blocks.
+            var mayOfferBlocks = !quick && (!apart || blocks.ContainsKey(Clearance(stock)));
+            FrontierPacker PackerWith(bool offersBlocks, IReadOnlyList<int>? ranks,
+                double? reach) => new(types, CacheFor(stock), PairsFor(stock), stock,
+                strategy.Axis, strategy.Beta, Work,
+                offersBlocks && mayOfferBlocks ? BlocksFor(stock) : null,
                 ClampsFor(stock), BoundaryFor(stock), strategy.Weights, ranks, reach);
+            FrontierPacker Packer(IReadOnlyList<int>? ranks, double? reach) =>
+                PackerWith(strategy.Rule == SheetRule.Frontier, ranks, reach);
 
             return strategy.Rule switch
             {
-                SheetRule.Banded => Banded(stock, remaining, strategy.Weights, Packer),
+                SheetRule.Banded => Banded(stock, remaining, strategy.Weights, Packer,
+                    () => PackerWith(offersBlocks: true, null, null)),
                 SheetRule.Grouped when GroupedFill.Applies(types, remaining) =>
                     new GroupedFill(types, Packer, strategy.Axis, stock.Outline == null, CompareSheets, Work, groupedBudget)
                         .Fill(remaining, token),
@@ -407,7 +411,8 @@ public sealed partial class IrregularNestingEngine
         /// tie keeping the bands. Falls back to the ordinary fill when nothing bands.
         /// </summary>
         private SheetFill Banded(NestPlateStock stock, int[] remaining, IReadOnlyList<double>? weights,
-            Func<IReadOnlyList<int>?, double?, FrontierPacker> packer)
+            Func<IReadOnlyList<int>?, double?, FrontierPacker> packer,
+            Func<FrontierPacker> packerWithBlocks)
         {
             FrontierPacker Ordinary() => packer(null, null);
             var bandEffort = engine.MaxBandEffort - (BandEffort - bandEffortBefore);
@@ -425,6 +430,10 @@ public sealed partial class IrregularNestingEngine
             if (AreaOf(remaining) > work.Length * work.Width)
             {
                 var plain = Ordinary().Fill(remaining, token);
+                // A sheet of one part's Lattice pattern is often the densest there is.
+                var blocked = packerWithBlocks().Fill(remaining, token);
+                if (CompareSheets(blocked, plain) < 0)
+                    plain = blocked;
                 var full = Strips(remaining, 1);
                 return full != null && CompareSheets(full, plain) < 0 ? full : plain;
             }
@@ -645,7 +654,12 @@ public sealed partial class IrregularNestingEngine
                 if (!rationedBlocks.TryGetValue(spacing, out var own))
                     rationedBlocks[spacing] = own = new BlockCatalog(spacing, types, PairsFor(stock), Work, workBudget,
                         engine.DrawingFor, RationedOrientations)
-                    { Rationed = true };
+                    {
+                        Rationed = true,
+                        FullBlocks = blocks.TryGetValue(spacing, out var ordinary)
+                            ? ordinary.FullBlocks
+                            : new(),
+                    };
                 return own;
             }
             if (!blocks.TryGetValue(spacing, out var found))

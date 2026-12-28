@@ -148,6 +148,14 @@ internal sealed class BlockCatalog : IDisposable
     /// </summary>
     private readonly Dictionary<(int Type, double Length, double Width), NestJobPlacement[]> fullBoxes = new();
 
+    /// <summary>
+    /// As <see cref="fullBoxes"/>, for blocks: a box that came back short answers any request of at
+    /// least as many copies. The solve's ordinary and <see cref="Rationed"/> catalogs of one
+    /// spacing share it, as they ask for the same boxes and mostly differ in the copies wanted.
+    /// </summary>
+    public Dictionary<(int Type, double Length, double Width), NestJobPlacement[]> FullBlocks
+    { get; init; } = new();
+
     /// <summary>What a pattern is kept under: its type, the copies wanted and the size of its box.</summary>
     private readonly record struct PatternKey(int Type, int Quantity, double Length, double Width);
 
@@ -419,7 +427,14 @@ internal sealed class BlockCatalog : IDisposable
         if (CannotHoldBlock(request))
             return Array.Empty<Placed>();
         var type = request.Type;
-        var poses = Propose(request, spacing, DrawingOf(type), band: false, token, out _);
+        var box = (type.Index, request.Rectangle.Length, request.Rectangle.Width);
+        // Charged above as if filled, so the meter, and every later decision, reads the same.
+        if (!FullBlocks.TryGetValue(box, out var poses) || poses.Length > request.Quantity)
+        {
+            poses = Propose(request, spacing, DrawingOf(type), token, out _);
+            if (poses != null && poses.Length < request.Quantity)
+                FullBlocks[box] = poses;
+        }
         return poses == null ? Array.Empty<Placed>()
             : Bind(type, poses, orientations[type.Index], token, firstIndex);
     }
@@ -515,7 +530,7 @@ internal sealed class BlockCatalog : IDisposable
         var rejected = 0.0;
         var poses = CannotHoldBlock(request)
             ? null
-            : Propose(request, bandSpacing, prefetch ?? DrawingOf(request.Type), band: true, token, out rejected);
+            : Propose(request, bandSpacing, prefetch ?? DrawingOf(request.Type), token, out rejected);
         lock (bands)
         {
             if (!bands.TryGetValue(key, out entry))
@@ -559,7 +574,7 @@ internal sealed class BlockCatalog : IDisposable
     /// <paramref name="fillSpacing"/>; null when Fill fails or certification rejects it, then
     /// with the X extent of the rejected fill in <paramref name="rejected"/> (zero otherwise).
     /// </summary>
-    private NestJobPlacement[]? Propose(Request request, double fillSpacing, Drawing drawing, bool band,
+    private NestJobPlacement[]? Propose(Request request, double fillSpacing, Drawing drawing,
         CancellationToken token, out double rejected)
     {
         rejected = 0;
@@ -570,7 +585,7 @@ internal sealed class BlockCatalog : IDisposable
                 rectangle.Length, rectangle.Width, quantity, token, overlapMemo: overlapMemo);
             token.ThrowIfCancellationRequested();
             var kept = members.Take(quantity).ToArray();
-            var poses = Certify(type, kept, spacing, token, confirmed: band);
+            var poses = Certify(type, kept, spacing, token);
             if (poses == null && kept.Length >= MinCopies)
             {
                 var extent = kept.Max(p => p.BoundingBox.Right) - kept.Min(p => p.BoundingBox.Left);
@@ -602,7 +617,7 @@ internal sealed class BlockCatalog : IDisposable
     /// they cannot form a block.
     /// </summary>
     private static NestJobPlacement[]? Certify(PartType type, IReadOnlyList<Part> members, double spacing,
-        CancellationToken token, bool confirmed = false)
+        CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (members.Count < MinCopies)
@@ -613,7 +628,7 @@ internal sealed class BlockCatalog : IDisposable
         var poses = QuantizedPoses(type, members);
         if (poses.Any(p => !IsAllowed(type, p)))
             return null;
-        return KeepSpacing(geometry, poses, spacing, confirmed, token) ? poses : null;
+        return KeepSpacing(geometry, poses, spacing, token) ? poses : null;
     }
 
     /// <summary>
@@ -632,27 +647,23 @@ internal sealed class BlockCatalog : IDisposable
         && type.Part.Rotation.Allows(pose.Rotation);
 
     /// <summary>
-    /// Whether every pair of the poses keeps the spacing. With <paramref name="confirmed"/>, as the
-    /// layout check and the runner judge it (<see cref="NestLayoutCheck.KeepsSpacing"/>): a pair
-    /// the spacing outlines put too close is rejected only when the native contours agree. The
-    /// outlines circumscribe arcs by more than the spacing slack, so without the confirmation a
-    /// part with a rounded end set exactly the spacing from its neighbor fails, and a band of it
-    /// is lost at every length. Without spacing every pair is confirmed: the outlines are rounded
-    /// to a grid, so parts that touch off that grid would fail.
+    /// Whether every pair of the poses keeps the spacing as the layout check and the runner judge
+    /// it (<see cref="NestLayoutCheck.KeepsSpacing"/>): a pair the spacing outlines put too close
+    /// is rejected only when the native contours agree. The outlines circumscribe arcs by more than
+    /// the spacing slack and are rounded to a grid, so on the outlines alone
+    /// (<c>NestLayoutCheck.Clears</c>) round parts set exactly the spacing apart fail, and with
+    /// them their densest pattern.
     /// </summary>
     private static bool KeepSpacing(JobPartGeometry geometry, NestJobPlacement[] poses, double spacing,
-        bool confirmed, CancellationToken token)
+        CancellationToken token)
     {
-        confirmed |= spacing <= 0;
         // Each member outlined once, not once per pair it is tested in.
         var prepared = poses.Select(p => NestLayoutCheck.Prepare(geometry, p, spacing)).ToArray();
         for (var i = 0; i < poses.Length; i++)
             for (var j = i + 1; j < poses.Length; j++)
             {
                 token.ThrowIfCancellationRequested();
-                if (confirmed
-                    ? !NestLayoutCheck.KeepsSpacing(prepared[i], prepared[j])
-                    : !NestLayoutCheck.Clears(prepared[i], prepared[j]))
+                if (!NestLayoutCheck.KeepsSpacing(prepared[i], prepared[j]))
                     return false;
             }
         return true;

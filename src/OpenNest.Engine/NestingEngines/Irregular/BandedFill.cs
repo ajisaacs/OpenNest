@@ -837,16 +837,32 @@ internal sealed class BandedFill(
         });
     }
 
-    /// <summary>The type's Lattice pattern in a length x width box, up to the copies wanted; with a
-    /// <paramref name="prefetch"/> drawing, built ahead of need (see <see cref="Prefetch"/>).</summary>
+    /// <summary>
+    /// The type's Lattice pattern in a length x width box, up to the copies wanted; with a
+    /// <paramref name="prefetch"/> drawing, built ahead of need (see <see cref="Prefetch"/>). Null
+    /// when it has none. Fill packs by the parts' own outlines and can take the box's whole height,
+    /// which the bounds a band seats by, grown by the flattening tolerance
+    /// (<see cref="Orientation.Padding"/>), then stand past: such a pattern is asked for again
+    /// short of the height by what the bounds are grown.
+    /// </summary>
     private Band? Pattern(int t, int copies, double length, double width, CancellationToken token,
         Drawing? prefetch = null)
     {
-        var members = blocks.Band(types[t], copies, new Box(0, 0, length, width), token, prefetch);
-        // Bounds carry the arc flattening padding; a pattern they push past the box is no band.
-        if (members.Count == 0 || members.Max(p => p.Top) - members.Min(p => p.Bottom) > width + FitSlack)
-            return null;
-        return new Band(t, members.Count, members.Max(p => p.Right) - members.Min(p => p.Left), width, members);
+        var band = PatternIn(width);
+        if (band == null || Tall(band) <= width + FitSlack)
+            return band;
+        band = PatternIn(width - (Tall(band) - Outlines(band).Height));
+        return band == null || Tall(band) > width + FitSlack ? null : band;
+
+        Band? PatternIn(double height)
+        {
+            var box = new Box(0, 0, length, height);
+            var members = blocks.Band(types[t], copies, box, token, prefetch);
+            if (members.Count == 0)
+                return null;
+            var extent = members.Max(p => p.Right) - members.Min(p => p.Left);
+            return new Band(t, members.Count, extent, width, members);
+        }
     }
 
     /// <summary>

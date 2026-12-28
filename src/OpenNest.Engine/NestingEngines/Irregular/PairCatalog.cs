@@ -38,8 +38,9 @@ internal sealed class PairPose
 /// A pair is placed through the existing free regions: its reference point must be legal for
 /// member A and, shifted by the pair offset, for member B (region A intersected with region B
 /// moved back by the offset). No new no-fit polygons are built. The members' clearance from
-/// each other comes from the best-fit search and is re-checked here once per pair with the
-/// layout check at the job spacing; a pair that fails is never offered.
+/// each other comes from the best-fit search and is re-checked here once per pair as the layout
+/// check judges it at the job spacing (<see cref="NestLayoutCheck.KeepsSpacing"/>), so round sides
+/// set exactly the spacing apart pass; a pair that fails is never offered.
 /// </summary>
 internal static class PairCatalog
 {
@@ -181,7 +182,8 @@ internal static class PairCatalog
 
         var a = new NestJobPlacement(type.Part.Id, 0, poses[0].X, poses[0].Y, poses[0].Rotation);
         var b = new NestJobPlacement(type.Part.Id, 1, poses[1].X, poses[1].Y, poses[1].Rotation);
-        if (!NestLayoutCheck.Clears(geometry, a, geometry, b, spacing))
+        if (!NestLayoutCheck.KeepsSpacing(NestLayoutCheck.Prepare(geometry, a, spacing),
+                NestLayoutCheck.Prepare(geometry, b, spacing)))
             return null;
 
         var oa = Find(type, extra, poses[0].Rotation);

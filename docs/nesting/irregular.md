@@ -121,7 +121,9 @@ after the strategy variants replaces the best plan only by beating it:
    best.
 3. When a Lattice block request asked for more copies than its rectangle can hold, the same six
    variants again with blocks rationed per remaining demand: each demand gets its own pattern and
-   charge, so later sheets go without blocks, which some jobs need to fit on fewer sheets.
+   charge, so later sheets go without blocks, which some jobs need to fit on fewer sheets. A box
+   that came back with fewer copies than asked in either pass answers the other's larger requests
+   without another Fill, charged as if filled.
 4. [Large-first variants](#large-first-variants).
 5. [Grouped variants](#grouped-variants).
 6. The [banded variant](#banded-variant).
@@ -188,7 +190,8 @@ the help tutorial's parts the layout ends at 34.9 rather than 38.1.
 
 Irregular then decodes the job once more in full-height strips along X (`BandedFill`), when the
 grouped variants apply and every part has the same priority. A sheet that cannot take all the
-remaining part area keeps whichever places more part area, the ordinary fill or strips largest part
+remaining part area keeps whichever places more part area, the ordinary fill, the ordinary fill
+offered Lattice blocks (one part's pattern alone is often the densest sheet) or strips largest part
 first with one partial sheet carried: large and awkward parts go on the early sheets, and small,
 skinny parts stay for the gaps of the later ones. Every other sheet is packed two ways and the
 better sheet kept (a tie keeps the bands). A person nesting many copies of a few parts lays them out
@@ -237,17 +240,19 @@ scatters the smallest parts into the gaps between groups.
   its flattening tolerance, so just short of its bounds Fill returned the same pattern and the steps
   ended there (twelve 8" flanges kept two straight columns, 16.3" long, and never reached the
   staggered pair, 15.1"). A band cut short at the sheet's end that ends exactly there is likewise
-  asked for again short by that tolerance, or its last parts would stand past the work area. Lower
+  asked for again short by that tolerance, or its last parts would stand past the work area. So is a
+  pattern that takes the whole height it was given: its bounds stand past it, and without the second
+  request the type would have no band at all. Lower
   bands step down in height the same way. Before each strip, the searches the beam's partial sheets
   will need run ahead in parallel, each filling its own copy of the drawing; a pattern built ahead
   charges no work and adds no orientation until a search in strip order asks for it, so the work
   meter and the layout are those of building each pattern in turn. Patterns are filled one Clipper
   grid unit (0.0001) wider than the part spacing and certified at the spacing as the layout check
   and the runner judge it (`NestLayoutCheck.KeepsSpacing`): a pair the spacing outlines put too
-  close is rejected only when the native contours agree. The outlines circumscribe arcs by more than
-  the spacing slack, so certified on the outlines alone (`Clears`, as pairs, and
-  blocks with a spacing, still are) a part whose rounded end sits the spacing from its neighbor
-  lost its band at every length. On a job of two round-ended links, keeping the larger link's band
+  close is rejected only when the native contours agree. Pairs and Lattice blocks are certified the
+  same way. The outlines circumscribe arcs by more than the spacing slack, so on the outlines alone
+  (`Clears`) round-sided parts set exactly the spacing apart fail and lose their densest pair, block
+  and band. On a job of two round-ended links, keeping the larger link's band
   ends the layout at 63.9 rather than 68.7.
   Fill can also set copies in neighboring columns closer than the spacing (24 gussets in 59 inches
   of height came back 0.04 apart at 0.3 spacing). The certification rejects such a pattern, and the

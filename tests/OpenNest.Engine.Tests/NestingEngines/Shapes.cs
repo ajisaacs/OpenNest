@@ -73,6 +73,25 @@ public static class Shapes
         return program;
     }
 
+    /// <summary>Disc of radius <paramref name="r"/> cut off straight <paramref name="depth"/>
+    /// below its center, with <paramref name="holes"/> holes of radius 0.2 in a row across the
+    /// center.</summary>
+    public static Program CutDisc(double r, double depth, int holes = 0)
+    {
+        var half = System.Math.Sqrt(r * r - depth * depth);
+        var program = new Program();
+        for (var i = 0; i < holes; i++)
+        {
+            var x = (i - (holes - 1) / 2.0) * 0.6;
+            program.Codes.Add(new RapidMove(x + 0.2, 0));
+            program.Codes.Add(new ArcMove(x + 0.2, 0, x, 0, RotationType.CCW));
+        }
+        program.Codes.Add(new RapidMove(-half, -depth));
+        program.Codes.Add(new LinearMove(half, -depth));
+        program.Codes.Add(new ArcMove(-half, -depth, 0, 0, RotationType.CCW));
+        return program;
+    }
+
     public static Program NotchedPartWithEtch()
     {
         var p = new Program();
