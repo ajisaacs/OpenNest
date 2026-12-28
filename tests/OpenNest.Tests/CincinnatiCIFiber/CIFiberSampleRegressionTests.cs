@@ -76,7 +76,11 @@ public class CIFiberSampleRegressionTests
         var post = new CIFiberPostProcessor(
             // The sample is one sheet, however often the nest cuts it.
             new CIFiberPostConfig { ConfigurationName = "CI FIBER 8K", PostedAccuracy = 3, OneProgramPerSheet = true }
-        );
+        )
+        {
+            // The program's header shows when it was posted: two posts of a test must agree.
+            Clock = () => new System.DateTime(2026, 1, 1),
+        };
         using var ms = new MemoryStream();
         post.Post(nest, ms);
         return Encoding.UTF8.GetString(ms.ToArray());
