@@ -154,7 +154,8 @@ namespace OpenNest.Geometry
         public static bool Holds(DrawingView view, Entity entity) =>
             view.Outline.Entities.Contains(entity) || Holds(view, PointOn(entity));
 
-        private static bool Holds(DrawingView view, Vector point) =>
+        /// <summary>Whether <paramref name="point"/> is on or inside the view's outline.</summary>
+        public static bool Holds(DrawingView view, Vector point) =>
             view.Bounds.Offset(Tolerance.Epsilon).Contains(point)
             && (view.Polygon.ContainsPoint(point) || IsOnOutline(view, point));
 
@@ -226,7 +227,7 @@ namespace OpenNest.Geometry
         /// <summary>
         /// Whether a dimension measuring from <paramref name="point"/> measures the view.
         /// </summary>
-        internal static bool Measures(DrawingView view, Vector point) =>
+        public static bool Measures(DrawingView view, Vector point) =>
             view.Bounds.Offset(Reach(view)).Contains(point);
 
         private static bool IsOnEdge(DrawingView view, Vector point) =>

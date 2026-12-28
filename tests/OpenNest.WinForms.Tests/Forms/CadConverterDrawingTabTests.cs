@@ -1,0 +1,421 @@
+using System.Windows.Forms;
+using ACadSharp;
+using ACadSharp.Entities;
+using ACadSharp.IO;
+using ACadSharp.Tables;
+using CSMath;
+using OpenNest.Bending;
+using OpenNest.Controls;
+using OpenNest.Dimensions;
+using OpenNest.Forms;
+using OpenNest.Geometry;
+using OpenNest.IO;
+using static OpenNest.WinForms.Tests.FormTesting;
+using Circle = OpenNest.Geometry.Circle;
+using Entity = OpenNest.Geometry.Entity;
+using Layer = OpenNest.Geometry.Layer;
+using Line = OpenNest.Geometry.Line;
+
+namespace OpenNest.WinForms.Tests.Forms;
+
+/// <summary>
+/// The Drawing tab shows a file as it came in, and the Part tab the view picked on it. The sheet
+/// is 34 x 22 with a double border, a 9 x 2 title cell, a 12 x 8 plate with a hole and a bend,
+/// and a 12 x 0.25 edge view of it.
+/// </summary>
+public class CadConverterDrawingTabTests
+{
+    private static readonly Box Plate = new(4, 10, 12, 8);
+    private static readonly Box Edge = new(4, 6, 12, 0.25);
+
+    [Fact]
+    public void AFullDrawing_OpensOnTheDrawing_WithThePartColored() => WithSheet((form, item) =>
+    {
+        Assert.Equal("Drawing", Tab(form));
+        Assert.Equal(96, form.PickedView!.Area, 6);
+        var colors = SourceView(form).PartPreview!.Colors;
+        Assert.All(item.Source.Entities, e => Assert.Equal(
+            In(Plate, e) ? HoleTableForm.ColorFor(0) : System.Drawing.Color.LightGray,
+            colors[e.Id]));
+        // Until one is picked, the part is the whole drawing.
+        Assert.Equal(item.Source.Entities.Count, item.Entities.Count);
+    });
+
+    [Fact]
+    public void TheTabs_RunDrawingPartProgram_AlongTheBottom() => WithSheet((form, _) =>
+    {
+        var tabs = Field<TabControl>(form, "viewTabs");
+        Assert.Equal(["Drawing", "Part", "Program"], tabs.TabPages.Cast<TabPage>().Select(t => t.Text));
+        Assert.Equal(TabAlignment.Bottom, tabs.Alignment);
+    });
+
+    [Fact]
+    public void UseThisPart_PutsOnlyTheViewOnThePartTab() => WithSheet((form, item) =>
+    {
+        Field<Button>(form, "btnUsePart").PerformClick();
+
+        Assert.Equal("Part", Tab(form));
+        Assert.Equal(5, item.Entities.Count);
+        Assert.All(item.Entities, e => Assert.True(In(Plate, e)));
+        Assert.Equal(item.Entities, Field<EntityView>(form, "entityView1").Entities);
+        Assert.Single(item.Bends);
+        Assert.Equal(2, item.DimensionFindings.Findings.Count);
+        var drawing = Assert.Single(form.GetDrawings());
+        Assert.Equal(12, drawing.Program.BoundingBox().Length, 6);
+    });
+
+    [Fact]
+    public void ClickingAnotherView_PicksIt() => WithSheet((form, item) =>
+    {
+        var border = item.Source.Entities.First(e => !In(Plate, e) && !In(Edge, e));
+        Assert.False(form.PickView(border));
+        Assert.True(form.PickView(item.Source.Entities.First(e => In(Edge, e))));
+        Assert.True(form.UsePart());
+
+        Assert.Equal(4, item.Entities.Count);
+        Assert.Empty(item.Bends);
+        Assert.Equal(0.25, item.Bounds.Width, 6);
+    });
+
+    [Fact]
+    public void AFlatPattern_OpensOnThePart() => WithFile(
+        Rectangle(Plate), [Across(Plate)], [], (form, item) =>
+        {
+            Assert.Equal("Part", Tab(form));
+            Assert.Equal(4, item.Entities.Count);
+        });
+
+    [Fact]
+    public void ADrawingFromANest_HasNoDrawingTab() => WithSheet((form, _) =>
+    {
+        var list = Field<FileListControl>(form, "fileList");
+        var entities = Rectangle(Plate);
+        form.LoadDrawings([CadImporter.BuildDrawing(
+            new CadImportResult { Entities = entities, Name = "zz" }, entities, [], 1, null, null)]);
+
+        list.ProcessArrowKey(Keys.Down);
+        WaitForViews(form);
+        Assert.Equal(["Part", "Program"], Tabs(form));
+        Assert.Equal("Part", Tab(form));
+
+        list.ProcessArrowKey(Keys.Up);
+        WaitForViews(form);
+        Assert.Equal(["Drawing", "Part", "Program"], Tabs(form));
+        Assert.Equal("Drawing", Tab(form));
+    });
+
+    [Fact]
+    public void APartDrawnToAScale_IsMadeFullSize_AndTheDrawingIsNot() => WithSheet(2, 2, (form, item) =>
+    {
+        Assert.True(form.UsePart());
+
+        Assert.Equal((24.0, 16.0), (System.Math.Round(item.Bounds.Length, 6), System.Math.Round(item.Bounds.Width, 6)));
+        Assert.Equal(0, item.DimensionFindings.Issues);
+        Assert.Equal("Scaled 2x: drawing is 1:2", Field<Label>(form, "lblScaleNote").Text);
+        Assert.StartsWith("scaled 2x", FileListControl.DetailText(item));
+        Assert.False(item.IsPartEdited);
+        Assert.Equal(12, item.Source.Entities.Where(e => In(Plate, e)).GetBoundingBox().Length, 6);
+
+        // Back to the size it is drawn, which the check flags again.
+        using var dialog = new ScaleDrawingForm(
+            item.Bounds, item.DimensionFindings, Units.Inches, item.AppliedScale);
+        var undo = dialog.Controls[0].Controls.OfType<RadioButton>()
+            .Single(radio => radio.Text == "The size it is drawn in the file");
+        Assert.False(undo.Checked);
+        undo.Checked = true;
+        form.TransformDrawing(Converters.DrawingTransform.Scale(dialog.Choice!.Factor, Vector.Zero));
+        Assert.Equal(12, item.Bounds.Length, 6);
+        Assert.Equal("", Field<Label>(form, "lblScaleNote").Text);
+        Assert.Equal(1, item.DimensionFindings.Issues);
+    });
+
+    [Fact]
+    public void AViewAtAnotherScale_DoesNotSetTheParts() => WithSheet(2, 4, (form, item) =>
+    {
+        Assert.Equal(1, item.AppliedScale);
+        Assert.Equal(2, item.DimensionFindings.Scales.Count);
+
+        Assert.True(form.UsePart());
+
+        Assert.Equal(2, item.AppliedScale);
+        Assert.Equal(0, item.DimensionFindings.Issues);
+    });
+
+    [Fact]
+    public void NothingDoneToThePart_ChangesTheDrawing() => WithSheet(2, 2, (form, item) =>
+    {
+        var before = Snapshot(item.Source);
+        // First with the whole drawing as the part, then with the view.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            form.TransformDrawing(Converters.DrawingTransform.Flip(item.Bounds.Center));
+            item.Bends[0].Angle = 45;
+            item.Entities[0].Offset(3, 3);
+            item.Entities.ForEach(e => e.Layer.IsVisible = false);
+            item.Entities.RemoveAt(1);
+            Assert.Equal(before, Snapshot(item.Source));
+            Assert.True(form.UsePart());
+        }
+
+        Assert.Equal(5, item.Entities.Count);
+        Assert.False(item.IsFlipped);
+        Assert.Equal(90, Assert.Single(item.Bends).Angle);
+        Assert.All(item.Entities, e => Assert.True(e.IsVisible && e.Layer.IsVisible));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PickingAgain_AsksBeforeLosingChanges(bool answer) => WithSheet((form, item) =>
+    {
+        form.Answer = answer;
+        Assert.True(form.UsePart());
+        Assert.True(form.UsePart());
+        Assert.Equal(0, form.Asked);
+
+        form.TransformDrawing(Converters.DrawingTransform.Flip(item.Bounds.Center));
+        Assert.Equal(answer, form.UsePart());
+
+        Assert.Equal(1, form.Asked);
+        Assert.Equal(!answer, item.IsFlipped);
+    });
+
+    [Fact]
+    public void ABendChange_CountsAsAChange() => WithSheet((form, item) =>
+    {
+        Assert.True(form.UsePart());
+        item.Bends[0].Angle = 45;
+        Assert.True(item.IsPartEdited);
+    });
+
+    [Fact]
+    public void APickedPart_StaysPicked_WhenItsFileIsShownAgain() => WithSheet((form, item) =>
+    {
+        Assert.True(form.PickView(item.Source.Entities.First(e => In(Edge, e))));
+        Assert.True(form.UsePart());
+
+        form.ShowDrawing(item);
+        WaitForViews(form);
+
+        Assert.Equal("Part", Tab(form));
+        Assert.Equal(3, form.PickedView!.Area, 6);
+    });
+
+    [Fact]
+    public void SeparatedParts_KeepTheirDrawing_AndOpenOnThePart() => WithFile(
+        [.. Rectangle(Plate), .. Rectangle(Edge)], [Across(Plate)], [], (form, item) =>
+        {
+            Assert.Equal("Drawing", Tab(form));
+            PumpUntil(() => form.CurrentBodies is { Count: 2 }, "the parts search");
+            Assert.True(form.SeparateParts(null));
+            WaitForViews(form);
+
+            var parts = Field<FileListControl>(form, "fileList").Items;
+            Assert.Equal(2, parts.Count);
+            Assert.All(parts, part => Assert.Same(item.Source, part.Source));
+            Assert.Equal("Part", Tab(form));
+        });
+
+    [Fact]
+    public void APartInABlock_IsProposed_AndUsed() => WithFile(
+        Rectangle(Edge), [Across(Plate)],
+        [new BlockPart("PLATE", [.. Rectangle(Plate), Hole()]), new BlockPart("TABLE", Rectangle(new Box(22, 16, 5, 3)))],
+        (form, item) =>
+        {
+            Assert.Equal("Drawing", Tab(form));
+            Assert.True(form.PickedView!.FromBlock);
+            Assert.Equal(13, SourceView(form).Entities.Count);
+            Assert.Equal(4, item.Entities.Count);
+
+            Assert.True(form.UsePart());
+
+            Assert.Equal(5, item.Entities.Count);
+            Assert.All(item.Entities, e => Assert.True(In(Plate, e)));
+        });
+
+    [Fact]
+    public void AFileDrawnOnlyInABlock_IsListed_AndItsBlockCanBeUsed() => ArchUnitsTests.RunSta(() =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"opennest-block-only-{Guid.NewGuid()}.dxf");
+        try
+        {
+            DxfWriter.Write(path, BlockOnlyDocument(), false);
+            using var form = new QuietForm();
+            Show(form);
+            form.AddFile(path);
+            WaitForViews(form);
+
+            var item = Assert.Single(Field<FileListControl>(form, "fileList").Items);
+            Assert.Empty(item.Entities);
+            Assert.StartsWith(
+                "The drawing has no closed outline of its own", Assert.Single(form.Warnings));
+            Assert.True(form.UsePart());
+
+            Assert.Equal(5, item.Entities.Count);
+            Assert.Equal("8 x 12", Field<Label>(form, "lblDimensions").Text);
+            form.Close();
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    });
+
+    // Model space holds nothing but one insert of a 12 x 8 plate with a hole.
+    private static CadDocument BlockOnlyDocument()
+    {
+        var doc = new CadDocument();
+        var block = new BlockRecord("PLATE");
+        XYZ[] corners = [new(0, 0, 0), new(12, 0, 0), new(12, 8, 0), new(0, 8, 0)];
+        for (var i = 0; i < corners.Length; i++)
+            block.Entities.Add(
+                new ACadSharp.Entities.Line(corners[i], corners[(i + 1) % corners.Length]));
+        block.Entities.Add(
+            new ACadSharp.Entities.Circle { Center = new XYZ(6, 4, 0), Radius = 1 });
+        doc.BlockRecords.Add(block);
+        doc.ModelSpace.Entities.Add(new Insert(block) { InsertPoint = new XYZ(4, 8, 0) });
+        return doc;
+    }
+
+    private sealed class QuietForm : CadConverterForm
+    {
+        public bool Answer { get; set; } = true;
+
+        public int Asked { get; private set; }
+
+        public List<string> Warnings { get; } = [];
+
+        internal override bool ConfirmNewPart(string message)
+        {
+            Asked++;
+            return Answer;
+        }
+
+        internal override void ReportImportWarnings(string file, IReadOnlyList<string> warnings) =>
+            Warnings.AddRange(warnings);
+    }
+
+    private static void WithSheet(Action<QuietForm, FileListItem> test) => WithSheet(1, 1, test);
+
+    // The factors the dimensions on the plate and on the edge view state.
+    private static void WithSheet(
+        double plate, double edge, Action<QuietForm, FileListItem> test) =>
+        WithFile(
+            [
+                .. Rectangle(new Box(0, 0, 34, 22)), .. Rectangle(new Box(0.5, 0.5, 33, 21)),
+                .. Rectangle(new Box(24, 1, 9, 2)),
+                .. Rectangle(Plate), Hole(),
+                .. Rectangle(Edge),
+            ],
+            [Across(Plate, plate), Up(Plate, plate), Across(Edge, edge), Up(Edge, edge)],
+            [],
+            test);
+
+    private static void WithFile(
+        List<Entity> entities,
+        List<SourceDimension> dimensions,
+        List<BlockPart> blocks,
+        Action<QuietForm, FileListItem> test) => ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new QuietForm();
+        Show(form);
+        var item = new FileListItem
+        {
+            Name = "1001-88R",
+            Entities = entities,
+            EntityCount = entities.Count,
+            Bounds = entities.GetBoundingBox(),
+            Bends =
+            [
+                new Bend
+                {
+                    StartPoint = new Vector(8, 10),
+                    EndPoint = new Vector(8, 18),
+                    Direction = BendDirection.Down,
+                    Angle = 90,
+                },
+            ],
+            DimensionFindings = DimensionCheck.Run(
+                dimensions, [.. entities, .. blocks.SelectMany(block => block.Entities)]),
+        };
+        CadConverterForm.KeepSource(item, blocks);
+        Field<FileListControl>(form, "fileList").AddItem(item);
+        WaitForViews(form);
+        test(form, item);
+        form.Close();
+    });
+
+    private static void WaitForViews(CadConverterForm form)
+    {
+        Application.DoEvents();
+        PumpUntil(() => form.ViewsSearch.IsCompleted, "the views search");
+        Application.DoEvents();
+    }
+
+    private static List<string> Snapshot(DrawingSource source) =>
+    [
+        .. source.Entities.Select(e =>
+            $"{e.Id} {e.BoundingBox} {e.IsVisible} {e.Layer.Name} {e.Layer.IsVisible}"),
+        .. source.Bends.Select(b => $"{b.StartPoint} {b.EndPoint} {b.Direction} {b.Angle}"),
+        .. source.Findings.Findings.Select(f => $"{f.Status} {f.Scale} {f.Dimension.Second}"),
+    ];
+
+    private static List<Entity> Rectangle(Box box) => OnLayer(
+        new Line(box.Left, box.Bottom, box.Right, box.Bottom),
+        new Line(box.Right, box.Bottom, box.Right, box.Top),
+        new Line(box.Right, box.Top, box.Left, box.Top),
+        new Line(box.Left, box.Top, box.Left, box.Bottom));
+
+    private static Entity Hole() =>
+        OnLayer(new Circle(Plate.Center.X, Plate.Center.Y, 1))[0];
+
+    private static readonly Layer Shared = new("0") { IsVisible = true };
+
+    private static List<Entity> OnLayer(params Entity[] entities)
+    {
+        foreach (var entity in entities)
+        {
+            entity.Layer = Shared;
+            entity.Id = Guid.NewGuid();
+        }
+        return [.. entities];
+    }
+
+    private static SourceDimension Across(Box box, double scale = 1) => new()
+    {
+        Kind = SourceDimensionKind.Linear,
+        First = new Vector(box.Left, box.Bottom),
+        Second = new Vector(box.Right, box.Bottom),
+        Scale = scale,
+    };
+
+    private static SourceDimension Up(Box box, double scale) => new()
+    {
+        Kind = SourceDimensionKind.Linear,
+        First = new Vector(box.Right, box.Bottom),
+        Second = new Vector(box.Right, box.Top),
+        Direction = System.Math.PI / 2,
+        Scale = scale,
+    };
+
+    // Whether the entity lies within the box, edges included.
+    private static bool In(Box box, Entity entity)
+    {
+        const double slack = 1e-6;
+        var bounds = entity.BoundingBox;
+        return bounds.Left >= box.Left - slack && bounds.Right <= box.Right + slack
+            && bounds.Bottom >= box.Bottom - slack && bounds.Top <= box.Top + slack;
+    }
+
+    private static EntityView SourceView(CadConverterForm form) =>
+        Field<EntityView>(form, "sourceView");
+
+    private static string Tab(CadConverterForm form) =>
+        Field<TabControl>(form, "viewTabs").SelectedTab!.Text;
+
+    private static IEnumerable<string> Tabs(CadConverterForm form) =>
+        Field<TabControl>(form, "viewTabs").TabPages.Cast<TabPage>().Select(tab => tab.Text);
+
+    private static T Field<T>(CadConverterForm form, string name) =>
+        TestReflection.Field<T>(typeof(CadConverterForm), form, name);
+}

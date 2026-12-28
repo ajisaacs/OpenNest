@@ -54,6 +54,12 @@ namespace OpenNest.Controls
         /// </summary>
         public IReadOnlySet<Guid> ExcludedIds { get; set; }
 
+        /// <summary>
+        /// True to show a drawing that is not to be changed: a click still raises
+        /// <see cref="EntityClicked"/>, but nothing is selected and there are no menus.
+        /// </summary>
+        public bool IsReadOnly { get; init; }
+
         public IReadOnlyCollection<Entity> SelectedEntities => selectedEntities;
 
         /// <summary>
@@ -87,6 +93,8 @@ namespace OpenNest.Controls
 
         private void BeginWindowSelect(MouseEventArgs e)
         {
+            if (IsReadOnly)
+                return;
             windowStart = e.Location;
             windowEnd = e.Location;
             isWindowSelecting = false;
@@ -147,6 +155,12 @@ namespace OpenNest.Controls
                 return false;
 
             var hit = HitTestEntity(e.Location);
+            if (IsReadOnly)
+            {
+                if (hit != null && e.Button == MouseButtons.Left)
+                    EntityClicked?.Invoke(this, hit);
+                return true;
+            }
             var additive = (ModifierKeys & (Keys.Control | Keys.Shift)) != 0;
 
             if (e.Button == MouseButtons.Left)

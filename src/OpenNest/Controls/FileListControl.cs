@@ -6,6 +6,7 @@ using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 using OpenNest.Bending;
+using OpenNest.Desktop;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
@@ -78,16 +79,58 @@ namespace OpenNest.Controls
         public List<LabeledRegion> Labels { get; set; } = new();
 
         /// <summary>
-        /// The file's block inserts that could be the part, which import left out of
-        /// <see cref="Entities"/>; Extract Part shows them and brings in the one that is kept.
+        /// The file as it was read, which this part was made from; null for a drawing opened from
+        /// a nest, which does not keep its file.
         /// </summary>
-        public List<IO.BlockPart> BlockParts { get; set; } = new();
+        public DrawingSource Source { get; set; }
+
+        /// <summary>The view of the file this part is; null while it is the whole file.</summary>
+        public DrawingView PickedView { get; set; }
+
+        /// <summary>How many times larger the part is than its file draws it.</summary>
+        public double AppliedScale { get; set; } = 1;
+
+        /// <summary>
+        /// The scale the file is drawn at ("1:2") when the part was brought to full size from it
+        /// without asking; null otherwise.
+        /// </summary>
+        public string DrawnAt { get; set; }
 
         /// <summary>
         /// The dimensions the source file carries, compared with its geometry at import; a file
         /// with one that differs is flagged in the list.
         /// </summary>
         public DimensionCheckResult DimensionFindings { get; set; } = DimensionCheckResult.None;
+
+        private HashSet<Guid> startIds;
+        private List<(BendDirection, double?, double?)> startBends;
+        private double startScale = 1;
+
+        /// <summary>Takes the part as it is now for one nobody has changed yet.</summary>
+        public void StartPart()
+        {
+            startIds = Entities.Select(entity => entity.Id).ToHashSet();
+            startBends = BendSettings();
+            startScale = AppliedScale;
+        }
+
+        /// <summary>
+        /// Whether the user changed the part since <see cref="StartPart"/>, so making it again from
+        /// the file would lose something. A part separated from another counts as changed.
+        /// </summary>
+        public bool IsPartEdited =>
+            startIds == null
+            || IsFlipped
+            || AppliedScale != startScale
+            || LabelBox != null
+            || Breakoffs.Count + TabbedCutouts.Count + Dimensions.Count > 0
+            || EntityRoles.Count + ExcludedEntityIds.Count > 0
+            || SuppressedEntityIds is { Count: > 0 }
+            || !startIds.SetEquals(Entities.Select(entity => entity.Id))
+            || !startBends.SequenceEqual(BendSettings());
+
+        private List<(BendDirection, double?, double?)> BendSettings() =>
+            Bends.Select(bend => (bend.Direction, bend.Angle, bend.Radius)).ToList();
     }
 
     public class FileListControl : Control
@@ -325,6 +368,8 @@ namespace OpenNest.Controls
                 : $"{item.EntityCount} entities";
             if (item.IsFlipped)
                 detail = $"flipped — {detail}";
+            if (DrawingScale.AppliedText(item.AppliedScale) is { } scaled)
+                detail = $"{scaled} — {detail}";
             var flagged = DimensionCheckText.Flagged(item.DimensionFindings);
             return flagged == null ? detail : $"{flagged} — {detail}";
         }

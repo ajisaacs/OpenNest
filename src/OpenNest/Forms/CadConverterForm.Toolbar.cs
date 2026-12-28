@@ -25,16 +25,14 @@ namespace OpenNest.Forms
         // there is one decision to make.
         private void ShowFixes()
         {
-            var extract = IsExtracting || !IsSeparating && CanExtract;
-            var separate = IsSeparating || !IsExtracting && SeparableCount > 0;
-            var simplify = !IsExtracting && !IsSeparating && simplifiableCount > 0;
+            var separate = IsSeparating || SeparableCount > 0;
+            var simplify = !IsSeparating && simplifiableCount > 0;
 
             btnSimplify.Text = $"Simplify ({simplifiableCount})";
             detailBar.SuspendLayout();
-            extractGroup.Visible = extract;
             separateGroup.Visible = separate;
             btnSimplify.Visible = simplify;
-            fixDivider.Visible = extract || separate || simplify;
+            fixDivider.Visible = separate || simplify;
             KeepFixesInOrder();
             detailBar.ResumeLayout();
         }
@@ -43,7 +41,7 @@ namespace OpenNest.Forms
         // it among its neighbors.
         private void KeepFixesInOrder()
         {
-            Control[] fixes = [extractGroup, separateGroup, btnSimplify, fixDivider];
+            Control[] fixes = [separateGroup, btnSimplify, fixDivider];
             for (var i = 0; i < fixes.Length; i++)
                 detailBar.Controls.SetChildIndex(fixes[i], i);
         }
@@ -51,9 +49,8 @@ namespace OpenNest.Forms
         // Escape ends what is under way in the view first: a pick, then a selection.
         private bool CancelPreview()
         {
-            if (!IsExtracting && !IsSeparating || entityView1.UsesEscape)
+            if (!IsSeparating || entityView1.UsesEscape)
                 return false;
-            CancelExtract();
             CancelSeparate();
             return true;
         }

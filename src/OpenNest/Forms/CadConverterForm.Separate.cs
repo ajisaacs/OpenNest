@@ -108,7 +108,6 @@ namespace OpenNest.Forms
             if (SeparableCount == 0 || IsSeparating
                 || RefusesSeparating(CurrentItem, CurrentBodies))
                 return false;
-            CancelExtract();
             entityView1.ClearSelection();
             separatingSince = Environment.TickCount64;
             SetSeparating(true);
@@ -125,9 +124,6 @@ namespace OpenNest.Forms
 
         private void RefreshPartPreview()
         {
-            // The Extract Part preview owns the colors while it shows.
-            if (IsExtracting)
-                return;
             var item = CurrentItem;
             entityView1.PartPreview = IsSeparating
                 ? BuildPartPreview(item, CurrentBodies, currentOwners, TakenNames(item))
@@ -272,6 +268,10 @@ namespace OpenNest.Forms
                 Path = item.Path,
                 // Every part records the same file, so each carries the file's findings.
                 DimensionFindings = item.DimensionFindings,
+                Source = item.Source,
+                PickedView = item.PickedView,
+                AppliedScale = item.AppliedScale,
+                DrawnAt = item.DrawnAt,
                 IsFlipped = item.IsFlipped,
                 HidesBendEtch = item.HidesBendEtch,
                 ExcludesBendEtch = item.ExcludesBendEtch,

@@ -27,6 +27,17 @@ namespace OpenNest.Controls
         public List<List<Vector>> Fills { get; init; } = new();
         public List<CadText> Texts { get; init; } = new();
 
+        /// <summary>The same dimension, with another <paramref name="finding"/>.</summary>
+        internal FileDimension WithFinding(DimensionFinding finding) =>
+            new FileDimension
+            {
+                Finding = finding,
+                MeasuredPoint = MeasuredPoint,
+                Lines = Lines,
+                Fills = Fills,
+                Texts = Texts,
+            };
+
         /// <summary>
         /// The dimension once <paramref name="transform"/> has moved the drawing, with its
         /// <paramref name="finding"/> for the new size.

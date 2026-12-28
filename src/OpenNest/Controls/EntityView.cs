@@ -88,7 +88,7 @@ namespace OpenNest.Controls
                     LinePicked?.Invoke(this, line);
             }
 
-            if (e.Button == MouseButtons.Right)
+            if (e.Button == MouseButtons.Right && !IsReadOnly)
             {
                 var text = HitTestText(e.Location);
                 if (text != null)

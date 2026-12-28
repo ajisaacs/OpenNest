@@ -26,7 +26,8 @@ namespace OpenNest.Forms
         private readonly Label newSize;
         private readonly Button accept;
 
-        public ScaleDrawingForm(Box part, DimensionCheckResult check, Units units)
+        public ScaleDrawingForm(
+            Box part, DimensionCheckResult check, Units units, double applied = 1)
         {
             this.part = part;
             this.units = units;
@@ -50,7 +51,7 @@ namespace OpenNest.Forms
             };
             AddRow(rows, SizeLabel(DrawingScale.SizeText("Size now", part, 1, units)));
 
-            foreach (var choice in DrawingScale.Choices(check, units))
+            foreach (var choice in DrawingScale.Choices(check, units, applied))
             {
                 var radio = new RadioButton { AutoSize = true, Text = choice.Text };
                 choices.Add(radio, choice);
@@ -81,7 +82,9 @@ namespace OpenNest.Forms
             CancelButton = cancel;
 
             // The scale the dimensions show is the likely one; without it the user types his own.
-            var suggested = choices.FirstOrDefault(pair => !pair.Value.IsUnits).Key;
+            var suggested = choices
+                .FirstOrDefault(pair => pair.Value is { IsUnits: false, IsUndo: false })
+                .Key;
             (suggested ?? typed).Checked = true;
             foreach (var radio in choices.Keys.Append(typed))
                 radio.CheckedChanged += (_, _) => ShowNewSize();

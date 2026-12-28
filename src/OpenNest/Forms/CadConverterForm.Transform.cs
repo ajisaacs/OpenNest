@@ -22,7 +22,8 @@ namespace OpenNest.Forms
             if (item == null || PartBounds(item) is not { } part)
                 return;
 
-            using var dialog = new ScaleDrawingForm(part, item.DimensionFindings, DrawingUnits);
+            using var dialog = new ScaleDrawingForm(
+                part, item.DimensionFindings, DrawingUnits, item.AppliedScale);
             if (!AskScale(dialog) || dialog.Choice is not { } choice)
                 return;
 
@@ -65,7 +66,6 @@ namespace OpenNest.Forms
 
             // Both hold the geometry as it was.
             simplifierViewer?.Close();
-            CancelExtract();
             CancelSeparate();
 
             var held = HeldByTabs(item);
@@ -107,7 +107,7 @@ namespace OpenNest.Forms
         {
             var part = VisibleEntities(item);
             if (part.Count == 0)
-                part = item.Entities.Concat(BlockEntities(item)).ToList();
+                part = item.Entities;
             return part.Count == 0 ? null : part.GetBoundingBox();
         }
 
@@ -136,9 +136,6 @@ namespace OpenNest.Forms
             item.Entities = item.Entities.Select(Moved).ToList();
             item.OriginalEntities = item.OriginalEntities?.Select(Moved).ToList();
             item.RawEntities = item.RawEntities?.Select(Moved).ToList();
-            item.BlockParts = item.BlockParts
-                .Select(part => new IO.BlockPart(part.Name, part.Entities.Select(Moved).ToList()))
-                .ToList();
             (item.Breakoffs, item.TabbedCutouts) =
                 transform.Map(item.Breakoffs, item.TabbedCutouts, before, ProgramEntities(item));
 
@@ -149,6 +146,11 @@ namespace OpenNest.Forms
             MoveAnnotations(item, transform);
             item.CutPins = item.CutPins?.Select(transform.Map).ToList();
             item.IsFlipped ^= transform.IsFlip;
+            if (transform.DimensionFactor != 1)
+            {
+                item.AppliedScale *= transform.DimensionFactor;
+                item.DrawnAt = null;
+            }
             item.EntityCount = item.Entities.Count;
             item.Bounds = item.Entities.GetBoundingBox();
         }

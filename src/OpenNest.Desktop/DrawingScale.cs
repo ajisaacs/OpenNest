@@ -10,9 +10,10 @@ namespace OpenNest.Desktop;
 /// <summary>
 /// One size to make a drawing: <paramref name="Factor"/> times as large. With
 /// <paramref name="IsUnits"/> it is the same part in other units, and its dimensions go on being
-/// read in the file's.
+/// read in the file's. With <paramref name="IsUndo"/> it is the size the file draws it again.
 /// </summary>
-public sealed record ScaleChoice(string Text, double Factor, bool IsUnits);
+public sealed record ScaleChoice(
+    string Text, double Factor, bool IsUnits, bool IsUndo = false);
 
 /// <summary>What the CAD Converter's Scale dialog offers, reads and says.</summary>
 public static class DrawingScale
@@ -25,9 +26,11 @@ public static class DrawingScale
     /// <summary>
     /// The scales <paramref name="check"/> found the drawing drawn to, most dimensions first,
     /// then the change of units into the nest's. When the dimensions are already in the nest's
-    /// units and only the drawing is not, that change makes it the size they say.
+    /// units and only the drawing is not, that change makes it the size they say. A drawing
+    /// already made <paramref name="applied"/> times as large can go back to the size it is drawn.
     /// </summary>
-    public static IReadOnlyList<ScaleChoice> Choices(DimensionCheckResult check, Units units)
+    public static IReadOnlyList<ScaleChoice> Choices(
+        DimensionCheckResult check, Units units, double applied = 1)
     {
         var (text, factor) = units == Units.Millimeters
             ? ("Inches to millimeters (multiply by 25.4)", MillimetersPerInch)
@@ -40,8 +43,27 @@ public static class DrawingScale
                     + $"(multiply by {Number(scale.Ratio)})",
                 scale.Ratio,
                 false))
+            .Concat(IsNear(applied, 1)
+                ? []
+                : [new ScaleChoice("The size it is drawn in the file", 1 / applied, false, true)])
             .Append(toUnits)
             .ToList();
+    }
+
+    /// <summary>"scaled 2x", or null for a drawing at the size its file draws it.</summary>
+    public static string AppliedText(double applied) =>
+        IsNear(applied, 1) ? null : $"scaled {Number(applied)}x";
+
+    /// <summary>
+    /// "Scaled 2x: drawing is 1:2" for a part made full size without asking, whose file is drawn
+    /// at <paramref name="drawnAt"/>; "Scaled 2x" for one the user scaled; empty for neither.
+    /// </summary>
+    public static string AppliedNote(double applied, string drawnAt)
+    {
+        if (IsNear(applied, 1))
+            return "";
+        var note = $"Scaled {Number(applied)}x";
+        return drawnAt == null ? note : $"{note}: drawing is {drawnAt}";
     }
 
     /// <summary>

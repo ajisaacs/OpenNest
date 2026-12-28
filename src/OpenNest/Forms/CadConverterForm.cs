@@ -13,6 +13,7 @@ using OpenNest.CNC;
 using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Controls;
 using OpenNest.Converters;
+using OpenNest.Desktop;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
 using OpenNest.IO;
@@ -80,7 +81,7 @@ namespace OpenNest.Forms
             entityView1.BendLabelPreview = () => BendLabelPreview(CurrentItem);
             entityView1.TextConvertRequested += OnTextConvertRequested;
             entityView1.EntityActionRequested += OnEntityActionRequested;
-            InitializeExtract();
+            InitializeDrawingTab();
             StyleToolbar();
             components ??= new System.ComponentModel.Container();
             var separateTips = new ToolTip(components);
@@ -148,8 +149,8 @@ namespace OpenNest.Forms
                     FileDimensions = FileDimension.Read(result.Document, check),
                     Labels = result.Labels,
                     DimensionFindings = check,
-                    BlockParts = result.BlockParts,
                 };
+                KeepSource(item, result.BlockParts);
 
                 if (InvokeRequired)
                     BeginInvoke((Action)(() => fileList.AddItem(item)));
@@ -240,6 +241,7 @@ namespace OpenNest.Forms
 
             LoadItem(item);
             ReloadProgram();
+            ShowDrawing(item);
         }
 
         private void ReloadProgram()
@@ -300,11 +302,11 @@ namespace OpenNest.Forms
             var bounds = item.Bounds;
             lblDimensions.Text = bounds != null ? $"{bounds.Width:0.#} x {bounds.Length:0.#}" : "";
             lblEntityCount.Text = $"{item.EntityCount} entities";
+            lblScaleNote.Text = DrawingScale.AppliedNote(item.AppliedScale, item.DrawnAt);
 
             entityView1.ZoomToFit();
             CheckSimplifiable(item);
             RefreshSeparable(item);
-            RefreshExtractable(item);
             RefreshHoleTable();
         }
 
@@ -363,6 +365,7 @@ namespace OpenNest.Forms
             txtCustomer.Text = "";
             lblDimensions.Text = "";
             lblEntityCount.Text = "";
+            lblScaleNote.Text = "";
             ClearSimplifiable();
             entityView1.Entities.Clear();
             entityView1.DimensionLayouts = Array.Empty<DimensionLayout>();
@@ -371,7 +374,7 @@ namespace OpenNest.Forms
             entityView1.Invalidate();
             RefreshHoleTable();
             RefreshSeparable(null);
-            RefreshExtractable(null);
+            ShowDrawing(null);
         }
 
         private void OnFilterChanged(object sender, EventArgs e)
@@ -388,7 +391,6 @@ namespace OpenNest.Forms
             RefreshTabbedCutouts(item);
             RefreshHoleTable();
             RefreshSeparable(item);
-            RefreshExtractable(item);
             staleProgram = true;
         }
 
@@ -1384,7 +1386,6 @@ namespace OpenNest.Forms
                 item.Bounds = entities.GetBoundingBox();
                 RefreshDimensions(item);
                 RefreshSeparable(item);
-                RefreshExtractable(item);
             }
 
             lblEntityCount.Text = $"{entities.Count} entities";

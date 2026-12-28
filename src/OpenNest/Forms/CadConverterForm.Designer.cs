@@ -19,7 +19,7 @@ namespace OpenNest.Forms
             mainSplit = new System.Windows.Forms.SplitContainer();
             fileList = new OpenNest.Controls.FileListControl();
             viewTabs = new System.Windows.Forms.TabControl();
-            tabCadView = new System.Windows.Forms.TabPage();
+            tabPart = new System.Windows.Forms.TabPage();
             cadViewSplit = new System.Windows.Forms.SplitContainer();
             filterPanel = new OpenNest.Controls.FilterPanel();
             entityView1 = new OpenNest.Controls.EntityView();
@@ -30,6 +30,7 @@ namespace OpenNest.Forms
             txtCustomer = new System.Windows.Forms.TextBox();
             lblDimensions = new System.Windows.Forms.Label();
             lblEntityCount = new System.Windows.Forms.Label();
+            lblScaleNote = new System.Windows.Forms.Label();
             drawingPanel = new System.Windows.Forms.TableLayoutPanel();
             sizePanel = new System.Windows.Forms.FlowLayoutPanel();
             btnSimplify = new System.Windows.Forms.Button();
@@ -68,7 +69,7 @@ namespace OpenNest.Forms
             mainSplit.Panel2.SuspendLayout();
             mainSplit.SuspendLayout();
             viewTabs.SuspendLayout();
-            tabCadView.SuspendLayout();
+            tabPart.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)cadViewSplit).BeginInit();
             cadViewSplit.Panel1.SuspendLayout();
             cadViewSplit.Panel2.SuspendLayout();
@@ -119,7 +120,7 @@ namespace OpenNest.Forms
             // viewTabs
             // 
             viewTabs.Alignment = System.Windows.Forms.TabAlignment.Bottom;
-            viewTabs.Controls.Add(tabCadView);
+            viewTabs.Controls.Add(tabPart);
             viewTabs.Controls.Add(tabProgram);
             viewTabs.Dock = System.Windows.Forms.DockStyle.Fill;
             viewTabs.Location = new System.Drawing.Point(0, 0);
@@ -128,15 +129,15 @@ namespace OpenNest.Forms
             viewTabs.Size = new System.Drawing.Size(759, 670);
             viewTabs.TabIndex = 0;
             // 
-            // tabCadView
+            // tabPart
             // 
-            tabCadView.Controls.Add(cadViewSplit);
-            tabCadView.Location = new System.Drawing.Point(4, 24);
-            tabCadView.Name = "tabCadView";
-            tabCadView.Size = new System.Drawing.Size(751, 642);
-            tabCadView.TabIndex = 0;
-            tabCadView.Text = "CAD View";
-            tabCadView.UseVisualStyleBackColor = true;
+            tabPart.Controls.Add(cadViewSplit);
+            tabPart.Location = new System.Drawing.Point(4, 24);
+            tabPart.Name = "tabPart";
+            tabPart.Size = new System.Drawing.Size(751, 642);
+            tabPart.TabIndex = 0;
+            tabPart.Text = "Part";
+            tabPart.UseVisualStyleBackColor = true;
             // 
             // cadViewSplit
             // 
@@ -238,6 +239,7 @@ namespace OpenNest.Forms
             sizePanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             sizePanel.Controls.Add(lblDimensions);
             sizePanel.Controls.Add(lblEntityCount);
+            sizePanel.Controls.Add(lblScaleNote);
             sizePanel.Margin = new System.Windows.Forms.Padding(0);
             sizePanel.Name = "sizePanel";
             sizePanel.TabIndex = 4;
@@ -287,6 +289,12 @@ namespace OpenNest.Forms
             lblDimensions.Margin = new System.Windows.Forms.Padding(3, 3, 8, 3);
             lblDimensions.Name = "lblDimensions";
             lblDimensions.TabIndex = 0;
+            // 
+            // lblScaleNote
+            // 
+            lblScaleNote.AutoSize = true;
+            lblScaleNote.Margin = new System.Windows.Forms.Padding(4, 3, 0, 3);
+            lblScaleNote.Name = "lblScaleNote";
             // 
             // lblEntityCount
             // 
@@ -603,7 +611,7 @@ namespace OpenNest.Forms
             ((System.ComponentModel.ISupportInitialize)mainSplit).EndInit();
             mainSplit.ResumeLayout(false);
             viewTabs.ResumeLayout(false);
-            tabCadView.ResumeLayout(false);
+            tabPart.ResumeLayout(false);
             cadViewSplit.Panel1.ResumeLayout(false);
             cadViewSplit.Panel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)cadViewSplit).EndInit();
@@ -634,6 +642,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.FlowLayoutPanel detailBar;
         private System.Windows.Forms.Label lblDimensions;
         private System.Windows.Forms.Label lblEntityCount;
+        private System.Windows.Forms.Label lblScaleNote;
         private System.Windows.Forms.NumericUpDown numQuantity;
         private System.Windows.Forms.TextBox txtCustomer;
         private System.Windows.Forms.TableLayoutPanel drawingPanel;
@@ -670,7 +679,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.Button acceptButton;
         private System.Windows.Forms.Button cancelButton;
         private System.Windows.Forms.TabControl viewTabs;
-        private System.Windows.Forms.TabPage tabCadView;
+        private System.Windows.Forms.TabPage tabPart;
         private System.Windows.Forms.TabPage tabProgram;
         private Controls.ProgramEditorControl programEditor;
     }
