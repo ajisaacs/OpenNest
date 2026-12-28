@@ -76,10 +76,27 @@ namespace OpenNest.IO.Bending
             MatchNotesInSplitBendGaps(bends, bendNotes);
             PropagateCollinearBendNotes(bends);
 
+            var edges = FindLayerZeroEdges(document);
             return bends
+                .Where((bend, i) => !IsTracedEdge(bend, bendLines[i], edges))
                 .Where(b => !b.Radius.HasValue || b.Radius.Value <= MaxBendRadius)
                 .ToList();
         }
+
+        /// <summary>
+        /// A line on layer 0 is a bend only by its linetype, which a sketch line left over the
+        /// outline can share. One lying on a cut edge of the same layer is not a bend, unless a
+        /// note says it is; import still leaves it out of the cut geometry, as the edge under
+        /// it is already there.
+        /// </summary>
+        private static bool IsTracedEdge(
+            Bend bend,
+            ACadSharp.Entities.Line line,
+            List<OpenNest.Geometry.Line> edges
+        ) =>
+            bend.NoteText == null
+            && IsOnLayerZero(line)
+            && TracedEdge.Covers(edges, bend.StartPoint, bend.EndPoint);
 
         private static void ApplyNote(Bend bend, MText note)
         {
@@ -247,8 +264,21 @@ namespace OpenNest.IO.Bending
         /// treats these lines as bend geometry, never as cut geometry.
         /// </summary>
         internal static bool IsBendLine(ACadSharp.Entities.Line line) =>
-            (line.Layer?.Name == "BEND" || line.Layer?.Name == "0")
-            && line.LineType?.Name?.Contains("CENTER") == true;
+            (line.Layer?.Name == "BEND" || IsOnLayerZero(line)) && HasCenterLineType(line);
+
+        internal static bool IsOnLayerZero(ACadSharp.Entities.Entity entity) =>
+            entity.Layer?.Name == "0";
+
+        internal static bool HasCenterLineType(ACadSharp.Entities.Entity entity) =>
+            entity.LineType?.Name?.Contains("CENTER") == true;
+
+        private static List<OpenNest.Geometry.Line> FindLayerZeroEdges(CadDocument document) =>
+            DxfDrawingSpace
+                .Find(document)
+                .Entities.OfType<ACadSharp.Entities.Line>()
+                .Where(line => IsOnLayerZero(line) && !IsBendLine(line))
+                .Select(line => line.ToOpenNest())
+                .ToList();
 
         private List<MText> FindBendNotes(CadDocument document)
         {

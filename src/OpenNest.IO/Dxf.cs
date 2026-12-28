@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using ACadSharp;
 using ACadSharp.IO;
 using CSMath;
 using OpenNest.CNC;
 using OpenNest.Geometry;
+using OpenNest.IO.Bending;
 using OpenNest.Math;
 using AcadArc = ACadSharp.Entities.Arc;
 using AcadCircle = ACadSharp.Entities.Circle;
@@ -180,10 +182,11 @@ namespace OpenNest.IO
             var arcs = new List<Arc>();
             var circles = new List<Circle>();
             var filter = layerFilter ?? IsNonCutLayer;
+            var tracedArcs = FindTracedArcs(space);
 
             foreach (var entity in space.Entities)
             {
-                if (filter(LayerFor(entity)))
+                if (filter(LayerFor(entity, tracedArcs)))
                     continue;
 
                 switch (entity)
@@ -247,11 +250,28 @@ namespace OpenNest.IO
 
         // A bend line drawn on layer 0 (exporters that put everything on one layer mark bends
         // only by linetype) is filtered as if it were on the BEND layer, so it imports as a bend
-        // and never also as cut geometry.
-        private static string LayerFor(ACadSharp.Entities.Entity entity) =>
-            entity is AcadLine line && Bending.SolidWorksBendDetector.IsBendLine(line)
-                ? "BEND"
-                : entity.Layer?.Name;
+        // and never also as cut geometry. So is an arc traced over the outline there, which
+        // would cut the edge under it twice and leave the outline unable to close.
+        private static string LayerFor(
+            ACadSharp.Entities.Entity entity, HashSet<AcadArc> tracedArcs) =>
+            entity switch
+            {
+                AcadLine line when SolidWorksBendDetector.IsBendLine(line) => "BEND",
+                AcadArc arc when tracedArcs.Contains(arc) => "BEND",
+                _ => entity.Layer?.Name,
+            };
+
+        // The center-type arcs on layer 0 that lie on a solid arc there.
+        private static HashSet<AcadArc> FindTracedArcs(DxfDrawingSpace space)
+        {
+            var arcs = space.Entities.OfType<AcadArc>()
+                .Where(SolidWorksBendDetector.IsOnLayerZero)
+                .ToLookup(SolidWorksBendDetector.HasCenterLineType);
+            var edges = arcs[false].Select(arc => arc.ToOpenNest()).ToList();
+            return arcs[true]
+                .Where(arc => TracedEdge.Covers(edges, arc.ToOpenNest()))
+                .ToHashSet();
+        }
 
         private static bool IsRepairMarkLayer(string name) =>
             string.Equals(name, "ETCH", StringComparison.OrdinalIgnoreCase)
