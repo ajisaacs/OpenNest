@@ -9,6 +9,19 @@ namespace OpenNest
 {
     internal static class GraphicsHelper
     {
+        // An arc bulging less than this many pixels from its chord is drawn as the chord. It looks
+        // the same, and GDI+ throws "Out of memory" stroking a figure that is only an arc or a
+        // circle a few hundredths of a pixel long with a dashed or round-join pen. Title block
+        // text and small etched text have such arcs.
+        internal const float MinArcSag = 0.1f;
+
+        /// <summary>How far an arc bulges from its chord; always less than its length.</summary>
+        internal static double ArcSag(double radius, double sweep)
+        {
+            var halfSweep = System.Math.Min(System.Math.Abs(sweep), System.Math.Tau) / 2;
+            return radius * (1 - System.Math.Cos(halfSweep));
+        }
+
         public static GraphicsPath GetGraphicsPath(this Program pgm)
         {
             var figures = new List<Figure>();

@@ -795,15 +795,6 @@ internal sealed class CutSimulationOverlay : IDisposable
         pen.DashOffset = 0;
     }
 
-    // An arc bulging less than this many pixels from its chord is drawn as the chord. It looks the
-    // same, and GDI+ fails ("Out of memory") stroking a figure that is only an arc a few
-    // hundredths of a pixel long: small text zoomed out, drawn a step at a time during playback.
-    internal const float MinArcSag = 0.1f;
-
-    // How far the arc bulges from its chord; always less than its length.
-    private static double ArcSag(float radius, double sweep) =>
-        radius * (1 - System.Math.Cos(System.Math.Min(System.Math.Abs(sweep), System.Math.Tau) / 2));
-
     // Consecutive moves join into one figure; arcs go in as GDI+ arcs, which flatten to the size
     // they are drawn at.
     private void AddStep(GraphicsPath path, CutSimulationStep step, int index, ref int last)
@@ -816,7 +807,7 @@ internal sealed class CutSimulationOverlay : IDisposable
         {
             var center = view.PointWorldToGraph(step.Center);
             var radius = view.LengthWorldToGui(step.Radius);
-            if (ArcSag(radius, step.Sweep) >= MinArcSag)
+            if (GraphicsHelper.ArcSag(radius, step.Sweep) >= GraphicsHelper.MinArcSag)
             {
                 // Graph y points down, so world angles flip sign.
                 path.AddArc(center.X - radius, center.Y - radius, radius * 2, radius * 2,

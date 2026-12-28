@@ -587,6 +587,16 @@ namespace OpenNest.Controls
             var radius = LengthWorldToGui(arc.Radius);
             var diameter = radius * 2.0f;
 
+            if (GraphicsHelper.ArcSag(radius, arc.SweepAngle()) < GraphicsHelper.MinArcSag)
+            {
+                g.DrawLine(
+                    pen,
+                    PointWorldToGraph(arc.StartPoint()),
+                    PointWorldToGraph(arc.EndPoint())
+                );
+                return;
+            }
+
             var startAngle = arc.IsReversed
                 ? -(float)Angle.ToDegrees(arc.EndAngle)
                 : -(float)Angle.ToDegrees(arc.StartAngle);
@@ -607,6 +617,12 @@ namespace OpenNest.Controls
             var center = PointWorldToGraph(circle.Center);
             var radius = LengthWorldToGui(circle.Radius);
             var diameter = radius * 2.0f;
+
+            if (diameter < GraphicsHelper.MinArcSag)
+            {
+                g.DrawLine(pen, center.X - radius, center.Y, center.X + radius, center.Y);
+                return;
+            }
 
             g.DrawEllipse(pen, center.X - radius, center.Y - radius, diameter, diameter);
         }

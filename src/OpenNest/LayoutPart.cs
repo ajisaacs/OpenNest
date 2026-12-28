@@ -404,6 +404,9 @@ namespace OpenNest
             FillPath = Transformed(localFill, matrix);
             LeadInPath = Transformed(localLead, matrix);
             DisplayPath = Transformed(localDisplay, matrix);
+            // GDI+ cannot stroke a tiny arc with the dashed pen (GraphicsHelper.MinArcSag), but it
+            // can stroke the lines it flattens to at screen size.
+            DisplayPath?.Flatten(null, GraphicsHelper.MinArcSag);
 
             var bounds = cutPath.GetBounds();
             if (etchPath.PointCount > 0)
