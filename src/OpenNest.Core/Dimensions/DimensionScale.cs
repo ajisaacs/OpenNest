@@ -37,6 +37,18 @@ namespace OpenNest.Dimensions
         /// </summary>
         public string DrawnSize => Format(1 / Ratio);
 
+        /// <summary>
+        /// Whether it is millimeters dimensioned on inch geometry, or the reverse: the same size
+        /// in other units, not a view drawn to a scale.
+        /// </summary>
+        public bool IsChangeOfUnits =>
+            IsNear(Ratio, MillimetersPerInch) || IsNear(Ratio, 1 / MillimetersPerInch);
+
+        private const double MillimetersPerInch = 25.4;
+
+        private static bool IsNear(double ratio, double other) =>
+            System.Math.Abs(ratio / other - 1) < 0.001;
+
         internal static bool IsScale(double ratio) => System.Math.Abs(ratio - 1) >= FullSize;
 
         // Dimensions are one scale when they print as one: 2 and 2.0004 are both 1:2.

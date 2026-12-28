@@ -223,7 +223,10 @@ namespace OpenNest.Geometry
             || (view.Source != frame.Source
                 && dimensionPoints.Any(point => IsOnEdge(view, point)));
 
-        private static bool Measures(DrawingView view, Vector point) =>
+        /// <summary>
+        /// Whether a dimension measuring from <paramref name="point"/> measures the view.
+        /// </summary>
+        internal static bool Measures(DrawingView view, Vector point) =>
             view.Bounds.Offset(Reach(view)).Contains(point);
 
         private static bool IsOnEdge(DrawingView view, Vector point) =>

@@ -111,6 +111,39 @@ namespace OpenNest.Dimensions
         public DimensionCheckResult Moved(DrawingTransform transform) =>
             DimensionCheck.Conclude(readings.Select(r => r.Moved(transform)).ToList());
 
+        /// <summary>
+        /// The result for only the dimensions that measure <paramref name="view"/>. A detail at
+        /// another scale, or an edge view's dimensions, say nothing about the part's own size.
+        /// </summary>
+        public DimensionCheckResult On(DrawingView view) =>
+            DimensionCheck.Conclude(readings.Where(r => IsOn(view, r.Dimension)).ToList());
+
+        /// <summary>
+        /// How many times larger to make the drawing so that every dimension compared states its
+        /// size; null when they do not all agree on one scale. A change of units is never
+        /// offered: whether a file is in inches or millimeters is for the user to say.
+        /// </summary>
+        public double? FullSizeFactor =>
+            Scales is [{ IsChangeOfUnits: false } scale]
+            && scale.Count == Verified
+            && Shortened == 0
+            && !Findings.Any(finding => StatesAnother(finding, scale))
+                ? scale.Ratio
+                : null;
+
+        private static bool IsOn(DrawingView view, SourceDimension dimension)
+        {
+            var points = dimension.MeasuredPoints.ToList();
+            return points.Count > 0 && points.TrueForAll(p => DrawingViews.Measures(view, p));
+        }
+
+        // An untyped dimension that could not be measured still tells the scale CAD drew it at.
+        private static bool StatesAnother(DimensionFinding finding, DimensionScale scale) =>
+            finding.Status == DimensionStatus.NotVerified
+            && !finding.Dimension.IsTyped
+            && finding.Dimension.Kind != SourceDimensionKind.Angular
+            && DimensionScale.LabelOf(DimensionCheck.Factor(finding.Dimension)) != scale.Label;
+
         /// <summary>Dimensions whose value differs from the geometry.</summary>
         public int Differing { get; }
 
@@ -366,7 +399,7 @@ namespace OpenNest.Dimensions
             return [System.Math.Abs(span.X), System.Math.Abs(span.Y)];
         }
 
-        private static double Factor(SourceDimension dimension) =>
+        internal static double Factor(SourceDimension dimension) =>
             double.IsFinite(dimension.Scale) && dimension.Scale != 0
                 ? System.Math.Abs(dimension.Scale)
                 : 1;

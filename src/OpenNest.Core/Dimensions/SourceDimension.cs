@@ -82,6 +82,13 @@ namespace OpenNest.Dimensions
         /// </summary>
         public IEnumerable<Vector> ModelPoints => HasModelPoints ? [First, Second] : [];
 
+        /// <summary>
+        /// The points that say which view it measures: its <see cref="ModelPoints"/>, or an
+        /// ordinate's feature without the datum. None when neither is known.
+        /// </summary>
+        internal IEnumerable<Vector> MeasuredPoints =>
+            Space == null && Kind == SourceDimensionKind.Ordinate ? [Second] : ModelPoints;
+
         private bool HasModelPoints =>
             Space == null
             && Kind is not (SourceDimensionKind.Angular or SourceDimensionKind.Ordinate);
