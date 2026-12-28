@@ -2,7 +2,8 @@
 
 Customers send full drawings: a border, a title block, tables, an edge view and details beside
 the view that is the part. Import still makes one item of everything in the block it reads.
-The CAD Converter offers to keep one view and set the rest aside.
+The CAD Converter shows the file on its **Drawing** tab, never changed, and makes the part on its
+**Part** tab from the view picked there.
 
 ## Which block is read
 
@@ -60,8 +61,8 @@ block has no bend lines.
 
 When the drawing's own geometry closes no outline and such inserts exist, the part can only
 be in them, and the import's warnings say so: `The drawing has no closed outline of its own;
-one block that could be the part was left out. Extract Part in the CAD Converter brings it
-in.` Every front end shows it where it shows the layout warning above; a library import,
+one block that could be the part was left out. Pick it on the Drawing tab of the CAD
+Converter.` Every front end shows it where it shows the layout warning above; a library import,
 which gets no part from such a file, shows it after `the file has no cut geometry`. A drawing
 with an outline of its own gets no warning: its blocks are usually a symbol or a border.
 
@@ -115,24 +116,33 @@ be cleaned up by hand.
 
 ## In the CAD Converter (WinForms)
 
-- A file whose geometry is all in block inserts is listed with an empty preview.
-- **Extract Part** shows on the bottom bar when a view is proposed and the item shows
-  something outside it, or the file has block inserts not yet brought in. A bare flat
-  pattern with no such insert shows no button.
-- Clicking it previews the proposal: the view and what it holds in color, labeled **Part**, the
-  rest gray. The block inserts are drawn too, though they are not in the item. Nothing in
-  the item changes.
-- Clicking an entity of another view makes that view the part.
-- **Keep Part** first adds to the item every block insert that draws something of the view
-  (the view itself, or a hole a block draws inside it), after the item's own entities. The
-  other inserts are dropped, as import dropped them. It then excludes every shown entity
-  outside the view, the same exclusion the entity menu makes: nothing is deleted, and the
-  excluded entities can be included again. Entities a layer filter hides are left alone, and
-  bends detected outside the view are not removed. **Cancel** or Escape leaves the item as it was, its
-  block inserts still to be offered.
-- Changing a filter, simplifying or switching items ends the preview and changes nothing.
+`FileListItem` is the part. Its `Source` (`DrawingSource`) is the file: a copy of everything
+import read, taken before anything is done to the item, block inserts included. The two share no
+entity, layer or bend, so nothing done to a part changes the drawing, and a part can always be
+made again.
 
-The dimension check still lists the whole file's dimensions after a part is kept.
+- **Drawing** shows the source at its drawn size, in a view that selects nothing and has no
+  menus. The views are searched once a file, in the background. The proposal and what it holds
+  are colored and labeled **Part**, the rest gray; clicking an entity of another view picks that
+  one.
+- **Use This Part** (`DrawingSource.MakePart`) replaces what the item holds with copies of what
+  the view holds, from the drawing and its block inserts alike: entities, the bends whose middle
+  is in the view, the texts in it and those bends' notes, and the file's dimensions on it. Name,
+  quantity and customer stay. The part is then brought to full size
+  ([automatic scaling](scale-and-flip.md#automatic-scaling)) and **Part** is shown.
+- With no view picked the item holds the whole drawing, without its block inserts, and
+  **Accept** takes that. Layer filters and Exclude work on it, for a part that cannot be picked.
+- A file opens on **Drawing** when a view is proposed, the drawing holds something outside it,
+  and the part was neither picked nor changed. Any other opens on **Part**. A tab chosen while the
+  search ran is kept, and so is **Program**, for going through several files' programs.
+- Picking again after the part was changed (`FileListItem.IsPartEdited`) asks first. Filters,
+  roles, exclusions, features, a flip, another scale, and added, removed or edited bends and
+  entities all count; edits on the **Program** tab do too.
+- The parts **Separate** makes share their source and open on **Part**. Split pieces and drawings
+  opened from a nest have no source and no **Drawing** tab.
+
+`DimensionCheckResult.On` restricts the [dimension check](dimension-check.md) to the picked view:
+a dimension counts when every point it measures is on it (an ordinate, when its feature is).
 
 ## Limits
 
@@ -142,6 +152,5 @@ The dimension check still lists the whole file's dimensions after a part is kept
 - Only the CAD Converter brings a block in. Every other import (BOM, library, console, MCP)
   leaves it out and passes on the warning.
 - A drawing of many small blocks, such as a wiring diagram's symbols, is offered one of them.
-- A view drawn to a scale is extracted at its drawn size; the dimension check flags the scale,
-  and [Scale...](scale-and-flip.md) resizes it.
+- Accept does not ask about a file whose part was never picked.
 - Avalonia does not offer it yet.

@@ -1355,7 +1355,7 @@ namespace OpenNest.Forms
 
             item.OriginalEntities ??= new List<Entity>(item.Entities);
             item.OriginalEntities.RemoveAll(e => removed.Contains(e.Id));
-            // A block kept by Extract Part is there already.
+            // Bend marks made again by Scale or Flip are there already.
             var known = item.OriginalEntities.Select(e => e.Id).ToHashSet();
             item.OriginalEntities.AddRange(added.Where(e => !known.Contains(e.Id)));
             item.SimplifyIds = now;

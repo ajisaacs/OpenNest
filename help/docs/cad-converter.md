@@ -12,8 +12,12 @@ nest: what you see in the preview is what will be cut.
 1. **Drawing list.** Every file you picked, with its size and number of entities
    (lines, arcs and circles). The number on the right is the quantity. Click a drawing
    to check it. To add more files, drag them from File Explorer onto the window.
-2. **CAD View** shows the drawing as it came from the file. **Program** shows the
-   contours OpenNest will cut, in order (see [below](#program)).
+2. **The tabs along the bottom.** **Drawing** shows the file exactly as it came in, and
+   nothing you do changes it. **Part** is what goes in the nest, and where you work on it.
+   **Program** shows the contours OpenNest will cut, in order (see [below](#program)). A file
+   with a border, title block or other views opens on **Drawing** so you can pick the part; see
+   [Customer drawings](#extract-part). A drawing opened from a nest has no **Drawing** tab,
+   because the nest doesn't keep the file.
 3. **Layers**, **Colors** and **Line Types** in the file. Untick one to leave
    everything on it out of the drawing: dimensions, title blocks, notes or a border.
    **All** and **None** tick or untick every layer. An SVG file's colors are its line
@@ -29,11 +33,10 @@ nest: what you see in the preview is what will be cut.
    ruler marks as you zoom. Right-click a line to change how it's used
    (see [below](#entities)).
 6. **Qty** is how many of the selected drawing you need. **Customer** is saved with the
-   drawing. Its size and number of entities are below.
+   drawing. Its size and number of entities are below, and a note when it was scaled, such as
+   **Scaled 2x: drawing is 1:2**.
 7. **The bar under the preview.** Buttons with a green outline show up on the left only when
    the drawing could use them, with how many were found:
-    - **Extract Part** when the file is a full drawing with a border and title block; see
-      [Customer drawings](#extract-part).
     - **Separate (2)** when the file draws more than one part; see
       [Files with several parts](#separate).
     - **Simplify (3)** when runs of short lines could be true arcs.
@@ -140,18 +143,19 @@ A customer drawing can say one size and be drawn another: someone typed a new nu
 over a dimension, a view is marked not to scale, or the part is drawn at half size.
 OpenNest cuts what is drawn, so it
 compares every dimension in a DXF or DWG with the geometry under it when you add the
-file.
+file. Once you pick a part on the **Drawing** tab, only the dimensions on that part count.
 
 - A file with a dimension that doesn't match, or a view drawn to a scale, turns light red in
   the list on the left, and the line under its name says why, for example
   **2 dimensions differ** or **drawn at 1:2**.
 - **Check Dims...** turns red and shows the count, for example **Check Dims (2)**. Click it
   to open the **Dimension Check** window beside the preview.
-- The window lists the dimensions: what the drawing says, what the geometry measures, and
-  the result. Rows that differ are red and come first.
+- The window lists the dimensions: what the drawing says, the size it really is in the file,
+  and the result. Rows that differ are red and come first.
 - A view drawn to a scale gets one red row at the top, for example **6 dimensions**,
-  **Drawn at 1:2: cut as drawn, the part would be 0.5 times its dimensioned size**. Its
-  dimensions are listed below with the others, as **Matches at 1:2**. OpenNest takes a scale
+  **Drawn at 1:2, so it would be cut at half size**. Its dimensions are listed below with the
+  others, as **Half size (drawn at 1:2)**: the drawing says 0.500 and the line in the file is
+  0.250 long. OpenNest takes a scale
   from the drawing's dimension style, or from three or more typed sizes that are all off by
   the same simple ratio, such as a half.
 - Click a row to see what was measured: the two points, and the line between them, are
@@ -170,8 +174,9 @@ file.
 The results are:
 
 - **Matches**: the geometry measures what the drawing says, to the last place shown.
-  **Matches at 1:2** means it does once the view's scale is allowed for.
   `58.0` over a length of 57.8 doesn't match; `451` over 450.8 does.
+- **Half size (drawn at 1:2)**, or another size and scale: the drawing says the right size, but
+  it's drawn smaller or larger and would be cut that way. [Scale it](#scale).
 - **Differs**: the drawing says one size and the geometry is another.
 - **Not to scale**: it differs, and the drawing itself marks the dimension NTS.
 - **View is shortened with break lines**: a piece of the part is left out of the view, so the
@@ -183,37 +188,40 @@ The results are:
   inside a block, or the number CAD drew isn't what the geometry measures. That last one can be
   a pair of limits, or a dimension that wasn't updated when the part changed.
 
-The check only tells you. It never changes the drawing, and the part is cut as drawn. A
+The part is cut at the size on the **Part** tab, whatever its dimensions say. A
 file with no dimensions, or none that could be verified, isn't checked at all, and the
 window says so.
 
 A red file isn't always wrong. A drawing with the part at full size and a detail view at
-2:1 is flagged for the detail, because OpenNest can't yet tell which view is the part.
-Check that the part itself is drawn full size before you accept it.
+2:1 is flagged for the detail until you [pick the part](#extract-part).
 
 ## Scale a drawing {#scale}
 
-Use this when a file is drawn at half size, or in millimeters when the nest is in inches.
+OpenNest makes a part full size by itself when every dimension on it that could be checked
+agrees on one scale. A part drawn at 1:2 comes in twice as large as it's drawn, the list says
+**scaled 2x**, and **Scaled 2x: drawing is 1:2** shows under the list. The **Drawing** tab still
+shows it the size it was drawn.
+
+It leaves the size alone when the dimensions disagree, when there are none on the part, and
+when the only difference is inches and millimeters. To set the size yourself:
 
 1. Click **Tools > Scale...** in the bar under the preview.
 2. Pick the size:
-    - **Full size** shows when the drawing's dimensions say it's drawn to a scale, such as
+    - **Full size** shows when the part's dimensions say it's drawn to a scale, such as
       1:2. It's already picked.
+    - **The size it is drawn in the file** shows when the part was scaled, and puts it back.
     - **Millimeters to inches** converts a file drawn in millimeters. In a millimeter nest
       it's **Inches to millimeters**.
-    - **Multiply by** takes any number: `2` doubles the drawing, `0.5` or `1/2` halves it.
+    - **Multiply by** takes any number: `2` doubles the part, `0.5` or `1/2` halves it.
 3. Check **New size**, then click **Scale**.
 
-Everything on the drawing is resized with it: holes, bend lines, notes and dimensions. The
+Everything on the part is resized with it: holes, bend lines, notes and dimensions. The
 tabs of breakoffs and tabbed cutouts keep their width.
 
 [Check Dims](#dimension-check) compares the dimensions with the new size straight away, so a
-half-size drawing scaled by 2 turns from red to clear, and a full-size one scaled by mistake
+half-size part scaled by 2 turns from red to clear, and a full-size one scaled by mistake
 turns red. After a change of units the check still reads in the file's own units, unless its
 dimensions were already in the nest's.
-
-The whole drawing is scaled by one number. If the file has other views or a border, use
-[Extract Part](#extract-part) first.
 
 ## Flip a part to cut it bottom side up {#flip}
 
@@ -332,40 +340,34 @@ the sheet, so it's worked out when the cutting is planned.
 ## Customer drawings with a border and title block {#extract-part}
 
 A customer's drawing often holds more than the part: a border, a title block, tables, an
-edge view, details. OpenNest brings all of it in. **Extract Part** shows in the bar
-under the preview when it finds a view that looks like the part.
+edge view, details. Such a file opens on the **Drawing** tab, with the view that looks like the
+part in color and everything else in gray.
 
-![A customer drawing in the CAD Converter with the suggested view in color and labeled
+![A customer drawing on the Drawing tab with the suggested view in color and labeled
 Part, the border, title block and edge view in gray](images/converter-extract.png)
 
-1. Click **Extract Part**. The view OpenNest suggests is drawn in color and labeled
-   **Part**; everything else turns gray. Nothing has changed yet.
-2. If it picked the wrong view, such as the edge view, click a line of the right one.
-3. Click **Keep Part**. Everything outside the view is excluded from the drawing.
-   **Cancel** or ++esc++ leaves the drawing as it was.
+1. The view OpenNest suggests is labeled **Part**. If it picked the wrong one, such as the
+   edge view, click a line of the right one.
+2. Click **Use This Part**. The **Part** tab opens with only that view, at
+   [full size](#scale).
+3. **Drawing** stays as it came in. Go back to it any time to compare, or to pick another view.
+   That starts the part over, so OpenNest asks first if you changed anything.
 
-Check the result before accepting:
+Check the part before accepting:
 
 - OpenNest suggests the largest outline that the drawing's dimensions measure. It is a
   starting point, and on formed parts it can pick an edge view or a detail.
 - Everything inside the view's outline is kept, including centerlines. Exclude those as
   you would any other line (see [Choose what's cut](#entities)).
-- A view shortened with break lines, or one whose outline does not close, cannot be
-  picked. Exclude the rest by hand.
-- Nothing is deleted. Excluded lines can be included again from the same right-click
-  menu.
-- Some drawings keep the part in a block. OpenNest leaves blocks out when it reads a file,
-  so such a drawing can come in with the part missing, or empty. **Extract Part** shows
-  the blocks that could be a part: pick the part and **Keep Part** adds its blocks to the
-  drawing and stops offering the others. Blocks holding text, blocks inside other blocks
-  and blocks placed mirrored or stretched are not shown, and bend lines and etch marks
-  inside a block are not brought in.
-- No **Extract Part** button means OpenNest found no view to suggest: the drawing has no
-  dimensions it can read, no closed outline, or nothing drawn outside the part. It can also
-  mean the border was taken for the part; untick the border's layer under **Layers** and the
-  button appears. Otherwise exclude what you don't want by hand.
-- A part drawn at half size is kept at half size. Keep the part first, then
-  [scale it](#scale).
+- If you don't pick a part, the **Part** tab holds the whole drawing, border and all, and
+  **Accept** adds it that way. Untick layers and exclude lines there when the part can't be
+  picked: a view shortened with break lines, or one whose outline doesn't close.
+- Some drawings keep the part in a block. The **Drawing** tab shows the blocks that could be a
+  part, so pick one as you would any other view. Until you do, it isn't on the **Part** tab.
+  Blocks holding text, blocks inside other blocks and blocks placed mirrored or stretched are
+  not shown, and bend lines and etch marks inside a block are not brought in.
+- **No separate part was found** under the drawing means it has no dimensions OpenNest can read,
+  or no closed outline.
 
 ## Files with several parts {#separate}
 
@@ -379,8 +381,8 @@ drawing, which would cut every part as one. When OpenNest finds two or more part
 2. Click **Make 4 Drawings** to make each part its own drawing in the list. **Cancel** or
    ++esc++ leaves the drawing as it was.
 
-If a border or a title block is colored as a part, cancel and use
-[Extract Part](#extract-part) instead.
+If a border or a title block is colored as a part, cancel and
+[pick the part](#extract-part) on the **Drawing** tab instead.
 
 To take out only some, select a line of each, right-click and choose **Separate This Part**;
 it separates them right away. **Separate All 4 Parts** on the same menu shows the parts first,

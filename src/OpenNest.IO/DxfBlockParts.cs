@@ -45,9 +45,9 @@ namespace OpenNest.IO
         public static string Note(int inserts) =>
             inserts == 1
                 ? "The drawing has no closed outline of its own; one block that could be the "
-                    + "part was left out. Extract Part in the CAD Converter brings it in."
+                    + "part was left out. Pick it on the Drawing tab of the CAD Converter."
                 : $"The drawing has no closed outline of its own; {inserts} blocks that could "
-                    + "be the part were left out. Extract Part in the CAD Converter brings one in.";
+                    + "be the part were left out. Pick one on the Drawing tab of the CAD Converter.";
 
         // Placed flat, once, at one scale: a stretched, mirrored or tilted copy would need its
         // arcs redrawn as other curves.

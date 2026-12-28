@@ -5,7 +5,7 @@ namespace OpenNest.IO
 {
     /// <summary>
     /// One block insert of a DXF or DWG that could be the part: its geometry, placed where the
-    /// insert puts it. Import leaves it out of the drawing; the CAD Converter's Extract Part
+    /// insert puts it. Import leaves it out of the drawing; the CAD Converter's Drawing tab
     /// brings it in when the user asks.
     /// </summary>
     public sealed class BlockPart

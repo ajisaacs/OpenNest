@@ -124,7 +124,7 @@ public class BlockPartImportTests
 
         Assert.Equal(
             "The drawing has no closed outline of its own; one block that could be the part "
-                + "was left out. Extract Part in the CAD Converter brings it in.",
+                + "was left out. Pick it on the Drawing tab of the CAD Converter.",
             Assert.Single(result.Warnings));
     }
 
@@ -139,7 +139,7 @@ public class BlockPartImportTests
 
         Assert.Equal(
             "The drawing has no closed outline of its own; 2 blocks that could be the part "
-                + "were left out. Extract Part in the CAD Converter brings one in.",
+                + "were left out. Pick one on the Drawing tab of the CAD Converter.",
             Assert.Single(Import(doc).Warnings));
     }
 

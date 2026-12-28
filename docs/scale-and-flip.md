@@ -12,7 +12,7 @@ line through its middle, so a part already placed on a plate keeps its place.
 
 | Held by the item | Scale | Flip |
 |---|---|---|
-| Entities, the Original overlay, block inserts not yet brought in | resized | mirrored left to right |
+| Entities, the Original overlay | resized | mirrored left to right |
 | Bend lines | resized; angle and radius stay | mirrored; up becomes down and the reverse, in the note too |
 | Bend etch | made again, since its marks have a fixed length | made again: only up bends are etched |
 | Breakoffs, tabbed cutouts | the same side stays scrap; tabs keep their width | same |
@@ -33,7 +33,31 @@ line through its middle, so a part already placed on a plate keeps its place.
 - A flipped arc swaps its start and end, so it runs the same way round as before; a line keeps
   its ends. Dimensions anchored to an arc's end follow it.
 - Edits made on the **Program** tab are lost, after a question, as when separating parts. An
-  open Simplify window closes, and an Extract Part or Separate preview ends.
+  open Simplify window closes, and a Separate preview ends.
+
+The file on the **Drawing** tab ([extracting the part](extract-part.md)) is never scaled or
+flipped.
+
+## Automatic scaling
+
+A part made from a file is brought to full size without asking when its dimensions leave no
+doubt (`DimensionCheckResult.FullSizeFactor`), when the file is added and again when a view is
+picked. All of these must hold for the dimensions on the part:
+
+- they show exactly one scale, and every dimension compared matches at it: none at full size,
+  none differing, none across a shortened view;
+- it is not a change of units (25.4 either way), which only the user can tell from a scale;
+- no untyped dimension that could not be measured states another factor.
+
+One dimension is enough when the file states its scale; typed values need the three that imply
+one. Dimensions elsewhere on the sheet do not count once a view is picked, so a detail never sets
+the part's scale. On a sample of customer drawings flagged with a scale, 84% of the proposed parts
+qualified, against 68% judged by the whole sheet.
+
+`FileListItem.AppliedScale` is how many times larger the part is than its file, and `DrawnAt` the
+scale it was brought from. The list says `scaled 2x` and the size under it `Scaled 2x: drawing is
+1:2`. The Scale dialog offers **The size it is drawn in the file**, which goes back; it is never
+the choice already picked. A drawing opened from a nest is never scaled by itself.
 
 ## Scaling and the dimension check
 
@@ -59,8 +83,8 @@ reading and measuring in the file's own units. When most of the dimensions are 2
 they are in the nest's units and only the geometry is not: converting it is then a resize, and
 clears the check.
 
-One scale applies to the whole item. On a full drawing, keep the part first
-([Extract Part](extract-part.md)); a detail view at another scale stays flagged either way.
+One scale applies to the whole item, so on a full drawing pick the part first
+([extracting the part](extract-part.md)).
 
 ## A flipped part
 

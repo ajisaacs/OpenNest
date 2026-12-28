@@ -59,7 +59,7 @@ steps:
   - capture: {name: converter-program, window: converter}
 
   # Right-click the L Bracket's upper hole on its lower right, so the menu leaves it in view.
-  - select_tab: {window: converter, tab: CAD View}
+  - select_tab: {window: converter, tab: Part}
   - wait: 1
   - click: {window: converter, at: [936, 202], right: true, wait: 1}
   - capture: {name: converter-entity-menu, window: converter}
