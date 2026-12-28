@@ -889,7 +889,7 @@
         },
         {
           "project": "OpenNest.WinForms.Tests",
-          "method": "OpenNest.WinForms.Tests.Forms.CadConverterImportFailureTests.MTextRegexHasExplicitTimeout",
+          "method": "OpenNest.WinForms.Tests.Forms.CadConverterImportFailureTests.Extraction_ReadsEachKindOfTextByItsOwnCodes",
           "minimum_cases": 1
         },
         {
