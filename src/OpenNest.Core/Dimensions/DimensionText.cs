@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace OpenNest.Dimensions
@@ -15,10 +16,15 @@ namespace OpenNest.Dimensions
         // their own denominator when it is finer.
         private const int FinestFraction = 64;
 
+        private const string LineBreak = @"\P";
+
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(1);
 
         private static readonly Regex StackedFraction =
             New(@"\\S\s*([0-9]+)\s*[/#]\s*([0-9]+)\s*;");
+        private static readonly Regex StackedTolerance =
+            New(@"\\S\s*([^;^]*?)\s*\^\s*([^;^]*?)\s*;");
+        private static readonly Regex UnicodeCode = New(@"\\U\+([0-9A-Fa-f]{4})");
         private static readonly Regex FormatCode = New(@"\\[ACFHQTWfp][^;]*;");
         private static readonly Regex SwitchCode = New(@"\\[LlOoKk]");
         private static readonly Regex BreakCode = New(@"\\[PX~]");
@@ -92,6 +98,30 @@ namespace OpenNest.Dimensions
                 return raw.Trim();
             }
         }
+
+        /// <summary>
+        /// The text to show for the dimension: <see cref="Clean"/>, keeping the drawing's line
+        /// breaks and writing a stacked tolerance out.
+        /// </summary>
+        public static string Shown(string raw)
+        {
+            if (string.IsNullOrEmpty(raw))
+                return string.Empty;
+
+            try
+            {
+                var text = StackedTolerance.Replace(raw, " $1 $2").Replace(@"\/", "/");
+                text = string.Join('\n', text.Split(LineBreak).Select(Clean)).Trim();
+                return UnicodeCode.Replace(text, UnicodeCharacter);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return raw.Trim();
+            }
+        }
+
+        private static string UnicodeCharacter(Match code) =>
+            ((char)Convert.ToInt32(code.Groups[1].Value, 16)).ToString();
 
         /// <summary>
         /// Reads the value <paramref name="raw"/> states; null when the text is a note, an angle

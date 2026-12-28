@@ -75,6 +75,12 @@ namespace OpenNest.IO
         private static int CutGeometryCount(BlockRecord block) =>
             block.Entities.Count(IsCutGeometry);
 
+        /// <summary>Whether CAD shows the entity: visible, on a layer on and thawed.</summary>
+        internal static bool IsShown(Entity entity) =>
+            !entity.IsInvisible
+            && entity.Layer is not { IsOn: false }
+            && entity.Layer?.Flags.HasFlag(LayerFlags.Frozen) != true;
+
         internal static bool IsCutGeometry(Entity entity) =>
             entity
                 is Line

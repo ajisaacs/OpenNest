@@ -150,6 +150,7 @@ namespace OpenNest.Forms
                     Bounds = result.Bounds,
                     EntityCount = result.Entities.Count,
                     Texts = ExtractTexts(result.Document),
+                    FileDimensions = FileDimension.Read(result.Document),
                     Labels = result.Labels,
                     DimensionFindings = result.CheckDimensions(),
                     BlockParts = result.BlockParts,
@@ -262,6 +263,7 @@ namespace OpenNest.Forms
             entityView1.Entities.AddRange(item.Entities);
             entityView1.Bends = item.Bends ?? new List<Bend>();
             entityView1.Texts = item.Texts ?? new List<CadText>();
+            entityView1.FileDimensions = item.FileDimensions;
 
             item.Entities.ForEach(e => e.IsVisible = true);
             if (item.Entities.Any(e => e.Layer != null))
@@ -1820,112 +1822,17 @@ namespace OpenNest.Forms
                 switch (entity)
                 {
                     case ACadSharp.Entities.MText mtext:
-                        var (mh, mv) = MapAttachmentPoint(mtext.AttachmentPoint);
-                        texts.Add(
-                            new CadText
-                            {
-                                SourceHandle = mtext.Handle,
-                                Position = new Vector(mtext.InsertPoint.X, mtext.InsertPoint.Y),
-                                Value = ReplaceControlCodes(StripMTextFormatting(mtext.Value)),
-                                Height = mtext.Height,
-                                Rotation = mtext.Rotation,
-                                LayerName = mtext.Layer?.Name,
-                                HAlign = mh,
-                                VAlign = mv,
-                            }
-                        );
+                        texts.Add(CadText.From(
+                            mtext, ReplaceControlCodes(StripMTextFormatting(mtext.Value))));
                         break;
 
                     case ACadSharp.Entities.TextEntity text:
-                        var useAlignment =
-                            text.HorizontalAlignment != 0 || text.VerticalAlignment != 0;
-                        var pt = useAlignment ? text.AlignmentPoint : text.InsertPoint;
-                        var ha = text.HorizontalAlignment switch
-                        {
-                            ACadSharp.Entities.TextHorizontalAlignment.Center => System
-                                .Drawing
-                                .StringAlignment
-                                .Center,
-                            ACadSharp.Entities.TextHorizontalAlignment.Right => System
-                                .Drawing
-                                .StringAlignment
-                                .Far,
-                            _ => System.Drawing.StringAlignment.Near,
-                        };
-                        var va = text.VerticalAlignment switch
-                        {
-                            ACadSharp.Entities.TextVerticalAlignmentType.Middle => System
-                                .Drawing
-                                .StringAlignment
-                                .Center,
-                            ACadSharp.Entities.TextVerticalAlignmentType.Top => System
-                                .Drawing
-                                .StringAlignment
-                                .Near,
-                            ACadSharp.Entities.TextVerticalAlignmentType.Bottom => System
-                                .Drawing
-                                .StringAlignment
-                                .Far,
-                            _ => System.Drawing.StringAlignment.Far,
-                        };
-                        texts.Add(
-                            new CadText
-                            {
-                                SourceHandle = text.Handle,
-                                Position = new Vector(pt.X, pt.Y),
-                                Value = ReplaceControlCodes(text.Value),
-                                Height = text.Height,
-                                Rotation = text.Rotation,
-                                LayerName = text.Layer?.Name,
-                                HAlign = ha,
-                                VAlign = va,
-                            }
-                        );
+                        texts.Add(CadText.From(text, ReplaceControlCodes(text.Value)));
                         break;
                 }
             }
 
             return texts;
-        }
-
-        private static (
-            System.Drawing.StringAlignment h,
-            System.Drawing.StringAlignment v
-        ) MapAttachmentPoint(ACadSharp.Entities.AttachmentPointType apt)
-        {
-            var h = apt switch
-            {
-                ACadSharp.Entities.AttachmentPointType.TopCenter
-                or ACadSharp.Entities.AttachmentPointType.MiddleCenter
-                or ACadSharp.Entities.AttachmentPointType.BottomCenter => System
-                    .Drawing
-                    .StringAlignment
-                    .Center,
-                ACadSharp.Entities.AttachmentPointType.TopRight
-                or ACadSharp.Entities.AttachmentPointType.MiddleRight
-                or ACadSharp.Entities.AttachmentPointType.BottomRight => System
-                    .Drawing
-                    .StringAlignment
-                    .Far,
-                _ => System.Drawing.StringAlignment.Near,
-            };
-            var v = apt switch
-            {
-                ACadSharp.Entities.AttachmentPointType.MiddleLeft
-                or ACadSharp.Entities.AttachmentPointType.MiddleCenter
-                or ACadSharp.Entities.AttachmentPointType.MiddleRight => System
-                    .Drawing
-                    .StringAlignment
-                    .Center,
-                ACadSharp.Entities.AttachmentPointType.BottomLeft
-                or ACadSharp.Entities.AttachmentPointType.BottomCenter
-                or ACadSharp.Entities.AttachmentPointType.BottomRight => System
-                    .Drawing
-                    .StringAlignment
-                    .Far,
-                _ => System.Drawing.StringAlignment.Near,
-            };
-            return (h, v);
         }
 
         internal virtual string StripMTextFormatting(string text)

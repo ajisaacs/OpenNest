@@ -197,8 +197,8 @@ namespace OpenNest.Forms
         }
 
         // The part of an item that lies in the given parts: its entities keep their IDs, so roles,
-        // exclusions, suppression, breakoffs, tabbed cutouts and dimensions follow them; bends and
-        // text go by position.
+        // exclusions, suppression, breakoffs, tabbed cutouts and dimensions follow them; bends,
+        // text and the file's own dimensions go by position.
         private static FileListItem Slice(FileListItem item, PartBodies bodies, HashSet<int> parts, string name)
         {
             bool Owns(Entity e) => parts.Contains(bodies.IndexOf(e));
@@ -233,6 +233,8 @@ namespace OpenNest.Forms
                 EntityRoles = item.EntityRoles.Where(r => ids.Contains(r.Key)).ToDictionary(r => r.Key, r => r.Value),
                 Bounds = entities.GetBoundingBox(),
                 EntityCount = entities.Count,
+                FileDimensions =
+                    item.FileDimensions.Where(d => OwnsPoint(d.MeasuredPoint)).ToList(),
                 Texts = item.Texts?.Where(t => OwnsPoint(t.Position)).ToList() ?? new List<CadText>(),
                 Labels = item.Labels,
             };

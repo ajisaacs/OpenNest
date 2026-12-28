@@ -26,7 +26,9 @@ namespace OpenNest.IO
             space.Entities
                 .OfType<Insert>()
                 .Where(insert =>
-                    IsShown(insert) && IsPlainCopy(insert) && IsGeometryOnly(insert.Block))
+                    DxfDrawingSpace.IsShown(insert)
+                    && IsPlainCopy(insert)
+                    && IsGeometryOnly(insert.Block))
                 .Select(Expand)
                 .Where(HasClosedOutline)
                 .ToList();
@@ -46,11 +48,6 @@ namespace OpenNest.IO
                     + "part was left out. Extract Part in the CAD Converter brings it in."
                 : $"The drawing has no closed outline of its own; {inserts} blocks that could "
                     + "be the part were left out. Extract Part in the CAD Converter brings one in.";
-
-        private static bool IsShown(Insert insert) =>
-            !insert.IsInvisible
-            && insert.Layer is not { IsOn: false }
-            && insert.Layer?.Flags.HasFlag(LayerFlags.Frozen) != true;
 
         // Placed flat, once, at one scale: a stretched, mirrored or tilted copy would need its
         // arcs redrawn as other curves.

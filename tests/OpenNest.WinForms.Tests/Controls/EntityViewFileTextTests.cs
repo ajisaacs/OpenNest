@@ -8,7 +8,8 @@ using static OpenNest.WinForms.Tests.FormTesting;
 namespace OpenNest.WinForms.Tests.Controls;
 
 /// <summary>
-/// The CAD Converter's view turns a file's texts the way CAD does. The sheet is 10 x 10 with everything placed around its middle.
+/// The CAD Converter's view draws a file's texts and dimensions where, and turned the way, CAD
+/// does. The sheet is 10 x 10 with everything placed around its middle.
 /// </summary>
 public class EntityViewFileTextTests
 {
@@ -39,6 +40,53 @@ public class EntityViewFileTextTests
             Assert.Equal(right, Side(drawn.X - Middle.X));
             Assert.Equal(up, Side(drawn.Y - Middle.Y));
         });
+
+    [Fact]
+    public void FileDimension_DrawsItsLinesArrowheadsAndValue() => ArchUnitsTests.RunSta(() =>
+    {
+        var lines = new FileDimension { Lines = [new Line(new Vector(2, 8), new Vector(4, 8))] };
+        var arrowhead = new FileDimension
+        {
+            Fills = [[new Vector(7, 8), new Vector(8, 8.4), new Vector(8, 7.6)]],
+        };
+        var value = new FileDimension
+        {
+            Texts =
+            [
+                new CadText
+                {
+                    Position = new Vector(3, 2),
+                    Value = "2.76",
+                    Height = 0.5,
+                    HAlign = StringAlignment.Center,
+                    VAlign = StringAlignment.Center,
+                },
+            ],
+        };
+
+        AssertNear(new Vector(3, 8), CenterOfWhatIsAdded(view => view.FileDimensions = [lines]));
+        AssertNear(
+            new Vector(7.67, 8), CenterOfWhatIsAdded(view => view.FileDimensions = [arrowhead]));
+        AssertNear(new Vector(3, 2), CenterOfWhatIsAdded(view => view.FileDimensions = [value]));
+    });
+
+    [Fact]
+    public void ZoomToFit_ShowsTheFilesDimensionsOutsideThePart() => ArchUnitsTests.RunSta(() =>
+    {
+        using var view = SheetView();
+        view.FileDimensions =
+        [
+            new FileDimension { Lines = [new Line(new Vector(0, -4), new Vector(10, -4))] },
+        ];
+
+        view.ZoomToFit();
+
+        var end = view.PointWorldToControl(new Vector(10, -4));
+        Assert.True(view.ClientRectangle.Contains(end), $"The line ends at {end}.");
+    });
+
+    private static void AssertNear(Vector expected, Vector actual) =>
+        Assert.True(expected.DistanceTo(actual) < 0.2, $"Drawn around {actual}, not {expected}.");
 
     private static int Side(double offset) =>
         System.Math.Abs(offset) < 0.2 ? 0 : System.Math.Sign(offset);

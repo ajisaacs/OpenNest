@@ -116,6 +116,10 @@ between the arrows.
 
 Dimensions are saved with the drawing in the nest.
 
+The dimensions a DXF or DWG already has are shown too, in gray, as they were drawn in CAD.
+They're there to read while you check the part: they aren't cut, can't be moved, and aren't
+saved with the drawing.
+
 ## Checking the drawing's dimensions {#dimension-check}
 
 A customer drawing can say one size and be drawn another: someone typed a new number

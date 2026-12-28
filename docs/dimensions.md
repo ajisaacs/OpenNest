@@ -20,8 +20,9 @@ A drawing can carry dimensions, shown in the CAD Converter:
 Pressing a dimension selects it. **Remove** in the Dimensions panel deletes the selected
 dimension, and so does Delete: always while dimensioning, otherwise when no entity is selected.
 
-These are OpenNest's own dimensions. The ones a customer's file carries are read separately and
-compared with its geometry; see [dimension check](dimension-check.md).
+These are OpenNest's own dimensions. The ones a customer's file carries are read separately,
+[shown as the file draws them](#the-files-own-dimensions) and compared with its geometry; see
+[dimension check](dimension-check.md).
 
 ## Contract
 
@@ -67,6 +68,27 @@ printouts draw the saved radius, diameter, length and distance dimensions (see
 - Values show three decimals with no unit, in the drawing's units; radius labels are drawn
   with an `R` prefix and diameter labels with `Ø`.
 - Split pieces start with no dimensions, like breakoffs and tabbed cutouts.
+
+## The file's own dimensions
+
+A DXF or DWG keeps a drawing of each of its dimensions in a block: the lines, arrowheads and
+value as CAD last drew them. `DxfDimensionDrawings.Read` (IO) reads that drawing and the CAD
+Converter's view shows it in the gray of the file's texts (`FileListItem.FileDimensions`,
+`EntityView.FileDimensions`), apart from the green of the dimensions above. Nothing is laid out
+again, so a dimension looks as it does in CAD, typed text included.
+
+- They are a picture: not in the item's entities, `Drawing.Dimensions`, the program or the
+  `.nest`, and they cannot be picked, moved or removed. A drawing reopened from a nest has none.
+- The dimensions of the block import reads are shown, those of other layouts and blocks are not.
+  One that is invisible, on a layer that is off or frozen, drawn from behind, or that the file
+  keeps no drawing of is left out, and so is any suppressed line in its block. As in CAD, what the block draws on layer `0` follows
+  the dimension's layer.
+- Arrowheads kept as blocks are placed by their insert. A copied dimension is moved by its
+  insertion point. Hatches are not drawn.
+- `DimensionText.Shown` turns the value's formatting codes into the text CAD shows, a stacked
+  fraction as `11 5/8` and a stacked tolerance as `+.010 -.004`.
+- **Separate** gives each dimension to the part its first measured point is on. Zoom to fit
+  takes them into view.
 
 ## Plate Dimension tool
 

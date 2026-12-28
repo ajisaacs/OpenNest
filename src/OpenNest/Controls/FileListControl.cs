@@ -46,6 +46,9 @@ namespace OpenNest.Controls
         public int EntityCount { get; set; }
         public List<CadText> Texts { get; set; } = new();
 
+        /// <summary>The dimensions the source file draws, shown but never cut or stored.</summary>
+        public List<FileDimension> FileDimensions { get; set; } = new();
+
         /// <summary>Names the source file gives to regions of its geometry; they name the parts it separates into.</summary>
         public List<LabeledRegion> Labels { get; set; } = new();
 

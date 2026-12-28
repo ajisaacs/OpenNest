@@ -167,6 +167,7 @@ namespace OpenNest.Controls
 
             DrawSelection(e.Graphics);
             DrawTexts(e.Graphics);
+            DrawFileDimensions(e.Graphics);
             DrawDimensions(e.Graphics);
             DrawDimensionPick(e.Graphics);
             DrawCheckedSpan(e.Graphics);
@@ -543,6 +544,7 @@ namespace OpenNest.Controls
                 labelBrush.Dispose();
                 labelBackBrush.Dispose();
                 textBrush.Dispose();
+                fileDimensionPen.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -632,33 +634,35 @@ namespace OpenNest.Controls
             if (Texts == null || Texts.Count == 0)
                 return;
 
-            using var sf = new StringFormat();
-
             foreach (var text in Texts)
             {
                 // The bend overlay already renders this source annotation.
-                if (text.IsReplacedByBendNote(Bends))
-                    continue;
-
-                var pos = PointWorldToGraph(text.Position);
-                var fontSize = LengthWorldToGui(text.Height);
-                if (fontSize < 2f)
-                    continue;
-
-                var state = g.Save();
-                g.TranslateTransform(pos.X, pos.Y);
-
-                // CAD turns text counterclockwise; the screen, with Y down, turns clockwise.
-                if (text.Rotation != 0)
-                    g.RotateTransform(-(float)Angle.ToDegrees(text.Rotation));
-
-                sf.Alignment = text.HAlign;
-                sf.LineAlignment = text.VAlign;
-
-                using var font = new Font("Segoe UI", fontSize, GraphicsUnit.Pixel);
-                g.DrawString(text.Value, font, textBrush, 0, 0, sf);
-                g.Restore(state);
+                if (!text.IsReplacedByBendNote(Bends))
+                    DrawText(g, text);
             }
+        }
+
+        private void DrawText(Graphics g, CadText text)
+        {
+            var fontSize = LengthWorldToGui(text.Height);
+            if (fontSize < 2f)
+                return;
+
+            var position = PointWorldToGraph(text.Position);
+            var state = g.Save();
+            g.TranslateTransform(position.X, position.Y);
+
+            // CAD turns text counterclockwise; the screen, with Y down, turns clockwise.
+            g.RotateTransform(-(float)Angle.ToDegrees(text.Rotation));
+
+            using var format = new StringFormat
+            {
+                Alignment = text.HAlign,
+                LineAlignment = text.VAlign,
+            };
+            using var font = new Font("Segoe UI", fontSize, GraphicsUnit.Pixel);
+            g.DrawString(text.Value, font, textBrush, 0, 0, format);
+            g.Restore(state);
         }
 
         private void DrawPoint(Graphics g, Vector pt, Pen pen)

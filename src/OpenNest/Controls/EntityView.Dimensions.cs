@@ -191,7 +191,7 @@ namespace OpenNest.Controls
         private Box WithDimensions(Box box)
         {
             var valid = DimensionLayouts.Where(l => l is { IsValid: true }).ToList();
-            if (valid.Count == 0)
+            if (valid.Count == 0 && FileDimensions.Count == 0)
                 return box;
 
             var points = new List<Vector>
@@ -211,6 +211,7 @@ namespace OpenNest.Controls
                     points.Add(layout.FarArrowPoint);
                 }
             }
+            points.AddRange(FileDimensionExtents());
             return points.GetBoundingBox();
         }
 

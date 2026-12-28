@@ -61,6 +61,8 @@ namespace OpenNest.IO
             };
         }
 
+        internal static Vector MeasuredPoint(Dimension dimension) => Measured(dimension).Item2;
+
         // Linear derives from aligned, so it is matched first.
         private static (SourceDimensionKind, Vector, Vector, double) Measured(
             Dimension dimension
