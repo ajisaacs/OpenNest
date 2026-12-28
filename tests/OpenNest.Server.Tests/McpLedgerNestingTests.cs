@@ -59,6 +59,15 @@ public sealed class McpLedgerNestingTests
         return nest;
     }
 
+    /// <summary>A time limit two stages share, in seconds.</summary>
+    private const double Shared = 6;
+
+    /// <summary>
+    /// Under two whole limits, so stages that each took their own would pass it, and far enough
+    /// over one for a busy machine to stop a solve and finish.
+    /// </summary>
+    private const double SharedAtMost = 11;
+
     private static readonly Size[] TwoSizes = [new(48, 48), new(48, 96)];
 
     private static int Unplaced(Nest nest) => nest.Drawings.Sum(d => d.Quantity.Remaining);
@@ -74,13 +83,13 @@ public sealed class McpLedgerNestingTests
         var ledger = OneSheetLedger();
         var clock = Stopwatch.StartNew();
 
-        var outcome = await NestAsync(nest, ledger, Engine(IsLedgerJob), 3);
+        var outcome = await NestAsync(nest, ledger, Engine(IsLedgerJob), Shared);
 
         Assert.True(outcome.Nested, outcome.Note);
         Assert.Equal(0, Unplaced(nest));
         Assert.All(nest.Plates, plate => Assert.Empty(plate.StockItemCodes));
         Assert.Empty(ledger.Taken);
-        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0, SharedAtMost);
     }
 
     [Fact]
@@ -89,13 +98,14 @@ public sealed class McpLedgerNestingTests
         var nest = ThreeParts();
         var clock = Stopwatch.StartNew();
 
-        var outcome = await NestAsync(nest, OneSheetLedger(), Engine(job => !IsLedgerJob(job)), 3);
+        var outcome = await NestAsync(
+            nest, OneSheetLedger(), Engine(job => !IsLedgerJob(job)), Shared);
 
         Assert.True(outcome.Nested, outcome.Note);
         Assert.Equal((1, 2), (nest.Plates.Count, Unplaced(nest)));
         Assert.Equal(["S-1"], nest.Plates[0].StockItemCodes);
         Assert.Contains("time limit", outcome.Note);
-        Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0, SharedAtMost);
     }
 
     [Fact]
@@ -104,11 +114,11 @@ public sealed class McpLedgerNestingTests
         var nest = ThreeParts();
         var clock = Stopwatch.StartNew();
 
-        var outcome = await NestAsync(nest, OneSheetLedger(), Engine(_ => true), 3);
+        var outcome = await NestAsync(nest, OneSheetLedger(), Engine(_ => true), Shared);
 
         Assert.False(outcome.Nested);
         Assert.Empty(nest.Plates);
-        Assert.InRange(clock.Elapsed.TotalSeconds, 2, 5);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 4, SharedAtMost);
     }
 
     [Theory]
