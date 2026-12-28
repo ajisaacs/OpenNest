@@ -57,6 +57,19 @@ public class SolidWorksBendDetectorTests
         Assert.Equal(radius, bend.Radius);
     }
 
+    // Without a radius, only a degree sign tells an angle from a count.
+    [Theory]
+    [InlineData("BEND UP 90%%d", 90.0)]
+    [InlineData("BEND DOWN 52.5 %%d", 52.5)]
+    [InlineData("BEND UP 2 PLACES", null)]
+    public void DetectBends_ReadsAnAngleWithoutARadius(string text, double? angle)
+    {
+        var bend = Assert.Single(new SolidWorksBendDetector().DetectBends(BentAt(text)));
+
+        Assert.Equal(angle, bend.Angle);
+        Assert.Null(bend.Radius);
+    }
+
     // Not a radius, so none is given rather than a wrong one.
     [Fact]
     public void DetectBends_LeavesOutARadiusThatIsNoNumber()

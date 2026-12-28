@@ -21,10 +21,11 @@ namespace OpenNest.IO.Bending
         private const double CollinearAngleTolerance = 0.01; // radians
         private const double CollinearDistanceTolerance = 0.01;
 
-        // The radius is a mixed number, a fraction, a decimal or a whole number.
+        // The radius is a mixed number, a fraction, a decimal or a whole number. Without one, the
+        // angle needs its degree sign.
         private static readonly Regex BendNoteRegex = new Regex(
-            @"(?<direction>UP|DOWN|DN)\s+(?<angle>\d+(\.\d+)?)[^A-Z\d]*"
-                + @"R\s*(?<radius>\d+[\s-]+\d+/\d+|\d+/\d+|\d*\.\d+|\d+)",
+            @"(?<direction>UP|DOWN|DN)\s+(?<angle>\d+(\.\d+)?)"
+                + @"(?:[^A-Z\d]*R\s*(?<radius>\d+[\s-]+\d+/\d+|\d+/\d+|\d*\.\d+|\d+)|\s*°)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase,
             TimeSpan.FromSeconds(1)
         );
