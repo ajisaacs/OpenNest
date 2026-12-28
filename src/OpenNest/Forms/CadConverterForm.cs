@@ -1316,8 +1316,8 @@ namespace OpenNest.Forms
 
             // Always simplify from original geometry to prevent tolerance creep
             var item = CurrentItem;
-            if (item != null && item.OriginalEntities == null)
-                item.OriginalEntities = new List<Entity>(item.Entities);
+            if (item != null)
+                UpdateOriginalEntities(item);
 
             var sourceEntities = item?.OriginalEntities ?? entityView1.Entities;
             var shapes = ShapeBuilder.GetShapes(sourceEntities);
@@ -1341,14 +1341,42 @@ namespace OpenNest.Forms
             simplifierViewer.LoadShapes(shapes, entityView1);
         }
 
+        // Brings what was added since Simplify last looked, such as bend marks or engraved text,
+        // into the geometry it starts from, and takes out what was removed. Returns both.
+        private static (List<Entity> Added, HashSet<Guid> Removed) UpdateOriginalEntities(
+            FileListItem item)
+        {
+            var now = item.Entities.Select(e => e.Id).ToHashSet();
+            var before = item.SimplifyIds ?? now;
+            var added = item.Entities.Where(e => !before.Contains(e.Id)).ToList();
+            var removed = before.Except(now).ToHashSet();
+
+            item.OriginalEntities ??= new List<Entity>(item.Entities);
+            item.OriginalEntities.RemoveAll(e => removed.Contains(e.Id));
+            // A block kept by Extract Part is there already.
+            var known = item.OriginalEntities.Select(e => e.Id).ToHashSet();
+            item.OriginalEntities.AddRange(added.Where(e => !known.Contains(e.Id)));
+            item.SimplifyIds = now;
+            return (added, removed);
+        }
+
         private void OnSimplifierApplied(List<Entity> entities)
         {
+            var item = CurrentItem;
+            if (item != null)
+            {
+                // The window read the drawing when it opened.
+                var (added, removed) = UpdateOriginalEntities(item);
+                entities.RemoveAll(e => removed.Contains(e.Id));
+                entities.AddRange(added);
+                item.SimplifyIds = entities.Select(e => e.Id).ToHashSet();
+            }
+
             entityView1.Entities.Clear();
             entityView1.Entities.AddRange(entities);
             entityView1.ZoomToFit();
             entityView1.Invalidate();
 
-            var item = CurrentItem;
             if (item != null)
             {
                 item.Entities = entities;

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Windows.Forms;
+using OpenNest.Bending;
 using OpenNest.Controls;
 using OpenNest.Forms;
 using OpenNest.Geometry;
@@ -43,6 +44,65 @@ public class CadConverterSimplifyTests
         Assert.InRange(round.Entities.Count, 1, 179);
         Assert.Contains(round.Entities, e => e is Arc);
     });
+
+    // An up bend is etched and a down bend is not, whichever came first.
+    [Fact]
+    public void Apply_KeepsABendChangedWhileTheWindowIsOpen() => WithDrawings((form, round, _) =>
+    {
+        SetBend(form, round, BendDirection.Up);
+        Assert.Equal(2, Marks(round));
+        var simplify = OpenSimplify(form);
+        SetBend(form, round, BendDirection.Down);
+        if (simplify.Visible)
+            Apply(simplify);
+
+        Assert.Equal(0, Marks(round));
+        Assert.Contains(round.Entities, e => e is Arc);
+    });
+
+    [Fact]
+    public void SimplifyingAgain_KeepsABendAddedSince() => WithDrawings((form, round, _) =>
+    {
+        Apply(OpenSimplify(form));
+        SetBend(form, round, BendDirection.Up);
+        Assert.Equal(2, Marks(round));
+        Apply(OpenSimplify(form));
+
+        Assert.Equal(2, Marks(round));
+        Assert.Contains(round.Entities, e => e is Arc);
+    });
+
+    // Opened and closed without applying, Simplify changes nothing, and still notices the bend go.
+    [Fact]
+    public void SimplifyClosedWithoutApplying_StillFollowsTheBend() => WithDrawings((form, round, _) =>
+    {
+        Apply(OpenSimplify(form));
+        SetBend(form, round, BendDirection.Up);
+        OpenSimplify(form).Close();
+        Assert.Equal(2, Marks(round));
+        SetBend(form, round, BendDirection.Down);
+        Apply(OpenSimplify(form));
+
+        Assert.Equal(0, Marks(round));
+        Assert.Equal(0, round.Entities.Count(e => e.Layer.Name == Bend.EtchLayerName));
+    });
+
+    private static int Marks(FileListItem item) =>
+        item.Entities.Count(e => Bend.IsEtchOf(e, item.Bends));
+
+    private static void SetBend(CadConverterForm form, FileListItem item, BendDirection direction)
+    {
+        item.Bends.Clear();
+        item.Bends.Add(new Bend
+        {
+            StartPoint = new Vector(0, -5),
+            EndPoint = new Vector(0, 5),
+            Direction = direction,
+            Angle = 90,
+        });
+        Invoke(form, "UpdateBendEtch", item);
+        Application.DoEvents();
+    }
 
     private static SimplifierViewerForm OpenSimplify(CadConverterForm form)
     {

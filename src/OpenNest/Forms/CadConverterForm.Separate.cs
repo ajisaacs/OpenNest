@@ -258,6 +258,8 @@ namespace OpenNest.Forms
 
             var entities = item.Entities.Where(Owns).ToList();
             var ids = entities.Select(e => e.Id).ToHashSet();
+            var original = item.OriginalEntities?.Where(Owns).ToList();
+            var known = ids.Concat(original?.Select(e => e.Id) ?? []).ToHashSet();
             // Marks a flip took away, which come back when the part is flipped back.
             var etch = (item.Bends ?? []).SelectMany(bend => bend.EtchIds ?? []).ToHashSet();
             bool OwnsIds(IEnumerable<Guid> edgeIds) => edgeIds.Any(ids.Contains);
@@ -278,7 +280,8 @@ namespace OpenNest.Forms
                         NearestTo(item.Entities, pin.Point) is { } contour && Owns(contour))
                     .ToList(),
                 Entities = entities,
-                OriginalEntities = item.OriginalEntities?.Where(Owns).ToList(),
+                OriginalEntities = original,
+                SimplifyIds = item.SimplifyIds?.Where(known.Contains).ToHashSet(),
                 RawEntities = item.RawEntities?.Where(Owns).ToList(),
                 Bends = item.Bends?
                     .Where(b => b.SourceEntity != null

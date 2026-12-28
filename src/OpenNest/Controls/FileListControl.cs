@@ -22,6 +22,12 @@ namespace OpenNest.Controls
         /// <summary>The cleaned entities before Simplify replaced them; Simplify always restarts from these.</summary>
         public List<Entity> OriginalEntities { get; set; }
 
+        /// <summary>
+        /// The IDs of <see cref="Entities"/> when Simplify last started or was applied, which tell
+        /// what was added or removed since; null before the first time.
+        /// </summary>
+        public HashSet<Guid> SimplifyIds { get; set; }
+
         /// <summary>The source file's geometry before import cleanup, for the Original overlay; null when no file was read.</summary>
         public List<Entity> RawEntities { get; set; }
 
