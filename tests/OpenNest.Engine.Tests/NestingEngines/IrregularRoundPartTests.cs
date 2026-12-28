@@ -92,6 +92,59 @@ public class IrregularRoundPartTests
     }
 
     [Fact]
+    public void ATypeMayStandNoBandWhenItsCopiesFillTheOthersGaps()
+    {
+        // The boxes fit beside the ells; a band of their own takes a strip more of the sheet.
+        var stock = Stock("sheet", 20, 60, spacing: Spacing);
+        var types = PartCatalog.Build(Job(new[]
+        {
+            Part("ell", LShape(6, 8, 3), 3, RotationPolicy.Automatic),
+            Part("box", Shapes.Rectangle(1, 2), 4, RotationPolicy.Automatic),
+        }, new[] { stock }));
+        var counter = new WorkCounter();
+        using var catalog = Catalog(types);
+        double End(SheetFill sheet) => sheet.Parts.Max(p => p.Right);
+        var fill = new BandedFill(types, catalog, stock, null,
+            () => new FrontierPacker(types, new NoFitCache(Spacing), NoPairs, stock,
+                PackAxis.X, 1, counter),
+            (a, b) => a.Parts.Count == 0 ? 1 : b.Parts.Count == 0 ? -1
+                : a.PartArea != b.PartArea ? b.PartArea.CompareTo(a.PartArea)
+                : End(a).CompareTo(End(b)),
+            counter, long.MaxValue).Fill(new[] { 3, 4 }, CancellationToken.None);
+        Assert.NotNull(fill);
+        Assert.Equal(7, fill.Parts.Count);
+        Assert.True(End(fill) < 7, $"ends at {End(fill)}");
+    }
+
+    [Fact]
+    public void ColumnStripsBuildNoPatterns()
+    {
+        var stock = Stock("sheet", 14, 60, spacing: Spacing);
+        var job = Job(new[]
+        {
+            Part("disc", CutDisc(3, 0.8), 8, RotationPolicy.Automatic),
+            Part("slot", Obround(5, 2), 6, RotationPolicy.Automatic),
+        }, new[] { stock });
+        var types = PartCatalog.Build(job);
+        var counter = new WorkCounter();
+        var nfps = new NoFitCache(Spacing);
+        using var catalog = Catalog(types);
+        FrontierPacker Within(Box box) => new(types, nfps, NoPairs, stock, PackAxis.Y, 1, counter,
+            within: box);
+        var fill = new BandedFill(types, catalog, stock, null,
+            () => new FrontierPacker(types, nfps, NoPairs, stock, PackAxis.X, 1, counter),
+            (a, b) => b.PartArea.CompareTo(a.PartArea), counter, long.MaxValue, bandLimit: 0)
+            .FillStrips(new[] { 8, 6 }, Within, CancellationToken.None);
+        Assert.NotNull(fill);
+        Assert.Equal(14, fill.Parts.Count);
+        Assert.Equal(0, catalog.BandEffort);
+        var result = new NestJobResultBuilder(job);
+        result.AddSheet(stock, fill.Parts.Select(p =>
+            (job.Parts[p.Orientation.TypeIndex].Id, p.X, p.Y, p.Orientation.Rotation)));
+        LayoutAssert.Valid(job, result.Build(NestJobStopReason.Completed));
+    }
+
+    [Fact]
     public void ACatalogSharingFullBlocksGivesTheBlockItWouldFill()
     {
         var types = PartCatalog.Build(CutDiscs(60));

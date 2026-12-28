@@ -161,7 +161,8 @@ internal sealed class BandedFill(
 
     /// <summary>
     /// The best order of the types' first bands, then each type's other bands in turn, then the
-    /// descent from the bands that leaves (<see cref="Descend"/>). With
+    /// descent from the bands that leaves (<see cref="Descend"/>), which then goes on with leaving a
+    /// type's band out as one more choice. With
     /// <paramref name="replace"/>, a band that loses members to the clamps gives way to the type's
     /// first lower band of as many copies that seats whole.
     /// </summary>
@@ -170,8 +171,15 @@ internal sealed class BandedFill(
     {
         var (bands, best) = BestOrder(options, remaining, replace, token);
         (bands, best) = HoldBack(bands, best, options, remaining, replace, token);
-        return Descend(bands, best, options, remaining, replace, token);
+        (bands, best) = Descend(bands, best, options, remaining, replace, token);
+        // Only then may a type stand no band: offered earlier, leaving one out can lead the
+        // search away from a better sheet of all the bands.
+        var orNone = options.ToDictionary(o => o.Key, o => o.Value.Append(NoBand(o.Key)).ToList());
+        return Descend(bands, best, orNone, remaining, replace, token).Fill;
     }
+
+    /// <summary>A type's choice to stand no band: all its copies fill the others' gaps.</summary>
+    private static Band NoBand(int type) => new(type, 0, 0, 0, Array.Empty<Placed>());
 
     /// <summary>
     /// From the bands the trials chose, the best single change, round after round, until none
@@ -186,8 +194,9 @@ internal sealed class BandedFill(
     /// whose bands run past the sheet's end is skipped the same way, before its last band is cut
     /// to the room left. The rounds end at <see cref="DescentWork"/>.
     /// </summary>
-    private SheetFill Descend(Band[] bands, SheetFill best, Dictionary<int, List<Band>> options,
-        IReadOnlyList<int> remaining, bool replace, CancellationToken token)
+    private (Band[] Bands, SheetFill Fill) Descend(Band[] bands, SheetFill best,
+        Dictionary<int, List<Band>> options, IReadOnlyList<int> remaining, bool replace,
+        CancellationToken token)
     {
         var limit = counter.Value + DescentWork;
         var every = remaining.Sum();
@@ -220,7 +229,7 @@ internal sealed class BandedFill(
             else
                 break;
         }
-        return best;
+        return (bands, best);
     }
 
     /// <summary>
@@ -362,6 +371,8 @@ internal sealed class BandedFill(
         var front = region.Left;
         foreach (var chosen in bands)
         {
+            if (chosen.Copies == 0)
+                continue;
             var band = chosen;
             var room = region.Right - front;
             if (fitting && band.Length > room + FitSlack)

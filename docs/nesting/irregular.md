@@ -199,8 +199,9 @@ grouped variants apply and every part has the same priority. A sheet that cannot
 remaining part area keeps whichever places more part area, the ordinary fill, the ordinary fill
 offered Lattice blocks (one part's pattern alone is often the densest sheet) or strips largest part
 first with one partial sheet carried: large and awkward parts go on the early sheets, and small,
-skinny parts stay for the gaps of the later ones. Every other sheet is packed two ways and the
-better sheet kept (a tie keeps the bands). A person nesting many copies of a few parts lays them out
+skinny parts stay for the gaps of the later ones. Every other sheet is packed as bands, as
+strips and as strips of columns alone, and the best kept (a tie keeps the bands, then the strips).
+A person nesting many copies of a few parts lays them out
 in tidy columns; packing one part at a time instead leaves each group's last column ragged and
 scatters the smallest parts into the gaps between groups.
 
@@ -227,7 +228,10 @@ scatters the smallest parts into the gaps between groups.
   it holds back. So the search goes on from the bands the trials chose, taking the best single
   change round after round: one band exchanged for another of its type, or two bands trading
   places. When neither improves the sheet it tries every two bands exchanged at once, and ends
-  when that fails too or after 1,000,000 work. A change is packed only when its bands alone,
+  when that fails too or after 1,000,000 work. Then it goes on the same way with one more choice, no
+  band at all for a type, its copies left to fill the others' gaps; offered from the start, that
+  choice can lead the search away from a better sheet of all the bands. A change is packed only
+  when its bands alone,
   credited every part, would beat the best sheet so far (the gap fill can only add to them), which
   leaves about a fifth of the changes to pack; once a sheet holds every part, a change whose bands
   run past the sheet's end is dropped the same way.
@@ -238,7 +242,8 @@ scatters the smallest parts into the gaps between groups.
   filling its own column first, pairs of smaller parts would take its strip. A beam of
   the four partial sheets densest so far (part area per length used) is carried strip to strip,
   so a strip is judged by what it leaves for the rest of the sheet, not by its own density; the
-  best finished sheet wins.
+  best finished sheet wins. The strips are also packed as columns alone, which build no patterns:
+  with bands in the beam a column that ends better can be crowded out.
 - Patterns grow in whole rows or columns, so each type's band is found by asking for the pattern
   just short of the last one's length, at most six times, then halving three times toward the area
   bound; types search in parallel, each on its own patterns, so the result does not depend on the

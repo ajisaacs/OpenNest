@@ -420,8 +420,9 @@ public sealed partial class IrregularNestingEngine
                 return Ordinary().Fill(remaining, token);
             FrontierPacker Within(OpenNest.Geometry.Box box) => new(types, CacheFor(stock), PairsFor(stock), stock,
                 PackAxis.Y, 1.0, Work, clamps: ClampsFor(stock), typeWeights: weights, within: box);
-            BandedFill Bands(long budget) => new(types, BlocksFor(stock), stock, ClampsFor(stock), Ordinary,
-                CompareSheets, Work, budget, bandLimit: BlocksFor(stock).BandEffort + bandEffort);
+            BandedFill Bands(long budget, long? limit = null) => new(types, BlocksFor(stock), stock,
+                ClampsFor(stock), Ordinary, CompareSheets, Work, budget,
+                bandLimit: limit ?? BlocksFor(stock).BandEffort + bandEffort);
 
             // A sheet that cannot take all the remaining parts fills to its end anyway: it keeps
             // whichever places more, the ordinary fill or strips largest part first (one partial
@@ -439,9 +440,14 @@ public sealed partial class IrregularNestingEngine
             }
             var bands = Bands(groupedBudget).Fill(remaining, token);
             var strips = Strips(remaining, BandedFill.Beam);
-            if (bands == null)
-                return strips ?? Ordinary().Fill(remaining, token);
-            return strips != null && CompareSheets(strips, bands) < 0 ? strips : bands;
+            // A type with bands leaves its columns fewer places in the beam, yet columns alone
+            // sometimes pack best; they build no patterns, so trying them costs little.
+            var columns = Bands(Work.Value + workBudget, limit: 0)
+                .FillStrips(remaining, Within, token);
+            return new[] { bands, strips, columns }.OfType<SheetFill>()
+                .Aggregate((SheetFill?)null, (best, fill) =>
+                    best == null || CompareSheets(fill, best) < 0 ? fill : best)
+                ?? Ordinary().Fill(remaining, token);
 
             // The plan's strip fills of this stock share one work budget over all its sheets: each
             // strip searches its part's bands, a few seconds of Fills each, so a budget per sheet
