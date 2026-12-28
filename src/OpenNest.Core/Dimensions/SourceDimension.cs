@@ -26,6 +26,9 @@ namespace OpenNest.Dimensions
     /// </summary>
     public sealed class SourceDimension
     {
+        /// <summary>The file's own identifier for the dimension; 0 when it has none.</summary>
+        public ulong Handle { get; init; }
+
         public SourceDimensionKind Kind { get; init; }
 
         /// <summary>
@@ -53,12 +56,14 @@ namespace OpenNest.Dimensions
         /// </summary>
         public string Text { get; init; }
 
-        /// <summary>The text the file draws for the dimension, when it holds one.</summary>
-        public string ShownText { get; init; }
+        /// <summary>
+        /// All the text the file draws for the dimension, a second unit or a note included.
+        /// </summary>
+        public string DrawnText { get; init; }
 
         /// <summary>
-        /// The factor the dimension's style multiplies measurements by: 2 on a view drawn at half
-        /// size.
+        /// The factor the dimension or its style multiplies measurements by: 2 on a view drawn at
+        /// half size.
         /// </summary>
         public double Scale { get; init; } = 1;
 

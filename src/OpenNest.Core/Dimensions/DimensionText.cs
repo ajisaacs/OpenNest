@@ -16,6 +16,13 @@ namespace OpenNest.Dimensions
         // their own denominator when it is finer.
         private const int FinestFraction = 64;
 
+        // CAD rounds the fractions it draws as coarsely as its style says, commonly to a
+        // sixteenth.
+        private const double CoarseFraction = 1.0 / 16;
+
+        // Half of the last place, with room for a value CAD rounded from exactly half way.
+        private const double DrawnRounding = 0.51;
+
         private const string LineBreak = @"\P";
 
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(1);
@@ -31,6 +38,9 @@ namespace OpenNest.Dimensions
         private static readonly Regex LineCode = New("%%[uUoO]");
         private static readonly Regex Quantity =
             New(@"^(?:\([0-9]+\)\s*|[0-9]+\s*X\s+|[0-9]+\s*X(?=[R\u00D8]))");
+        private static readonly Regex Count = New(
+            @"\([0-9]+\s*X?\)|(?<![0-9./])[0-9]+\s*(?:X\b|(?:EQ|PL|HOLE|SPACE|REQ)[A-Z]*\b)");
+        private static readonly Regex NumberStart = New(@"[0-9]|\.[0-9]");
         private static readonly Regex DualValue = New(@"\[[^\]]*\]");
         private static readonly Regex Tolerance = New(@"(?:\u00B1|\+/-)\s*[0-9]*\.?[0-9]+");
         private static readonly Regex NotToScale = New(@"\bNOT\s+TO\s+SCALE\b|\bN\.?T\.?S\b\.?");
@@ -65,6 +75,38 @@ namespace OpenNest.Dimensions
         /// <summary>True when <paramref name="measured"/> is what the text states.</summary>
         public bool Agrees(double measured) =>
             System.Math.Abs(Value - measured) <= Step / 2 + 1e-9;
+
+        /// <summary>
+        /// True when a number in <paramref name="raw"/>, the text CAD drew for a measurement of
+        /// its own, is <paramref name="measured"/>. Any of them counts, since a second unit, a
+        /// quantity or a note is often drawn beside the value.
+        /// </summary>
+        public static bool Draws(string raw, double measured)
+        {
+            try
+            {
+                var text = Count.Replace(Clean(raw).ToUpperInvariant(), " ");
+                while (NumberStart.Match(text) is { Success: true } number)
+                {
+                    text = text[number.Index..];
+                    var rest = text;
+                    if (!TakeValue(ref rest, out var value, out var step))
+                        return false;
+
+                    var isFraction = text[..^rest.Length].Contains('/');
+                    var rounding = isFraction ? System.Math.Max(step, CoarseFraction) : step;
+                    if (System.Math.Abs(value - measured) <= rounding * DrawnRounding)
+                        return true;
+                    text = rest;
+                }
+
+                return false;
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return false;
+            }
+        }
 
         /// <summary>
         /// The text with the file's formatting codes taken out, as it reads on the drawing.

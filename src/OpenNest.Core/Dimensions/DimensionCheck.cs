@@ -122,6 +122,7 @@ namespace OpenNest.Dimensions
         public const string OffGeometry = "its points are not on the geometry";
         public const string NoCurve = "no circle or arc of that size is at its center";
         public const string NotAValue = "its text is a note, not a value";
+        public const string NotAsDrawn = "the number drawn is not what the geometry measures";
         public const string AngleNotChecked = "angles are not checked yet";
         public const string NoDatum = "no 0 dimension shows where it is measured from";
         public const string TurnedAxes = "its axes are turned from the drawing's X and Y";
@@ -183,7 +184,7 @@ namespace OpenNest.Dimensions
 
             var measured = drawn * reading.Scale;
             if (!dimension.IsTyped)
-                return Compared(reading, reading.Says ?? Format(measured), DimensionStatus.Matches);
+                return AsDrawn(reading, measured);
             if (reading.Stated == null)
                 return Unverified(dimension, reading.Says, NotAValue, measured);
 
@@ -194,6 +195,25 @@ namespace OpenNest.Dimensions
                 ? DimensionStatus.NotToScale
                 : DimensionStatus.Differs;
             return Compared(reading, reading.Says, differs);
+        }
+
+        // CAD wrote this value itself, so it matches unless what it drew is no longer, or never
+        // was, what the geometry measures. Why cannot be told from the file, so it never differs.
+        private static DimensionFinding AsDrawn(DimensionReading reading, double measured)
+        {
+            var says = reading.Says ?? Format(measured);
+            return DrawsWhatIsMeasured(reading, measured)
+                ? Compared(reading, says, DimensionStatus.Matches)
+                : Unverified(reading.Dimension, says, NotAsDrawn, measured);
+        }
+
+        private static bool DrawsWhatIsMeasured(DimensionReading reading, double measured)
+        {
+            var drawnText = reading.Dimension.DrawnText;
+            return string.IsNullOrWhiteSpace(drawnText)
+                || DimensionText.Draws(drawnText, measured)
+                || SpansAlongAxes(reading.Dimension)
+                    .Any(span => DimensionText.Draws(drawnText, span * reading.Scale));
         }
 
         /// <summary>
@@ -249,20 +269,22 @@ namespace OpenNest.Dimensions
             return System.Math.Abs(span.DotProduct(along));
         }
 
-        // A drafter often puts an aligned dimension across a slope and types the horizontal or
+        // A drafter often puts an aligned dimension across a slope to state the horizontal or
         // vertical distance it stands for; the geometry is right, so that is a match.
         private static bool AgreesAlongAxis(
             SourceDimension dimension,
             DimensionText stated,
             double scale
-        )
+        ) => SpansAlongAxes(dimension).Any(span => stated.Agrees(span * scale));
+
+        // The horizontal and vertical distances an aligned dimension may stand for.
+        private static double[] SpansAlongAxes(SourceDimension dimension)
         {
             if (dimension.Kind != SourceDimensionKind.Aligned)
-                return false;
+                return [];
 
             var span = dimension.Second - dimension.First;
-            return stated.Agrees(System.Math.Abs(span.X) * scale)
-                || stated.Agrees(System.Math.Abs(span.Y) * scale);
+            return [System.Math.Abs(span.X), System.Math.Abs(span.Y)];
         }
 
         private static double Factor(SourceDimension dimension) =>
@@ -309,7 +331,7 @@ namespace OpenNest.Dimensions
 
         private static string Says(SourceDimension dimension)
         {
-            var text = dimension.IsTyped ? dimension.Text : dimension.ShownText;
+            var text = dimension.IsTyped ? dimension.Text : dimension.DrawnText;
             var clean = DimensionText.Clean(text);
             return clean.Length > 0 ? clean : null;
         }

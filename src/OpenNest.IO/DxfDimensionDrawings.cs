@@ -3,6 +3,7 @@ using System.Linq;
 using ACadSharp;
 using ACadSharp.Entities;
 using CSMath;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 using OpenNest.Math;
 using CadEntity = ACadSharp.Entities.Entity;
@@ -17,6 +18,9 @@ namespace OpenNest.IO
     /// </summary>
     public sealed class DimensionDrawing
     {
+        /// <summary>The dimension drawn: its <see cref="SourceDimension.Handle"/>.</summary>
+        public ulong Handle { get; init; }
+
         /// <summary>The first point the dimension measures from, or its curve's center.</summary>
         public Vector MeasuredPoint { get; init; }
 
@@ -57,6 +61,7 @@ namespace OpenNest.IO
             var drawn = Placed(dimension).ToList();
             return new DimensionDrawing
             {
+                Handle = dimension.Handle,
                 MeasuredPoint = DxfDimensions.MeasuredPoint(dimension),
                 Lines = Dxf.ConvertEntities(drawn, _ => false, optimize: false),
                 Fills = drawn.OfType<Solid>().Select(Corners).ToList(),
@@ -69,7 +74,7 @@ namespace OpenNest.IO
         private static IEnumerable<CadEntity> Placed(Dimension dimension)
         {
             var move = dimension.InsertionPoint;
-            foreach (var entity in Shown(dimension.Block.Entities))
+            foreach (var entity in Drawn(dimension))
             {
                 if (move.X.IsEqualTo(0) && move.Y.IsEqualTo(0))
                 {
@@ -82,6 +87,10 @@ namespace OpenNest.IO
                 yield return moved;
             }
         }
+
+        /// <summary>What the dimension's block draws, where the block draws it.</summary>
+        internal static IEnumerable<CadEntity> Drawn(Dimension dimension) =>
+            dimension.Block == null ? [] : Shown(dimension.Block.Entities);
 
         // Arrowheads and symbols are often blocks of their own.
         private static IEnumerable<CadEntity> Shown(IEnumerable<CadEntity> entities) =>

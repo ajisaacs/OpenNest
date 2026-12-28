@@ -20,6 +20,23 @@ public class DimensionTextTests
         Assert.Equal(expected, DimensionText.Shown(raw));
 
     [Theory]
+    [InlineData("\\A1;1.38", 1.3779, true)]
+    [InlineData("\\A1;1.38", 1.3651, false)]
+    [InlineData("25.08 0.987", 0.9874, true)]
+    [InlineData("\\A1;80 [3 1/8\"]", 80, true)]
+    [InlineData("1'-2 9/16\"", 14.5838, true)]
+    [InlineData("1'-2 9/16\"", 14.65, false)]
+    [InlineData("R.13", 0.125, true)]
+    [InlineData("%%c5.00 (2X)", 2.2, false)]
+    [InlineData("3 PLCS 5.00", 3, false)]
+    [InlineData("19.99\\PBEND LINE", 19.99, true)]
+    [InlineData("TYP", 1, false)]
+    [InlineData("", 1, false)]
+    public void Draws_FindsTheMeasurementAmongTheNumbersDrawn(
+        string raw, double measured, bool expected) =>
+        Assert.Equal(expected, DimensionText.Draws(raw, measured));
+
+    [Theory]
     [InlineData("2.50", 2.5, 0.01)]
     [InlineData(".786\"", 0.786, 0.001)]
     [InlineData("451", 451, 1)]

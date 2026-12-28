@@ -2,6 +2,7 @@ using ACadSharp;
 using ACadSharp.Entities;
 using ACadSharp.IO;
 using ACadSharp.Tables;
+using ACadSharp.XData;
 using CSMath;
 using OpenNest.Dimensions;
 using CadCircle = ACadSharp.Entities.Circle;
@@ -162,6 +163,51 @@ public class SourceDimensionImportTests
         var check = result.CheckDimensions();
         Assert.Equal(DimensionStatus.Matches, Assert.Single(check.Findings).Status);
         Assert.Equal("1:2", Assert.Single(check.Scales).Label);
+    }
+
+    [Fact]
+    public void ScaleFactorSetOnTheDimensionItself_OverridesItsStyles()
+    {
+        var doc = Plate();
+        var width = Width("20.00");
+        doc.Entities.Add(width);
+        // DIMTIH (73) is listed before DIMLFAC (144), whose code is also DIMTIH's value here.
+        width.ExtendedData.Add(
+            doc.AppIds["ACAD"],
+            new ExtendedDataRecord[]
+            {
+                new ExtendedDataString("DSTYLE"),
+                new ExtendedDataControlString(false),
+                new ExtendedDataInteger16(73),
+                new ExtendedDataInteger16(144),
+                new ExtendedDataInteger16(144),
+                new ExtendedDataReal(2),
+                new ExtendedDataControlString(true),
+            });
+
+        var dimension = Assert.Single(DxfDimensions.Read(doc));
+
+        Assert.Equal(2, dimension.Scale, 9);
+    }
+
+    [Fact]
+    public void DrawnText_HoldsEveryPieceOfTheValue_AndSharesItsHandleWithTheDrawing()
+    {
+        var doc = Plate();
+        var width = Width(null);
+        width.Block = new BlockRecord("*D1");
+        width.Block.Entities.Add(new MText { Value = "254.0" });
+        width.Block.Entities.Add(new MText { Value = "10.00" });
+        doc.Entities.Add(width);
+
+        var dimension = Assert.Single(DxfDimensions.Read(doc));
+
+        Assert.Equal("254.0 10.00", dimension.DrawnText);
+        Assert.Equal(
+            "254.0 10.00", Assert.Single(DimensionCheck.Run([dimension], []).Findings).Says);
+        Assert.NotEqual(0ul, dimension.Handle);
+        Assert.Equal(
+            dimension.Handle, Assert.Single(DxfDimensionDrawings.Read(doc)).Handle);
     }
 
     [Fact]

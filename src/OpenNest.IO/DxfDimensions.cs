@@ -20,6 +20,10 @@ namespace OpenNest.IO
         // Each dimension's own drawing (lines, arrows, text) is kept in an anonymous block.
         private const string DimensionBlockPrefix = "*D";
 
+        private const string AutoCadData = "ACAD";
+        private const string StyleSettings = "DSTYLE";
+        private const short ScaleFactorCode = 144;
+
         public static List<SourceDimension> Read(CadDocument document)
         {
             var dimensions = new List<SourceDimension>();
@@ -50,12 +54,13 @@ namespace OpenNest.IO
             var (kind, first, second, direction) = Measured(dimension);
             return new SourceDimension
             {
+                Handle = dimension.Handle,
                 Kind = kind,
                 First = first,
                 Second = second,
                 Direction = direction,
                 Text = dimension.Text,
-                ShownText = ShownText(dimension),
+                DrawnText = DrawnText(dimension),
                 Scale = Scale(dimension, space, layoutRead),
                 Space = space,
             };
@@ -122,17 +127,38 @@ namespace OpenNest.IO
         // dimensions when a layout is read, and not at all to model space's.
         private static double Scale(Dimension dimension, string space, bool layoutRead)
         {
-            var factor = dimension.Style?.LinearScaleFactor ?? 1;
+            var factor = OwnScaleFactor(dimension) ?? dimension.Style?.LinearScaleFactor ?? 1;
             if (factor >= 0 || space != null)
                 return factor;
 
             return layoutRead ? -factor : 1;
         }
 
-        private static string ShownText(Dimension dimension) =>
-            dimension.Block?.Entities
-                .Select(TextOf)
-                .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
+        // The scale factor set on the dimension itself instead of its style. The file lists such
+        // settings in the dimension's extended data, as pairs of a setting's code and its value.
+        private static double? OwnScaleFactor(Dimension dimension)
+        {
+            if (!dimension.ExtendedData.TryGet(AutoCadData, out var data))
+                return null;
+
+            var values = data.Records.Select(record => record.RawValue).ToList();
+            var start = values.FindIndex(value => value is StyleSettings);
+            if (start < 0)
+                return null;
+
+            // The list opens with a brace, then its pairs follow.
+            for (var i = start + 2; i + 1 < values.Count; i += 2)
+            {
+                if (values[i] is ScaleFactorCode)
+                    return values[i + 1] as double?;
+            }
+
+            return null;
+        }
+
+        /// <summary>All the text drawn for the dimension, its pieces apart by a space.</summary>
+        private static string DrawnText(Dimension dimension) =>
+            string.Join(' ', DxfDimensionDrawings.Drawn(dimension).Select(TextOf).OfType<string>());
 
         private static string TextOf(ACadSharp.Entities.Entity entity) => entity switch
         {

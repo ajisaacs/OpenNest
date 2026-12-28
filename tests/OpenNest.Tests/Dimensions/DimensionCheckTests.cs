@@ -38,6 +38,50 @@ public class DimensionCheckTests
         Assert.Equal("10.000", finding.Says);
     }
 
+    [Theory]
+    [InlineData("10.00", 1, DimensionStatus.Matches)]
+    [InlineData("254.0 10.00", 1, DimensionStatus.Matches)]
+    [InlineData("20.00", 2, DimensionStatus.Matches)]
+    [InlineData("9.75", 1, DimensionStatus.NotVerified)]
+    [InlineData("10.00", 2, DimensionStatus.NotVerified)]
+    public void UntypedDimension_MatchesOnlyWhenTheNumberDrawnIsMeasured(
+        string drawn, double scale, DimensionStatus expected)
+    {
+        var finding = Check(new SourceDimension
+        {
+            Kind = SourceDimensionKind.Linear,
+            First = new Vector(0, 0),
+            Second = new Vector(10, 0),
+            DrawnText = drawn,
+            Scale = scale,
+        });
+
+        Assert.Equal(expected, finding.Status);
+        Assert.Equal(10 * scale, finding.Measured.Value, 9);
+        Assert.Equal(
+            expected == DimensionStatus.Matches ? null : DimensionCheck.NotAsDrawn, finding.Reason);
+    }
+
+    [Theory]
+    [InlineData("3.00", DimensionStatus.Matches)]
+    [InlineData("4.00", DimensionStatus.Matches)]
+    [InlineData("5.00", DimensionStatus.Matches)]
+    [InlineData("6.00", DimensionStatus.NotVerified)]
+    public void UntypedAlignedDimension_MayDrawItsHorizontalOrVerticalDistance(
+        string drawn, DimensionStatus expected)
+    {
+        var slope = new List<Entity> { new Line(0, 0, 3, 4) };
+        var finding = Check(new SourceDimension
+        {
+            Kind = SourceDimensionKind.Aligned,
+            First = new Vector(0, 0),
+            Second = new Vector(3, 4),
+            DrawnText = drawn,
+        }, slope);
+
+        Assert.Equal(expected, finding.Status);
+    }
+
     [Fact]
     public void TypedValueTheGeometryDoesNotMeasure_Differs()
     {
