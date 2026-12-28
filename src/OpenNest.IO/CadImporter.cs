@@ -172,12 +172,19 @@ namespace OpenNest.IO
         /// <see cref="CadImportResult.Warnings"/> (a drawing read from a paper-space layout is
         /// one) for the caller to show beside the file.
         /// </summary>
+        /// <exception cref="InvalidDataException">
+        /// The file has nothing to cut; the message includes the import's warnings, which say
+        /// what was left out.
+        /// </exception>
         public static Drawing ImportDrawing(
             string path, CadImportOptions options, out IReadOnlyList<string> warnings)
         {
             options ??= CadImportOptions.Default;
             var result = Import(path, options);
             warnings = result.Warnings;
+            if (result.Entities.Count == 0)
+                throw new InvalidDataException(
+                    string.Join(" ", result.Warnings.Prepend("the file has no cut geometry.")));
             return BuildDrawing(
                 result,
                 result.Entities,
