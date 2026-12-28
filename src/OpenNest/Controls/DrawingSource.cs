@@ -6,6 +6,7 @@ using OpenNest.Converters;
 using OpenNest.Dimensions;
 using OpenNest.Geometry;
 using OpenNest.IO;
+using OpenNest.Math;
 
 namespace OpenNest.Controls
 {
@@ -49,6 +50,9 @@ namespace OpenNest.Controls
                 bend.SourceEntity.IsVisible = false;
         }
 
+        // How finely a bend is searched for a stretch that lies on the part.
+        private const int BendSteps = 200;
+
         private readonly List<List<Entity>> blockEntities;
 
         /// <summary>The drawing's own entities, then what its block inserts draw.</summary>
@@ -91,21 +95,59 @@ namespace OpenNest.Controls
 
         /// <summary>
         /// Whether <paramref name="view"/> is anything other than what import made of the file:
-        /// the drawing holds something outside it, or a block insert draws some of it.
+        /// the drawing holds something outside it, or a block insert draws some of it that the
+        /// drawing does not draw as well.
         /// </summary>
         public bool DiffersFrom(DrawingView view)
         {
+            if (Entities.Any(entity => entity.IsVisible && !DrawingViews.Holds(view, entity)))
+                return true;
             var inBlocks = blockEntities.SelectMany(block => block).ToHashSet();
-            return Entities.Any(entity =>
-                entity.IsVisible
-                && (inBlocks.Contains(entity) || !DrawingViews.Holds(view, entity)));
+            return HeldBy(view, []).Exists(inBlocks.Contains);
         }
 
         /// <summary>
         /// Whether the file draws one part and nothing else, so its dimensions are the part's.
         /// </summary>
-        public bool IsOnlyAPart() =>
-            FindViews().Proposed is { } view && !DiffersFrom(view);
+        public bool IsOnlyAPart()
+        {
+            var found = FindViews();
+            var view = found.Proposed ?? (found.Views is [var only] ? only : null);
+            return view != null && !DiffersFrom(view);
+        }
+
+        // What the view holds, with the lines of its bends. A block insert often draws over what
+        // the drawing draws already, as a symbol on a hole does; kept twice, it is cut twice.
+        private List<Entity> HeldBy(DrawingView view, IReadOnlyCollection<Entity> bendLines)
+        {
+            var inBlocks = blockEntities.SelectMany(block => block).ToHashSet();
+            var held = new List<Entity>();
+            foreach (var entity in Entities)
+            {
+                if (!DrawingViews.Holds(view, entity) && !bendLines.Contains(entity))
+                    continue;
+                if (!inBlocks.Contains(entity) || !held.Exists(other => Repeats(entity, other)))
+                    held.Add(entity);
+            }
+            return held;
+        }
+
+        // A mark and a cut of the same shape are two things: without the cut, the hole is lost.
+        private static bool Repeats(Entity entity, Entity other) =>
+            SpecialLayers.IsMark(entity.Layer) == SpecialLayers.IsMark(other.Layer)
+            && (entity, other) switch
+            {
+                (Line a, Line b) => HasEnds(a.StartPoint, a.EndPoint, b.StartPoint, b.EndPoint),
+                (Circle a, Circle b) => a.Center == b.Center && a.Radius.IsEqualTo(b.Radius),
+                (Arc a, Arc b) => a.Center == b.Center
+                    && a.Radius.IsEqualTo(b.Radius)
+                    && a.MidPoint() == b.MidPoint()
+                    && HasEnds(a.StartPoint(), a.EndPoint(), b.StartPoint(), b.EndPoint()),
+                _ => false,
+            };
+
+        private static bool HasEnds(Vector start, Vector end, Vector from, Vector to) =>
+            (start == from && end == to) || (start == to && end == from);
 
         /// <summary>
         /// Makes <paramref name="view"/> the part <paramref name="item"/> holds, at the size it is
@@ -117,10 +159,7 @@ namespace OpenNest.Controls
             var bends = Bends.Where(bend => Holds(view, bend)).ToList();
 
             // A bend's own line goes with it, wherever its middle is.
-            var bendLines = bends.Select(bend => bend.SourceEntity).ToHashSet();
-            var held = Entities
-                .Where(entity => DrawingViews.Holds(view, entity) || bendLines.Contains(entity))
-                .ToList();
+            var held = HeldBy(view, bends.Select(bend => bend.SourceEntity).ToHashSet());
 
             item.PickedView = view;
             item.Entities = copies.Of(held).ToList();
@@ -132,9 +171,17 @@ namespace OpenNest.Controls
                 .Where(text => DrawingViews.Holds(view, text.Position)
                     || text.IsReplacedByBendNote(bends))
                 .ToList();
-            // The check measured the file before import cleaned it up.
-            item.DimensionFindings =
-                Findings.On(view, [.. held, .. item.RawEntities ?? []]);
+            // The check measured the file before import cleaned it up, bend lines included.
+            var near = view.Bounds.Offset(1);
+            var others = Entities
+                .Where(entity => entity.BoundingBox.Intersects(near))
+                .Except(held)
+                .Where(entity => !DrawingViews.Holds(view, entity))
+                .ToList();
+            item.DimensionFindings = Findings.On(
+                view,
+                [.. held, .. item.RawEntities ?? [], .. bends.Select(bend => bend.ToLine())],
+                others);
             item.FileDimensions = DimensionsOn(view, item.DimensionFindings);
 
             item.OriginalEntities = null;
@@ -157,11 +204,13 @@ namespace OpenNest.Controls
             item.Bounds = item.Entities.GetBoundingBox();
         }
 
-        // The middle of a bend that crosses a notch or a window is off the part.
+        // Any stretch of it on the part will do: its middle can lie over a notch and its ends a
+        // little past the edges. The ends themselves say nothing, as a neighboring view's bend
+        // can end on this one's edge.
         private static bool Holds(DrawingView view, Bend bend) =>
-            DrawingViews.Holds(view, bend.StartPoint)
-            || DrawingViews.Holds(view, bend.EndPoint)
-            || DrawingViews.Holds(view, bend.ToLine().MidPoint);
+            Enumerable.Range(1, BendSteps - 1).Any(step => DrawingViews.Holds(
+                view,
+                bend.StartPoint + (bend.EndPoint - bend.StartPoint) * ((double)step / BendSteps)));
 
         // Each dimension drawn on the view, with what the check says of the view alone.
         private List<FileDimension> DimensionsOn(DrawingView view, DimensionCheckResult check)
@@ -169,7 +218,7 @@ namespace OpenNest.Controls
             var findings = check.Findings.ToDictionary(finding => finding.Dimension);
             return FileDimensions
                 .Where(dimension =>
-                    dimension.Finding is { Status: not DimensionStatus.NotVerified } finding
+                    dimension.Finding is { Drawn: not null } finding
                         ? findings.ContainsKey(finding.Dimension)
                         : DrawingViews.Measures(view, dimension.MeasuredPoint))
                 .Select(dimension => dimension.WithFinding(

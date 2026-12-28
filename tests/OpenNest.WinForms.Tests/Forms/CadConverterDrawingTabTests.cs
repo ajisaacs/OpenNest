@@ -271,6 +271,64 @@ public class CadConverterDrawingTabTests
             Assert.Single(item.Entities.OfType<Circle>());
         });
 
+    // The drawing and a block insert both draw the hole; cut twice, it would be ruined.
+    [Fact]
+    public void ABlockDrawnOverAHole_IsNotCutTwice() => WithFile(
+        [.. Rectangle(Plate), Hole()], [Across(Plate)], [new BlockPart("MARK", [Hole()])],
+        (form, item) =>
+        {
+            Assert.Equal("Part", Tab(form));
+
+            Assert.True(form.UsePart());
+
+            Assert.Single(item.Entities.OfType<Circle>());
+            Assert.Equal(5, item.Entities.Count);
+        });
+
+    // The drawing marks the hole's place and the block cuts it: both are wanted.
+    [Fact]
+    public void AMarkUnderABlocksHole_DoesNotReplaceTheHole()
+    {
+        var mark = Hole();
+        mark.Layer = new Layer("ETCH") { IsVisible = true };
+        WithFile(
+            [.. Rectangle(Plate), mark], [Across(Plate)], [new BlockPart("HOLE", [Hole()])],
+            (form, item) =>
+            {
+                Assert.Equal("Drawing", Tab(form));
+
+                Assert.True(form.UsePart());
+
+                Assert.Equal(2, item.Entities.OfType<Circle>().Count());
+                Assert.Single(
+                    item.Entities.OfType<Circle>(), c => !SpecialLayers.IsMark(c.Layer));
+            });
+    }
+
+    [Fact]
+    public void AnOutlineAlsoInABlock_IsNotCutTwice() => WithFile(
+        [.. Rectangle(Plate), .. Rectangle(Edge)], [Across(Plate)],
+        [new BlockPart("PLATE", [.. Rectangle(Plate), Hole()])], (form, item) =>
+        {
+            Assert.True(form.UsePart());
+            Assert.Equal(5, item.Entities.Count);
+        });
+
+    // Ordinates do not point at a view, but there is only one.
+    [Fact]
+    public void AHalfSizeFlatPattern_WithOnlyOrdinates_IsMadeFullSize() => WithFile(
+        Rectangle(Plate),
+        [
+            new SourceDimension
+            {
+                Kind = SourceDimensionKind.Ordinate,
+                First = new Vector(4, 10),
+                Second = new Vector(16, 10),
+                Scale = 2,
+            },
+        ],
+        [], (_, item) => Assert.Equal(2, item.AppliedScale));
+
     [Fact]
     public void AChangeOfUnits_IsAskedAbout_BeforeThePartStartsOver() => WithSheet((form, item) =>
     {
@@ -308,6 +366,37 @@ public class CadConverterDrawingTabTests
             Assert.False(DrawingViews.Holds(form.PickedView!, new Vector(8, 14)));
             Assert.True(form.UsePart());
             Assert.Single(item.Bends);
+        });
+
+    // As CAD often draws it: a little past both edges, with its middle over the notch.
+    [Fact]
+    public void ABendPastBothEdges_AcrossANotch_StaysOnThePart() => WithFile(
+        [
+            .. OnLayer(
+                new Line(4, 10.1, 16, 10.1), new Line(16, 10.1, 16, 17.9),
+                new Line(16, 17.9, 4, 17.9), new Line(4, 17.9, 4, 16), new Line(4, 16, 9, 16),
+                new Line(9, 16, 9, 12), new Line(9, 12, 4, 12), new Line(4, 12, 4, 10.1)),
+            .. Rectangle(Edge),
+        ],
+        [Across(new Box(4, 10.1, 12, 7.8))], [], (form, item) =>
+        {
+            Assert.All(
+                new[] { 10.0, 14, 18 },
+                y => Assert.False(DrawingViews.Holds(form.PickedView!, new Vector(8, y))));
+            Assert.True(form.UsePart());
+            Assert.Single(item.Bends);
+        });
+
+    // The file's bend ends on this view's top edge, and lies on the view above it.
+    [Fact]
+    public void ANeighborsBendEndingOnThePart_IsNotThePart() => WithFile(
+        [.. Rectangle(new Box(4, 4, 12, 6)), .. Rectangle(new Box(5, 10, 8, 8))],
+        [Across(new Box(4, 4, 12, 6))], [], (form, item) =>
+        {
+            form.PickView(item.Source.Entities[0]);
+            Assert.True(form.UsePart());
+            Assert.Equal(12, item.Bounds.Length, 6);
+            Assert.Empty(item.Bends);
         });
 
     [Fact]

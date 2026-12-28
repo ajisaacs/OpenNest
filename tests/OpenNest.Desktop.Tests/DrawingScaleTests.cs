@@ -44,6 +44,26 @@ public class DrawingScaleTests
         Assert.Equal((25.4, keepsDimensions), (choice.Factor, choice.IsUnits));
     }
 
+    // Millimeters on an inch drawing at half size: 50.8 times is no size anyone wants.
+    [Theory]
+    [InlineData(50.8)]
+    [InlineData(12.7)]
+    public void AScaleMixedWithOtherUnits_IsNotOfferedAsFullSize(double ratio) =>
+        Assert.True(Assert.Single(DrawingScale.Choices(Drawn(ratio), Units.Inches)).IsUnits);
+
+    [Fact]
+    public void AScaledDrawing_CanGoBackToTheSizeItIsDrawn()
+    {
+        var undo = DrawingScale.Choices(Drawn(1), Units.Inches, applied: 4)[0];
+
+        Assert.Equal((0.25, false, true), (undo.Factor, undo.IsUnits, undo.IsUndo));
+        Assert.Equal("scaled 4x", DrawingScale.AppliedText(4));
+        Assert.Equal("Scaled 4x: drawing is 1:4", DrawingScale.AppliedNote(4, "1:4"));
+        Assert.Equal("Scaled 4x", DrawingScale.AppliedNote(4, null));
+        Assert.Null(DrawingScale.AppliedText(1));
+        Assert.Equal("", DrawingScale.AppliedNote(1, null));
+    }
+
     [Fact]
     public void OneDetailInOtherUnits_DoesNotSpeakForTheDrawing()
     {

@@ -49,14 +49,15 @@ namespace OpenNest.Dimensions
         /// millimeters on an inch drawing at half size are 50.8 times off.
         /// </summary>
         public bool MixesUnits =>
-            IsDrawingScale(Ratio * MillimetersPerInch) || IsDrawingScale(Ratio / MillimetersPerInch);
+            IsDrawingScale(System.Math.Max(Ratio, 1 / Ratio) / MillimetersPerInch);
 
         private const double MillimetersPerInch = 25.4;
 
-        // Up to 1:24, and 3:4 or 3:8. Further up, a scale and the same with units can be alike:
-        // 1:5 is within a hair of 127 millimeters to the inch.
+        // 1:1 to 1:100, 2:1 to 24:1, and two small parts such as 3:4. Not further: 127 to 1 with
+        // units is 5 to 1 without.
         private static bool IsDrawingScale(double ratio) =>
-            Enumerable.Range(1, 24).Any(n => IsNear(ratio, n) || IsNear(ratio, 1.0 / n))
+            Enumerable.Range(1, 100).Any(n => IsNear(ratio, n))
+            || Enumerable.Range(2, 23).Any(n => IsNear(ratio, 1.0 / n))
             || Enumerable.Range(2, 7).Any(part =>
                 Enumerable.Range(2, 7).Any(other => IsNear(ratio, (double)part / other)));
 

@@ -126,7 +126,7 @@ namespace OpenNest.Controls
         public bool IsPartEdited =>
             startIds == null
             || IsFlipped
-            || TotalFactor != startFactor
+            || System.Math.Abs(TotalFactor / startFactor - 1) > 1e-9
             || LabelBox != null
             || Breakoffs.Count + TabbedCutouts.Count + Dimensions.Count > 0
             || EntityRoles.Count + ExcludedEntityIds.Count > 0

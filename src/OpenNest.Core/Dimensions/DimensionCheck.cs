@@ -96,12 +96,17 @@ namespace OpenNest.Dimensions
         // it again: its gaps and tolerances are the file's.
         private readonly IReadOnlyList<DimensionReading> readings;
 
+        // Dimensions that can be another view's as well as this one's.
+        private readonly IReadOnlySet<SourceDimension> shared;
+
         internal DimensionCheckResult(
             IReadOnlyList<DimensionFinding> findings,
-            IReadOnlyList<DimensionReading> readings
+            IReadOnlyList<DimensionReading> readings,
+            IReadOnlySet<SourceDimension> shared = null
         )
         {
             this.readings = readings;
+            this.shared = shared ?? new HashSet<SourceDimension>();
             Findings = findings;
             Differing = findings.Count(f => f.IsDiscrepancy);
             Shortened = findings.Count(f => f.Status == DimensionStatus.Shortened);
@@ -122,11 +127,31 @@ namespace OpenNest.Dimensions
 
         /// <summary>
         /// The result for only the dimensions that measure <paramref name="view"/>, which holds
-        /// <paramref name="geometry"/>. A detail at another scale, or an edge view's dimensions,
-        /// say nothing about the part's own size, even drawn in a notch of the part.
+        /// <paramref name="geometry"/>; <paramref name="others"/> is the rest of the drawing. A
+        /// detail at another scale, or an edge view's dimensions, say nothing about the part's
+        /// own size, even drawn in a notch of the part. One that may measure the part is kept, so
+        /// that a wrong value stays flagged, but only one that measures nothing else can tell
+        /// the part's scale (<see cref="FullSizeFactor"/>).
         /// </summary>
-        public DimensionCheckResult On(DrawingView view, IReadOnlyList<Entity> geometry) =>
-            DimensionCheck.Conclude(readings.Where(r => IsOn(view, geometry, r)).ToList());
+        public DimensionCheckResult On(
+            DrawingView view,
+            IReadOnlyList<Entity> geometry,
+            IReadOnlyList<Entity> others)
+        {
+            // Searched for without the part, which hides a detail drawn in its notch.
+            var views = DrawingViews.Find(others, []).Views;
+            var otherViews = others
+                .Where(e => views.Any(v => DrawingViews.Holds(v, e)))
+                .ToList();
+            var on = readings.Where(r => IsOn(view, geometry, otherViews, r)).ToList();
+            var shared = on
+                .Where(r => r.Drawn != null
+                    && (!DimensionCheck.Measures(r.Dimension, geometry)
+                        || DimensionCheck.Measures(r.Dimension, others)))
+                .Select(r => r.Dimension)
+                .ToHashSet();
+            return DimensionCheck.Conclude(on, shared);
+        }
 
         /// <summary>
         /// How many times larger to make the drawing so that every dimension compared states its
@@ -138,19 +163,32 @@ namespace OpenNest.Dimensions
             Scales is [{ MixesUnits: false } scale]
             && scale.Count == Verified
             && Shortened == 0
+            && Findings.Any(f => f.Scale != null && !shared.Contains(f.Dimension))
             && !Findings.Any(finding => StatesAnother(finding, scale))
                 ? scale.Ratio
                 : null;
 
-        // One that was measured belongs to the geometry it was measured on. Where one that was
-        // not belongs can only be told by where it is.
+        // One that was measured belongs to the geometry it was measured on. A length can also
+        // run to a point within the part's bounds that nothing of it is at, such as the sharp
+        // corner of a fillet, or between two of them; it is the part's unless another view has
+        // both ends. Where one that was not measured belongs can only be told by where it is.
         private static bool IsOn(
-            DrawingView view, IReadOnlyList<Entity> geometry, DimensionReading reading)
+            DrawingView view,
+            IReadOnlyList<Entity> geometry,
+            IReadOnlyList<Entity> otherViews,
+            DimensionReading reading)
         {
-            if (reading.Drawn != null)
-                return DimensionCheck.Measures(reading.Dimension, geometry);
-            var points = reading.Dimension.MeasuredPoints.ToList();
-            return points.Count > 0 && points.TrueForAll(p => DrawingViews.Measures(view, p));
+            var dimension = reading.Dimension;
+            if (reading.Drawn != null && DimensionCheck.Measures(dimension, geometry))
+                return true;
+            var points = dimension.MeasuredPoints.ToList();
+            if (points.Count == 0 || !points.TrueForAll(p => DrawingViews.Measures(view, p)))
+                return false;
+            return reading.Drawn == null
+                || !DimensionCheck.Measures(dimension, otherViews)
+                || (dimension.Kind is SourceDimensionKind.Linear or SourceDimensionKind.Aligned
+                    && points.Exists(p =>
+                        DimensionCheck.IsAFeature(p, dimension.Direction, geometry)));
         }
 
         // An untyped dimension that was not verified still tells the scale CAD drew it at, or
@@ -239,12 +277,15 @@ namespace OpenNest.Dimensions
         }
 
         /// <summary>Settles the scale each reading is compared at, then what it shows.</summary>
-        internal static DimensionCheckResult Conclude(IReadOnlyList<DimensionReading> readings)
+        internal static DimensionCheckResult Conclude(
+            IReadOnlyList<DimensionReading> readings,
+            IReadOnlySet<SourceDimension> shared = null
+        )
         {
             foreach (var reading in readings)
                 reading.Scale = reading.StartingScale();
             DimensionScales.Assign(readings);
-            return new(readings.Select(Finding).ToList(), readings);
+            return new(readings.Select(Finding).ToList(), readings, shared);
         }
 
         private static DimensionReading Read(

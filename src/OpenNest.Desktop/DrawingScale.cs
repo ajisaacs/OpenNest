@@ -37,7 +37,7 @@ public static class DrawingScale
             : ("Millimeters to inches (divide by 25.4)", 1 / MillimetersPerInch);
         var toUnits = new ScaleChoice(text, factor, !IsDimensionedIn(check, factor));
         return check.Scales
-            .Where(scale => !scale.IsChangeOfUnits)
+            .Where(scale => !scale.MixesUnits)
             .Select(scale => new ScaleChoice(
                 $"Full size: the dimensions say it is drawn at {scale.Label} "
                     + $"(multiply by {Number(scale.Ratio)})",

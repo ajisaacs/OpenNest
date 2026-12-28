@@ -45,7 +45,10 @@ public class FullSizeFactorTests
 
     private static DimensionCheckResult On(
         DimensionCheckResult check, DrawingView view, List<Entity> sheet = null) =>
-        check.On(view, (sheet ?? Sheet).Where(e => DrawingViews.Holds(view, e)).ToList());
+        check.On(
+            view,
+            (sheet ?? Sheet).Where(e => DrawingViews.Holds(view, e)).ToList(),
+            (sheet ?? Sheet).Where(e => !DrawingViews.Holds(view, e)).ToList());
 
     private static DrawingView View(int index, params SourceDimension[] dimensions) =>
         DrawingViews.Find(Sheet, dimensions.SelectMany(d => d.ModelPoints).ToList()).Views[index];
@@ -169,6 +172,64 @@ public class FullSizeFactorTests
         Assert.Null(check.FullSizeFactor);
     }
 
+    // Drawn standing on the notch's edge, so its dimension measures the part's edge too.
+    [Fact]
+    public void ADetailTouchingThePart_DoesNotSpeakForThePart_AndStaysFlagged()
+    {
+        List<Entity> sheet = [.. Notched, .. Rectangle(10, 5, 4, 4)];
+        var detail = Across(10, 14, 0.5, y: 5);
+        var part = DrawingViews.Find(sheet, []).Views[0];
+
+        var check = On(DimensionCheck.Run([detail], sheet), part, sheet);
+
+        Assert.Null(check.FullSizeFactor);
+        Assert.Equal(1, check.Issues);
+
+        // The part's own dimension settles it.
+        SourceDimension[] both = [Across(0, 20, 2), Across(10, 14, 2, y: 5)];
+        Assert.Equal(2, On(DimensionCheck.Run(both, sheet), part, sheet).FullSizeFactor);
+    }
+
+    // The overall length, to the sharp corner drawn outside the fillet.
+    [Fact]
+    public void AWrongLengthToAPointJustOffThePart_StaysFlagged()
+    {
+        List<Entity> sheet =
+        [
+            new Line(0, 0, 9, 0), new Arc(new Vector(9, 1), 1, -System.Math.PI / 2, 0, false),
+            new Line(10, 1, 10, 4), new Line(10, 4, 0, 4), new Line(0, 4, 0, 0),
+            new Line(9.3, 0, 10, 0), new Line(10, 0, 10, 0.7),
+        ];
+        var part = DrawingViews.Find(sheet, []).Views[0];
+
+        var check = DimensionCheck.Run([Across(0, 10, text: "10.50")], sheet);
+
+        Assert.Equal(1, On(check, part, sheet).Differing);
+    }
+
+    // Between two sharp corners, neither of them on the part. Dropped, a half-size part would be
+    // cut at half size with nothing flagged.
+    [Fact]
+    public void ALengthWithBothEndsOffThePart_StaysFlagged_ButDoesNotScaleIt()
+    {
+        List<Entity> sheet =
+        [
+            new Line(1, 0, 9, 0), new Arc(new Vector(9, 1), 1, -System.Math.PI / 2, 0, false),
+            new Line(10, 1, 10, 4), new Line(10, 4, 0, 4), new Line(0, 4, 0, 1),
+            new Arc(new Vector(1, 1), 1, System.Math.PI, 1.5 * System.Math.PI, false),
+            new Line(9.3, 0, 10, 0), new Line(10, 0, 10, 0.7),
+            new Line(0, 0, 0.7, 0), new Line(0, 0, 0, 0.7),
+        ];
+        var part = DrawingViews.Find(sheet, []).Views[0];
+
+        var half = On(DimensionCheck.Run([Across(0, 10, 2)], sheet), part, sheet);
+        Assert.Equal(1, half.Issues);
+        Assert.Null(half.FullSizeFactor);
+
+        var wrong = On(DimensionCheck.Run([Across(0, 10, text: "10.50")], sheet), part, sheet);
+        Assert.Equal(1, wrong.Differing);
+    }
+
     // Both are measured on the part from a point that is off it.
     [Fact]
     public void WrongValuesMeasuredFromOffThePart_StayFlagged()
@@ -203,6 +264,8 @@ public class FullSizeFactorTests
     [InlineData(25.4 / 2)]
     [InlineData(1 / 50.8)]
     [InlineData(254)]
+    [InlineData(48 * 25.4)]
+    [InlineData(100 * 25.4)]
     public void AScaleMixedWithAChangeOfUnits_GivesNone(double factor) =>
         Assert.Null(Check(Across(0, 10, factor), Hole(factor)).FullSizeFactor);
 
