@@ -1,4 +1,5 @@
 using Clipper2Lib;
+using OpenNest.Clamps;
 using OpenNest.CNC;
 using OpenNest.CutOffs;
 using OpenNest.Engine.Jobs;
@@ -324,6 +325,28 @@ public class LeftoverFillZeroSpacingTests
 
         Assert.Equal(closed[2].Top, closed[1].Bottom, 9);
         Assert.Equal(closed[3].Right, closed[4].Left, 9);
+    }
+
+    /// <summary>The fill keeps new parts 0.0005 off a clamp without a clearance.</summary>
+    [Fact]
+    public void ATagStopsAtAClampAndOtherSeamsClose()
+    {
+        var tags = new[]
+        {
+            (Tag: Rectangle(0.99995, 1), At: new Vector(0, 1)),
+            (Tag: Rectangle(1, 1), At: new Vector(1.0006, 0.5)),
+            (Tag: Rectangle(1, 1.5), At: new Vector(10, 0)),
+            (Tag: Rectangle(1, 1.6), At: new Vector(11.0003, 0)),
+        };
+        var packed = tags.Select(tag => new Part(tag.Tag, tag.At)).ToList();
+        var plate = new Plate(new Size(10, 20)) { PartSpacing = 0 };
+        plate.ClampZones.Add(new ClampZone("clamp", new Box(0, 0, 1, 1)));
+
+        var closed = PlateLeftoverFill.SeamsClosed(plate, new List<Part>(), packed, packed.Count,
+            tags.ToDictionary(tag => tag.Tag, _ => 1)).Select(part => part.BoundingBox).ToList();
+
+        Assert.Equal(1.0005, closed[1].Left, 9);
+        Assert.Equal(closed[2].Right, closed[3].Left, 9);
     }
 
     [Theory]

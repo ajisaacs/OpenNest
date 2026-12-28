@@ -212,14 +212,10 @@ internal static class SeamCloser
 
         /// <summary>The farthest side touched, or <paramref name="free"/> without one, unless a
         /// stop lies farther still.</summary>
-        private static Contact Met(List<Contact> contacts, Contact free)
-        {
-            var met = contacts.Where(contact => contact.Touches).DefaultIfEmpty(free)
+        private static Contact Met(List<Contact> contacts, Contact free) =>
+            contacts.Where(contact => contact.Touches).DefaultIfEmpty(free)
+                .Concat(contacts.Where(contact => !contact.Touches))
                 .MaxBy(contact => contact.Move);
-            var stop = contacts.Where(contact => !contact.Touches).DefaultIfEmpty(met)
-                .MaxBy(contact => contact.Move);
-            return stop.Move > met.Move ? stop : met;
-        }
     }
 
     /// <summary>
@@ -300,9 +296,9 @@ internal static class SeamCloser
     {
         private const double CellSize = 0.01;
 
-        /// <summary>How far below a part a side can still be in its way: more than a part moves
-        /// past its neighbor when small moves add up along a row.</summary>
-        private const double StopReach = 0.02;
+        /// <summary>How far below a part a side can still be in its way. Each part moves by all the
+        /// gaps before it in its row; on a 144 in sheet of 0.4 in tags that came to 0.1.</summary>
+        private const double StopReach = 0.2;
 
         private readonly Dictionary<long, List<(Span Span, int Part)>> cells = new();
         private readonly double edge;

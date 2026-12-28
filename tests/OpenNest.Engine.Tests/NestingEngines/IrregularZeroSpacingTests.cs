@@ -144,6 +144,23 @@ public class IrregularZeroSpacingTests
         Assert.Equal(closed[4].Right, closed[3].Left, 9);
     }
 
+    /// <summary>A hundred seams of 0.0004 add up: the last tag follows its row by 0.04, past a tag
+    /// that stood 0.03 off.</summary>
+    [Fact]
+    public void ATagAtTheEndOfALongRowStopsAtANeighborFarOff()
+    {
+        const int count = 100;
+        var row = Enumerable.Range(0, count).Select(i => (Tag(0.5, 1, 0), i * 0.5004, 0.0));
+        var tags = row.Append((Tag(1, 1, 0), count * 0.5004, 0.5))
+            .Append((Tag(50.01, 1, 0), 0, 1)).ToArray();
+
+        var closed = SeamsClosed([], tags);
+
+        Assert.All(Enumerable.Range(1, count - 1),
+            i => Assert.Equal(closed[i - 1].Right, closed[i].Left, 9));
+        Assert.Equal(50.01, closed[count].Left, 9);
+    }
+
     /// <summary>The last tag follows the two below it down by 0.0008 and would enter the corner of
     /// the one before them, 0.0003 wide: too little for the layout check to see.</summary>
     [Fact]
@@ -327,15 +344,15 @@ public class IrregularZeroSpacingTests
     }
 
     /// <summary>The boxes of <paramref name="tags"/>, each packed with its corner at X and Y, once
-    /// the sheet's seams are closed. Two more tags, 0.0003 apart and clear of the others, must
-    /// always meet.</summary>
+    /// the sheet's seams are closed. Two more tags, 0.0003 apart and above the others, must always
+    /// meet.</summary>
     private static List<Box> SeamsClosed(ClampZone[] clamps,
         params (Program Tag, double X, double Y)[] tags)
     {
         var pair = Tag(1, 1, 0);
-        var all = tags.Append((pair, 10, 0)).Append((pair, 11.0003, 0)).ToList();
+        var all = tags.Append((pair, 10, 8)).Append((pair, 11.0003, 8)).ToList();
         var job = Job(all.Select((tag, i) => Part($"tag {i}", tag.Item1, 1)).ToArray(),
-            [Stock("sheet", 10, 20, clampZones: clamps)]);
+            [Stock("sheet", 10, 60, clampZones: clamps)]);
         var types = PartCatalog.Build(job, flush: true);
         var packed = all.Select((tag, i) => (tag, types[i].Orientations[0]))
             .Select(t => new Placed(t.Item2, t.tag.Item2 - t.Item2.MinX,
