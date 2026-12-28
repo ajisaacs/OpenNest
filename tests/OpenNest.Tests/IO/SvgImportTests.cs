@@ -684,6 +684,18 @@ namespace OpenNest.Tests.IO
             Assert.Equal(first.Entities.Select(e => e.Id), second.Entities.Select(e => e.Id));
         }
 
+        // The CAD Converter hides a layer by its object, so one file's must not be another's.
+        [Fact]
+        public void EveryImportHasItsOwnLayers()
+        {
+            var path = Write(Svg(SquarePath));
+
+            var first = CadImporter.Import(path);
+            var second = CadImporter.Import(path);
+
+            Assert.Empty(first.Entities.Select(e => e.Layer).Intersect(second.Entities.Select(e => e.Layer)));
+        }
+
         [Fact]
         public void BuildsADrawingWithAProgram()
         {

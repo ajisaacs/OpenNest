@@ -10,11 +10,8 @@ namespace OpenNest.Bending
 {
     public class Bend
     {
-        public static readonly Layer EtchLayer = new Layer("ETCH")
-        {
-            Color = Color.Green,
-            IsVisible = true,
-        };
+        /// <summary>The layer bend marks are etched on.</summary>
+        public const string EtchLayerName = "ETCH";
 
         private const double DefaultEtchLength = 1.0;
         private const string BendEtchTag = "BendEtch";
@@ -151,17 +148,21 @@ namespace OpenNest.Bending
 
         /// <summary>
         /// Removes existing etch entities from the list and regenerates from the given bends,
-        /// with the IDs they had.
+        /// with the IDs they had, on the drawing's own etch layer when it has one.
         /// </summary>
         public static void UpdateEtchEntities(List<Entity> entities, List<Bend> bends)
         {
             RememberEtch(entities, bends);
+            var layer = entities.Find(IsOnEtchLayer)?.Layer;
             entities.RemoveAll(e => IsEtchOf(e, bends));
             if (bends == null)
                 return;
 
-            foreach (var bend in bends)
-                entities.AddRange(bend.GetEtchEntities());
+            foreach (var mark in bends.SelectMany(bend => bend.GetEtchEntities()))
+            {
+                mark.Layer = layer ?? mark.Layer;
+                entities.Add(mark);
+            }
         }
 
         /// <summary>
@@ -207,8 +208,9 @@ namespace OpenNest.Bending
             && line.StartPoint.DistanceTo(mark.StartPoint) <= MarkTolerance
             && line.EndPoint.DistanceTo(mark.EndPoint) <= MarkTolerance;
 
-        private static bool IsOnEtchLayer(Entity entity) =>
-            EtchLayer.Name.Equals(entity.Layer?.Name, StringComparison.OrdinalIgnoreCase);
+        /// <summary>Whether <paramref name="entity"/> is on the etch layer, whoever drew it.</summary>
+        public static bool IsOnEtchLayer(Entity entity) =>
+            EtchLayerName.Equals(entity.Layer?.Name, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Whether <paramref name="mark"/> is a line lying on this bend line.</summary>
         public bool Holds(Entity mark) =>
@@ -221,7 +223,8 @@ namespace OpenNest.Bending
         {
             return new Line(start, end)
             {
-                Layer = EtchLayer,
+                // Its own, so hiding it in one drawing hides nothing in another.
+                Layer = new Layer(EtchLayerName) { Color = Color.Green, IsVisible = true },
                 Color = Color.Green,
                 Tag = BendEtchTag,
             };

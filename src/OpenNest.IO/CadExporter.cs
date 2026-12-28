@@ -288,7 +288,7 @@ namespace OpenNest.IO
         {
             if (name.Equals(BendLayerName, StringComparison.OrdinalIgnoreCase))
                 return new Color(2);
-            if (name.Equals(Bend.EtchLayer.Name, StringComparison.OrdinalIgnoreCase))
+            if (name.Equals(Bend.EtchLayerName, StringComparison.OrdinalIgnoreCase))
                 return new Color(3);
             if (name.Equals(SpecialLayers.Scribe.Name, StringComparison.OrdinalIgnoreCase))
                 return new Color(6);

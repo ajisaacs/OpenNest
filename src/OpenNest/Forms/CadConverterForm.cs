@@ -131,6 +131,7 @@ namespace OpenNest.Forms
                 if (result.Entities.Count == 0 && result.BlockParts.Count == 0)
                     return;
 
+                KeepLayerVisibility(result.Entities);
                 var check = result.CheckDimensions();
                 var item = new FileListItem
                 {
@@ -220,6 +221,11 @@ namespace OpenNest.Forms
             // A quantity still being typed belongs to the drawing it was typed for: reading the
             // box commits it before the box shows the next one.
             _ = numQuantity.Value;
+            if (shownItem != null)
+            {
+                KeepLayerVisibility(shownItem.Entities);
+                SyncSuppressedState(shownItem);
+            }
             var item = CurrentItem;
             shownItem = item;
             RefreshDimensionCheck();
@@ -431,7 +437,7 @@ namespace OpenNest.Forms
                 bend.SourceEntity.IsVisible = true;
 
             item.Bends.RemoveAt(index);
-            Bend.UpdateEtchEntities(item.Entities, item.Bends);
+            UpdateBendEtch(item);
             ShowEntities(item);
             entityView1.Bends = item.Bends;
             entityView1.SelectedBendIndex = -1;
@@ -457,7 +463,7 @@ namespace OpenNest.Forms
             bend.Angle = dialog.BendAngle;
             bend.Radius = dialog.BendRadius;
 
-            Bend.UpdateEtchEntities(item.Entities, item.Bends);
+            UpdateBendEtch(item);
             ShowEntities(item);
             entityView1.Bends = item.Bends;
             filterPanel.LoadItem(item.Entities, item.Bends);
@@ -643,7 +649,7 @@ namespace OpenNest.Forms
 
             line.IsVisible = false;
             item.Bends.Add(bend);
-            Bend.UpdateEtchEntities(item.Entities, item.Bends);
+            UpdateBendEtch(item);
             ShowEntities(item);
             entityView1.Bends = item.Bends;
             filterPanel.LoadItem(item.Entities, item.Bends);
@@ -1572,10 +1578,14 @@ namespace OpenNest.Forms
         public List<Drawing> GetDrawings()
         {
             var drawings = new List<Drawing>();
+            if (CurrentItem is { } shown)
+                KeepLayerVisibility(shown.Entities);
 
             foreach (var item in fileList.Items)
             {
-                var visible = item.Entities.Where(e => e.Layer.IsVisible && e.IsVisible).ToList();
+                // The entities say what is hidden; their layers may still say it for another file.
+                item.Entities.ForEach(e => e.Layer.IsVisible = true);
+                var visible = item.Entities.Where(e => e.IsVisible).ToList();
 
                 if (EntityRoles.ForProgram(visible, item.EntityRoles).Count == 0)
                     continue;
@@ -1632,6 +1642,11 @@ namespace OpenNest.Forms
 
         #region Helpers
 
+        // Files can share a layer: separated parts do, and drawings read from a nest. Its
+        // visibility is that of the file on screen, so a file keeps its own on its entities.
+        private static void KeepLayerVisibility(List<Entity> entities) =>
+            entities.ForEach(e => e.IsVisible &= e.Layer.IsVisible);
+
         private static void ReHidePromotedEntities(List<Bend> bends)
         {
             if (bends == null)
@@ -1654,13 +1669,15 @@ namespace OpenNest.Forms
                     entity.IsVisible = false;
             }
 
-            // If all entities on a layer are suppressed, uncheck the layer too
-            var layerGroups = item.Entities.Where(e => e.Layer != null).GroupBy(e => e.Layer);
+            // If all entities on a layer are suppressed, uncheck the layer too. Layers go by name,
+            // since a DXF gives every entity a layer object of its own.
+            var layerGroups =
+                item.Entities.Where(e => e.Layer != null).GroupBy(e => e.Layer.Name);
 
-            foreach (var group in layerGroups)
+            foreach (var group in layerGroups.Where(group => group.All(e => !e.IsVisible)))
             {
-                if (group.All(e => !e.IsVisible))
-                    group.Key.IsVisible = false;
+                foreach (var entity in group)
+                    entity.Layer.IsVisible = false;
             }
         }
 

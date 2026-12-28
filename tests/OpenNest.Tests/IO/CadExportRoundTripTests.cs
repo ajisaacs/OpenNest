@@ -102,11 +102,11 @@ namespace OpenNest.Tests.IO
             Assert.Equal("DOWN 45° R 0.03", result.Bends.Single(b => b.Direction == BendDirection.Down).NoteText);
 
             // Etch marks are dropped and made again from the bends, never read as cut geometry.
-            var cut = result.Entities.Where(e => e.Layer?.Name != Bend.EtchLayer.Name).ToList();
+            var cut = result.Entities.Where(e => e.Layer?.Name != Bend.EtchLayerName).ToList();
             Assert.Equal(4, cut.OfType<Line>().Count());
             Assert.Single(cut.OfType<Circle>());
             Assert.All(cut, e => Assert.Equal("CUT", e.Layer.Name));
-            Assert.Equal(2, result.Entities.Count(e => e.Layer?.Name == Bend.EtchLayer.Name));
+            Assert.Equal(2, result.Entities.Count(e => e.Layer?.Name == Bend.EtchLayerName));
         }
 
         [Theory]

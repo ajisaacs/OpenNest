@@ -265,7 +265,9 @@ namespace OpenNest.IO
         private DxfImportResult Convert(SvgTransform transform)
         {
             stroke = strokes.Resolve(root, null);
-            WalkChildren(root, transform, Layer.Default);
+            // Its own, so hiding it in one file hides nothing in another.
+            var layerZero = new Layer(Layer.Default.Name) { Color = Color.White, IsVisible = true };
+            WalkChildren(root, transform, layerZero);
 
             var raw = new List<Entity>();
             raw.AddRange(circles.CloneAll());

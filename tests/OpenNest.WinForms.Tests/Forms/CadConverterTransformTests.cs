@@ -373,8 +373,6 @@ public class CadConverterTransformTests
                 Direction = BendDirection.Up, Angle = 90, NoteText = "UP 90",
             },
         };
-        // Every bend mark shares this layer, so a test that unticks it leaves it hidden.
-        Bend.EtchLayer.IsVisible = true;
         Bend.UpdateEtchEntities(entities, bends);
         var drawing = CadImporter.BuildDrawing(
             new CadImportResult { Entities = entities, Name = "plate" }, entities, bends, 1, null, null);

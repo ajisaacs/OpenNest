@@ -195,9 +195,25 @@ namespace OpenNest.Forms
         {
             Bend.RememberEtch(item.Entities, item.Bends);
             if (etch.Count == 0)
+            {
+                // With no bend marks to go by, new ones follow the drawing's own etch.
+                var own = item.Entities.Where(Bend.IsOnEtchLayer).ToList();
+                if (own.Count > 0)
+                    item.HidesBendEtch = own.TrueForAll(entity => !entity.Layer.IsVisible);
                 return;
+            }
             item.HidesBendEtch = !etch.Any(IsShown);
             item.ExcludesBendEtch = etch.All(mark => item.ExcludedEntityIds.Contains(mark.Id));
+        }
+
+        // Makes the marks again after a bend is added, changed or removed. They stay hidden when
+        // ETCH is unticked, also when the last of them went and took the layer off the list.
+        private static void UpdateBendEtch(FileListItem item)
+        {
+            RememberEtch(item, BendEtch(item));
+            Bend.UpdateEtchEntities(item.Entities, item.Bends);
+            if (item.HidesBendEtch && !item.ExcludesBendEtch)
+                BendEtch(item).ForEach(mark => mark.Layer.IsVisible = false);
         }
 
         private static void RemakeBendEtch(FileListItem item, IReadOnlyCollection<Entity> old)

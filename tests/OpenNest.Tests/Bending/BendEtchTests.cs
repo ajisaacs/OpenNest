@@ -77,6 +77,22 @@ public class BendEtchTests
         Assert.Equal(ids, entities.Select(e => e.Id));
     }
 
+    // A drawing whose etch is hidden hides the marks made next, and no other drawing's.
+    [Fact]
+    public void Marks_TakeTheDrawingsOwnEtchLayer()
+    {
+        var first = new List<Entity>();
+        var second = new List<Entity>();
+        OpenNest.Bending.Bend.UpdateEtchEntities(first, [Bend()]);
+        OpenNest.Bending.Bend.UpdateEtchEntities(second, [Bend()]);
+        first.ForEach(e => e.Layer.IsVisible = false);
+
+        OpenNest.Bending.Bend.UpdateEtchEntities(first, [Bend()]);
+
+        Assert.All(first, e => Assert.False(e.Layer.IsVisible));
+        Assert.All(second, e => Assert.True(e.Layer.IsVisible));
+    }
+
     // Under 3 long a bend has one mark. The second takes its old ID back when there is room.
     [Fact]
     public void ABendMadeShorterAndLongerAgain_KeepsBothIds()

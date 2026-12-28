@@ -105,7 +105,8 @@ public class BendLabelTests
 
         // An etched mark through it.
         var marked = Rectangle(0, 0, 10, 5);
-        marked.Add(new Line(free.X - 1, free.Y, free.X, free.Y) { Layer = OpenNest.Bending.Bend.EtchLayer });
+        var etch = new Layer(OpenNest.Bending.Bend.EtchLayerName);
+        marked.Add(new Line(free.X - 1, free.Y, free.X, free.Y) { Layer = etch });
         var pastMark = Assert.Single(BendLabels.Place(marked, [bend], Box(2, 2.5)));
         Assert.True(pastMark.Center.DistanceTo(free) > 0.25);
     }
