@@ -27,7 +27,7 @@ steps:
   # Hole table, moved off the holes (it opens over the top-right one), checked against
   # 5/8 plate so the 0.5 holes show as too small to cut.
   - click: {window: converter, id: btnHoleTable, wait: 1.5}
-  - move_window: {window: '^Hole Table', x: 1250, y: 136, width: 270, height: 215}
+  - move_window: {window: '^Hole Table', x: 1250, y: 116, width: 270, height: 215}
   - keys: {window: '^Hole Table', id: numThickness, text: "^a0.625{ENTER}", wait: 1}
   - wait: 1
   - capture: {name: converter-hole-table, window: converter}
@@ -37,19 +37,19 @@ steps:
   # Dimensions on the Mounting Plate: overall, the center hole's diameter and a corner
   # hole's radius, with the radius picked in the list.
   - click: {window: converter, id: btnAddOverallDimensions, wait: 1}
-  - click: {window: converter, at: [966, 353], right: true, wait: 1}
+  - click: {window: converter, at: [966, 333], right: true, wait: 1}
   - click: {window: converter, control: Add Diameter Dimension, type: MenuItem, wait: 1}
-  - click: {window: converter, at: [692, 162], right: true, wait: 1}
+  - click: {window: converter, at: [692, 142], right: true, wait: 1}
   - click: {window: converter, control: Add Radius Dimension, type: MenuItem, wait: 1}
-  - click: {window: converter, at: [300, 608], wait: 1}
+  - click: {window: converter, at: [300, 588], wait: 1}
   - capture: {name: converter-dimensions, window: converter}
 
   # The Dimension button: the plate's left edge picked, the pointer on the center hole.
   # The first click, on empty space, deselects the corner hole.
-  - click: {window: converter, at: [1305, 250], wait: 1}
+  - click: {window: converter, at: [1305, 230], wait: 1}
   - click: {window: converter, id: btnDimension, wait: 1}
-  - click: {window: converter, at: [638, 400], wait: 1}
-  - hover: {window: converter, at: [1076, 353], wait: 1}
+  - click: {window: converter, at: [638, 380], wait: 1}
+  - hover: {window: converter, at: [1076, 333], wait: 1}
   - capture: {name: converter-dimension-button, window: converter}
   - keys: {window: converter, text: "{ESC}{ESC}"}
 
@@ -61,5 +61,5 @@ steps:
   # Right-click the L Bracket's upper hole on its lower right, so the menu leaves it in view.
   - select_tab: {window: converter, tab: Part}
   - wait: 1
-  - click: {window: converter, at: [936, 202], right: true, wait: 1}
+  - click: {window: converter, at: [936, 182], right: true, wait: 1}
   - capture: {name: converter-entity-menu, window: converter}
