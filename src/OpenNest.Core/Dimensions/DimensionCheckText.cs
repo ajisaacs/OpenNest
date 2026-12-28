@@ -19,6 +19,7 @@ namespace OpenNest.Dimensions
                 DimensionStatus.Matches => "Matches",
                 DimensionStatus.Differs => "Differs",
                 DimensionStatus.NotToScale => "Not to scale",
+                DimensionStatus.Shortened => "View is shortened with break lines",
                 _ => $"Not verified: {finding.Reason}",
             };
             return finding.IsReference ? $"{status} (reference)" : status;
@@ -37,7 +38,8 @@ namespace OpenNest.Dimensions
             scale.Count == 1 ? "1 dimension" : $"{scale.Count} dimensions";
 
         /// <summary>
-        /// What a drawing is flagged for, such as "2 dimensions differ, drawn at 1:2"; null
+        /// What a drawing is flagged for, such as "2 dimensions differ, drawn at 1:2, view
+        /// shortened"; null
         /// when it is not flagged.
         /// </summary>
         public static string Flagged(DimensionCheckResult result)
@@ -47,6 +49,8 @@ namespace OpenNest.Dimensions
                 parts.Add(differing);
             if (result.Scales.Count > 0)
                 parts.Add($"drawn at {Listed(result.Scales.Select(s => s.Label).ToList())}");
+            if (result.Shortened > 0)
+                parts.Add("view shortened");
             return parts.Count > 0 ? string.Join(", ", parts) : null;
         }
 
@@ -74,7 +78,7 @@ namespace OpenNest.Dimensions
             var total = result.Findings.Count;
             if (total == 0)
                 return NoDimensions;
-            if (result.Verified == 0)
+            if (result.Verified == 0 && result.Shortened == 0)
                 return total == 1
                     ? "The file's 1 dimension could not be verified."
                     : $"None of the file's {total} dimensions could be verified.";
@@ -86,6 +90,8 @@ namespace OpenNest.Dimensions
                 parts.Add($"{scaled} not full size");
             if (result.Differing > 0)
                 parts.Add(result.Differing == 1 ? "1 differs" : $"{result.Differing} differ");
+            if (result.Shortened > 0)
+                parts.Add($"{result.Shortened} across a shortened view");
             if (result.NotVerified > 0)
                 parts.Add($"{result.NotVerified} not verified");
             var counted = total == 1 ? "1 dimension" : $"{total} dimensions";

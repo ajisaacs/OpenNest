@@ -18,6 +18,11 @@ namespace OpenNest.Dimensions
         /// </summary>
         public double? Drawn { get; set; }
 
+        /// <summary>
+        /// It states more than it measures, across a view shortened with break lines.
+        /// </summary>
+        public bool IsShortened { get; set; }
+
         /// <summary>Why nothing was measured; null when something was.</summary>
         public string Reason { get; set; }
 

@@ -23,6 +23,12 @@ namespace OpenNest.Dimensions
         NotToScale,
 
         /// <summary>
+        /// The drawing says more than the geometry measures, across a view shortened with break
+        /// lines: the value may be right, and the part drawn is shorter than it.
+        /// </summary>
+        Shortened,
+
+        /// <summary>
         /// Nothing could be compared; <see cref="DimensionFinding.Reason"/> says why.
         /// </summary>
         NotVerified,
@@ -80,6 +86,7 @@ namespace OpenNest.Dimensions
         {
             Findings = findings;
             Differing = findings.Count(f => f.IsDiscrepancy);
+            Shortened = findings.Count(f => f.Status == DimensionStatus.Shortened);
             NotVerified = findings.Count(f => f.Status == DimensionStatus.NotVerified);
             Scales = DimensionScale.Group(findings);
         }
@@ -89,11 +96,16 @@ namespace OpenNest.Dimensions
         /// <summary>Dimensions whose value differs from the geometry.</summary>
         public int Differing { get; }
 
+        /// <summary>Dimensions across a view shortened with break lines.</summary>
+        public int Shortened { get; }
+
         /// <summary>Dimensions that could not be compared.</summary>
         public int NotVerified { get; }
 
-        /// <summary>Dimensions that were compared, matching or not.</summary>
-        public int Verified => Findings.Count - NotVerified;
+        /// <summary>
+        /// Dimensions that were compared, matching or not; one across a shortened view was not.
+        /// </summary>
+        public int Verified => Findings.Count - NotVerified - Shortened;
 
         /// <summary>
         /// The scales the drawing's views are drawn to, other than full size, largest group
@@ -102,9 +114,10 @@ namespace OpenNest.Dimensions
         public IReadOnlyList<DimensionScale> Scales { get; }
 
         /// <summary>
-        /// What the drawing is flagged for: each differing dimension and each scale.
+        /// What the drawing is flagged for: each differing dimension, each scale and, once,
+        /// shortened views.
         /// </summary>
-        public int Issues => Differing + Scales.Count;
+        public int Issues => Differing + Scales.Count + (Shortened > 0 ? 1 : 0);
     }
 
     /// <summary>
@@ -146,6 +159,7 @@ namespace OpenNest.Dimensions
             var drawn = dimensions.ToList();
             var datums = OrdinateDatums.Find(drawn);
             var readings = drawn.Select(dimension => Read(dimension, geometry, datums)).ToList();
+            MarkShortened(readings, geometry, datums);
             DimensionScales.Assign(readings);
             return new(readings.Select(Finding).ToList());
         }
@@ -172,6 +186,26 @@ namespace OpenNest.Dimensions
             return reading;
         }
 
+        // Only a value larger than its geometry can be a view shortened, so most drawings are
+        // never searched for breaks.
+        private static void MarkShortened(
+            List<DimensionReading> readings,
+            IReadOnlyList<Entity> geometry,
+            OrdinateDatums datums
+        )
+        {
+            var views = new ShortenedViews(geometry);
+            foreach (var reading in readings)
+            {
+                reading.IsShortened =
+                    reading is { Measured: { } measured, Stated: { IsNotToScale: false } stated }
+                    && stated.Value > measured
+                    && !Agrees(reading, reading.Scale)
+                    && views.IsAcrossABreak(
+                        reading.Dimension, datums.AnchorOf(reading.Dimension));
+            }
+        }
+
         // A typed ordinate that disagrees with the origin the file stores, in a set that does
         // not show its origin: the value may be right and the stored origin stale.
         private static bool MeasuresFromNowhere(DimensionReading reading, OrdinateDatums datums) =>
@@ -194,6 +228,9 @@ namespace OpenNest.Dimensions
 
             if (Agrees(reading, reading.Scale))
                 return Compared(reading, reading.Says, DimensionStatus.Matches);
+
+            if (reading.IsShortened)
+                return Compared(reading, reading.Says, DimensionStatus.Shortened);
 
             var differs = reading.Stated.IsNotToScale
                 ? DimensionStatus.NotToScale

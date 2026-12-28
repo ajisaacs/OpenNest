@@ -43,9 +43,16 @@ namespace OpenNest.Dimensions
             }
         }
 
-        // A typed value that differs from its geometry and is not marked not to scale.
+        // A typed value that differs from its geometry, is not marked not to scale and does not
+        // run across a shortened view, which makes a ratio of its own.
         private static bool IsCandidate(DimensionReading reading) =>
-            reading is { Drawn: > 0, Stated: { IsNotToScale: false, Value: > 0 } }
+            reading
+                is
+            {
+                Drawn: > 0,
+                IsShortened: false,
+                Stated: { IsNotToScale: false, Value: > 0 },
+            }
             && !DimensionCheck.Agrees(reading, reading.Scale);
 
         // The scale the most values pin, each value proposing the simplest scale it agrees at;

@@ -32,6 +32,7 @@ read, as drawn (`CadImportResult.RawEntities`, before import cleanup), and gives
 | Matches | The geometry measures what the drawing says |
 | Differs | The drawing says one value and the geometry measures another |
 | Not to scale | As Differs, and the text itself says NTS or NOT TO SCALE |
+| Shortened | The drawing says more than the geometry measures, across a view shortened with break lines |
 | Not verified | Nothing could be compared; the reason is given |
 
 - A dimension is compared only when its points are on the geometry: within
@@ -75,6 +76,28 @@ read, as drawn (`CadImportResult.RawEntities`, before import cleanup), and gives
 - A reference dimension (`REF`, or in parentheses) is compared like any other and marked as a
   reference.
 - A matching dimension marked NTS simply matches.
+
+### Views shortened with break lines
+
+A long part is often drawn short, with a piece taken out between two break lines, and dimensioned
+at its true size. Its value may be right, but the part drawn is shorter and would be cut that
+way, so a dimension across a break is neither a match nor a difference: it is **shortened**, and
+the drawing stays flagged. It is not counted in `Verified`, and shortened views are one of the
+drawing's `Issues` however many dimensions cross them.
+
+Only a typed value larger than its geometry, not marked NTS, is tested (`ShortenedViews`). Then
+`ViewBreaks` looks for a break between the points it measures, along the direction it measures:
+
+- A break line is at least three connected lines or arcs, kinked and running once across the part.
+- An exact copy of it lies further along, within twice its length.
+- At two heights or more, an edge of the part stops at the first line and goes on from the second.
+  Notches, slots and tabs repeated along a part have no such edges.
+- No edge runs on between the two.
+- A feature the dimension measures is within three lengths of the break lines, above or below, so
+  a break in another view does not count.
+
+Break lines sketched by hand, so not alike, are not found: those dimensions still differ. Values
+across a break never make or join an implied scale.
 
 ### Text that is read
 
@@ -143,15 +166,16 @@ extracted, so a full-size part beside a scaled detail is flagged too.
 
 ## What a result means
 
-`DimensionCheckResult` counts `Verified`, `Differing` and `NotVerified`. A drawing is clear only
-when at least one dimension was verified, none differs and no view is drawn to a scale. No
+`DimensionCheckResult` counts `Verified`, `Differing`, `Shortened` and `NotVerified`. A drawing is
+clear only when at least one dimension was verified, none differs and no view is shortened or
+drawn to a scale. No
 dimensions, or none verified,
 means nothing was checked, and the summary says so in words (`DimensionCheckText.Summary`).
 
 ## Where it shows (WinForms)
 
 - The file's row in the converter's list turns light red when any of its dimensions differs or
-  a view is drawn to a scale, and its second line starts with the reason
+  a view is drawn to a scale or shortened, and its second line starts with the reason
   (`2 dimensions differ, drawn at 1:2`), so color is not the only cue.
 - **Check Dims...** in the bottom bar opens the **Dimension Check** window beside the view. It
   turns red and reads `Check Dims (N)` for a file with N issues.
@@ -164,9 +188,10 @@ means nothing was checked, and the summary says so in words (`DimensionCheckText
   them, or a curve's center and the point on it. The dimension itself is drawn heavier.
 - The view draws each of [the file's own dimensions](dimensions.md#the-files-own-dimensions) in
   the color of its result, whether or not the window is open, and the window's rows use the same
-  colors (`DimensionCheckColors`): light blue matches, red differs, orange matches at a scale or
-  is marked not to scale, gray is not verified. A differing one also says what the geometry
-  measures, after its value: `10.25 (measures 10.000)`.
+  colors (`DimensionCheckColors`): light blue matches, red differs, orange matches at a scale,
+  crosses a shortened view or is marked not to scale, gray is not verified. A differing one also
+  says what the geometry measures, after its value: `10.25 (measures 10.000)`; one across a
+  shortened view says `(view shortened)`.
 - **Accept** asks before adding flagged drawings, naming each with its reason. It asks every
   time; the answer is never remembered. Cancel never asks.
 - The parts **Separate** makes each keep the whole file's findings, since each records the same
