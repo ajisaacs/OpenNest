@@ -19,7 +19,7 @@ namespace OpenNest.Tests.CincinnatiCIFiber;
 /// Output-contract tests for the Cincinnati CI Fiber post, checked against the
 /// structure of a Cincinnati machine sample NC: header block,
 /// restart jump, N-labeled contour blocks with /L macro lines, G41
-/// selection, trimmed coordinate format and the M50/M30/% tail.
+/// selection, trimmed coordinate format and the pallet change/M30/% tail.
 /// </summary>
 public class CIFiberPostProcessorTests
 {
@@ -154,7 +154,7 @@ public class CIFiberPostProcessorTests
         Assert.Equal("( PART END )", lines[41]);
         Assert.Equal("/L \"L0\"", lines[42]);
         Assert.Equal("L PROGRAMEND.NC", lines[43]);
-        Assert.Equal("M50", lines[44]);
+        Assert.Equal("L CHANGE_PALLET.NC", lines[44]);
         Assert.Equal("M30", lines[45]);
         Assert.Equal("%", lines[46]);
     }
@@ -538,9 +538,9 @@ public class CIFiberPostProcessorTests
                 // Restart labels start over in every program.
                 Assert.Contains("N1:", program);
                 Assert.DoesNotContain("N3:", program);
-                Assert.Single(program, "M50");
+                Assert.Single(program, "L CHANGE_PALLET.NC");
                 Assert.Equal(
-                    new[] { "L PROGRAMEND.NC", "M50", "M30", "%", "" },
+                    new[] { "L PROGRAMEND.NC", "L CHANGE_PALLET.NC", "M30", "%", "" },
                     program.TakeLast(5)
                 );
             }
@@ -599,7 +599,7 @@ public class CIFiberPostProcessorTests
         custom.PalletChangeCode = " M51 ";
         var lines = Lines(Post(MakeSquareWithHoleNest(), custom));
         Assert.Equal(new[] { "L PROGRAMEND.NC", "M51", "M30", "%", "" }, lines.TakeLast(5));
-        Assert.DoesNotContain("M50", lines);
+        Assert.DoesNotContain("L CHANGE_PALLET.NC", lines);
 
         var none = MakeConfig();
         none.PalletChangeCode = "";
@@ -616,13 +616,13 @@ public class CIFiberPostProcessorTests
     }
 
     [Fact]
-    public void SavedConfigWithoutSheetSettings_DefaultsToOneProgramAndM50()
+    public void SavedConfigWithoutSheetSettings_DefaultsToOneProgramAndTheChangePalletCall()
     {
         var config = System.Text.Json.JsonSerializer.Deserialize<CIFiberPostConfig>(
             """{ "MaxTableX": 120.0 }"""
         )!;
 
         Assert.False(config.OneProgramPerSheet);
-        Assert.Equal("M50", config.PalletChangeCode);
+        Assert.Equal("L CHANGE_PALLET.NC", config.PalletChangeCode);
     }
 }

@@ -41,7 +41,7 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   `G42`. Cincinnati's LaserNST samples cut both perimeter and holes CCW, so they
   use `G42` on the perimeter and `G41` on holes, the same kerf sides. Paths that
   enclose no area count as holes with `G41`.
-- Tail: `/L "L0"`, `L PROGRAMEND.NC`, the pallet-change code (`M50`), `M30`,
+- Tail: `/L "L0"`, `L PROGRAMEND.NC`, the pallet-change code (`L CHANGE_PALLET.NC`), `M30`,
   and `%`.
 - Several sheets go into one program by default; see [several sheets](#several-sheets).
 - Motion endpoints are sheet-absolute XY. Arc `I`/`J` are offsets from the arc
@@ -99,7 +99,7 @@ sources: Cincinnati's CNC Codes Handbook, Cincinnati's own programs, and a code 
 | `L0` | Piercing subroutine | Before the rapid to each through-cut, between sheets and before the end macro | Handbook ("piercing information") and the code list |
 | `L1` | Etch/marking setup | In place of `L0`, before the rapid to each etch mark | Code list only |
 | `L2` | Small contour cutting parameters | Before the lead-in of a small contour | Code list; Cincinnati's programs use it on small holes |
-| `L3` | Medium contour cutting parameters | Before the lead-in of a medium contour (none by default) | Code list only; never seen in a Cincinnati program |
+| `L3` | Medium contour cutting parameters | Before the lead-in of a medium contour | Code list; Cincinnati's calibration program uses it on 0.5 in holes and 0.25 x 1 in cutouts |
 | `L4` | Large contour cutting parameters | Before the lead-in of a large contour, cut-offs and common-line cuts | Handbook ("large parameter", laser emission active) and the code list |
 | `L6` | Nozzle cooling | After each lead-in, where Cincinnati's programs call it | Code list only. Earlier versions of this page called it the main cut; that was a guess |
 | `L7` | Etch/marking execution | After the rapid to each etch mark, before its moves | Code list only |
@@ -114,15 +114,17 @@ The post picks the condition macro by each contour's size, whether it is a hole 
 
 | Size | Macro | Setting |
 |---|---|---|
-| Over **Large contours above** (0.2 in, **unconfirmed**) | `L4` | **Large contour condition** |
+| Over **Large contours above** (0.75 in) | `L4` | **Large contour condition** |
 | Between the two limits | `L3` | **Medium contour condition** |
-| Up to **Small contours up to** (0.2 in, **unconfirmed**) | `L2` | **Small contour condition** |
+| Up to **Small contours up to** (0.375 in) | `L2` | **Small contour condition** |
 
-A contour exactly at a limit gets the smaller condition. Its size (`CIFiberContourSize`) is a
-circle's diameter, or the smaller side of the smallest rectangle, turned any way, that holds any
-other closed shape. A long narrow slot counts as its width however the part is rotated. A path that
-does not return to its start (a break cut, a piece between tabs) counts as the larger side, since a
-straight line has no width. Lead moves do not count. The
+A contour at a limit, or up to 0.002 in over it, gets the smaller condition, so rounded coordinates do
+not split holes of one size. Its size (`CIFiberContourSize`) goes by the
+area inside it: the diameter of the circle with the same area, which for a circle is its own
+diameter. A 0.25 x 1 in cutout counts as 0.56 in. An outline
+that stops short of its start by a tab counts as closed, so a tab does not change its condition: the gap
+may be up to a tenth of the cut's length, with the cut not running back the way it came. A path that
+stays open (a break cut, a piece between two tabs, a U however narrow) counts as its longer side, since it encloses nothing. Lead moves and an overcut past the start do not count. The
 limits are always in inches; a millimeter nest is converted. Cut-offs, common-line remainders and
 shared cuts always get the large condition. `L6` follows the lead-in in every case.
 
@@ -137,23 +139,34 @@ Where this comes from:
   in its example.
 - Cincinnati's August 2026 production nest uses `L2` on the holes examined, 0.14 to 0.16 in, and
   `L4` on the perimeters. Their October 2026 sample uses `L4` on a 1 in hole and on its outside.
+- Cincinnati's calibration program, posted for .060 mild steel (June 2026) and .105 stainless (December
+  2026) with the same conditions, and their hole test (May 2026) use all three:
 
-Cincinnati's programs agree with each other: size decides. They show `L2` up to 0.16 in and `L4`
-from 1 in, so where small ends and large begins inside that range is not known. The other CAM
-system's table gives `L3` at 0.15 in, where Cincinnati's own program uses `L2`. The default follows
-Cincinnati and writes no `L3`: the small limit equals the large limit, 0.2 in, the only size any
-source names. Both limits are **unconfirmed**. Once Cincinnati gives them, set **Small contours up
-to** and **Large contours above**; a small limit below the large one makes the range between them
-medium (`L3`).
+  | Closed contour | Size by area | Macro |
+  |---|---|---|
+  | Circles from 0.05 to 0.3 in; 0.25 in square | up to 0.3 in | `L2` |
+  | Circles from 0.4 to 0.7 in; 0.25 x 1 in cutouts | 0.4 to 0.7 in | `L3` |
+  | Circles and squares from 1 in; the outsides | from 1 in | `L4` |
 
-The size settings were first named for speed: settings saved as `FastAboveSize`, `SlowUpToSize`,
-`LayerFast` and `LayerSlow` load as **Large contours above**, **Small contours up to**, **Large
-contour condition** and **Small contour condition**.
+Cincinnati's programs agree with each other: size decides, and area is the measure that fits. The
+0.25 in square and the 0.25 x 1 in cutout have the same width but different conditions, and that cutout and
+the 1 in circle have the same length but different conditions. The default limits sit between the sizes
+seen, 0.3 to 0.4 in and 0.7 to 1 in, and nothing seen changes with thickness between .048 and .105.
+Once Cincinnati gives the exact limits, set **Small contours up to** and **Large contours above**;
+setting both the same leaves medium out. The calibration program also cuts open lines
+up to 4 in long with `L2` and no lead-in; this post keeps `L4` for long open cuts.
+
+The size limits were once saved as `LargeAboveSize` and `SmallUpToSize` (before that `FastAboveSize`
+and `SlowUpToSize`) and measured a contour's narrow width. Those saved limits are dropped for the
+defaults above. `LayerFast` and `LayerSlow` still load as **Large contour condition** and **Small
+contour condition**.
 
 Versions before December 2026 wrote `L2` for every hole and `L4` for every perimeter. Settings saved
 by them still load: `LayerExteriorLeadin` becomes the large condition and `LayerInteriorLeadin` the
-small one, so a saved `L2` now reaches only small contours. Every other saved setting is kept, so a saved **One program per sheet** stays on until it
-is cleared.
+small one, so a saved `L2` now reaches only small contours. The old size limits are dropped, and
+an `M50` saved as the pallet change becomes `L CHANGE_PALLET.NC` (see
+[configuration and boundaries](#configuration-and-boundaries)). Every other saved setting is kept, so a
+saved **One program per sheet** stays on until it is cleared.
 
 ## Etch marks
 
@@ -210,7 +223,7 @@ what running one program per sheet back to back would do:
 ( PART END )
 /L "L0"
 L PROGRAMEND.NC
-M50
+L CHANGE_PALLET.NC
 V.E.R3=57
 V.E.R4=1
 V.E.MATERIAL = "MSN"
@@ -229,7 +242,7 @@ V.E.R4=1
 - **End and start macros between sheets** drops `L PROGRAMEND.NC`, `G90` and `L PROGRAMSTART.NC`.
 - **Sheet values between sheets** drops the `V.E.*` values. Sheets of different sizes are then
   refused.
-- **Pallet change code** is the `M50`. Blank, a program of several sheets is refused, since the next
+- **Pallet change code** is the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is refused, since the next
   sheet would be cut on top of the last.
 - **Pallet change after last sheet** writes the code at the end of the program too.
 
@@ -312,13 +325,15 @@ that already has settings needs rows added or removed there.
 - `InchUnitCode` defaults to `1`; `MetricUnitCode` defaults to `0` but remains
   unconfirmed. Table limits compare directly with nest dimensions, without unit
   conversion. Do not assume changing the unit code establishes metric support.
-- `PalletChangeCode` defaults to `M50`, as in Cincinnati's August 2026 program, which ends
-  `L PROGRAMEND.NC`, `M50`, `M30`. Cincinnati's CNC Codes Handbook calls M50
-  "Table In" and M51 "Table Out". On the CI Fiber the head stays at a fixed height
-  and the pallets shuffle and lift to swap. The machine owner reads Table In as the swap: it
-  moves the waiting pallet into the laser, which sends the cut pallet out for unloading. It
-  expects the waiting pallet to be loaded. Cincinnati has not confirmed this. Their October 2026
-  samples end with `M30` and no pallet code; clear **Pallet change after last sheet** to match.
+- `PalletChangeCode` defaults to `L CHANGE_PALLET.NC`, which Cincinnati's own pallet test (June 2026)
+  calls over and over from one program with no stop for the operator. That test cuts nothing and
+  bypasses the table interlock, which this post never does, so it does not show the call working
+  between two cut sheets. Settings saved before this default hold the `M50` they started with, which loads as
+  the call; an `M50` saved since is kept, unless an older
+  version sharing the settings saves them again. Cincinnati's August 2026 program ends `L PROGRAMEND.NC`,
+  `M50`, `M30`, and their CNC Codes Handbook calls M50 "Table In" and M51 "Table Out". The swap
+  expects the waiting pallet to be loaded. Their June and October 2026 programs end with `M30`
+  and no pallet change; clear **Pallet change after last sheet** to match.
 - **Untried on a machine:** the lines between sheets are inferred, not observed. Prove them on the
   machine before production, or turn on **One program per sheet**.
 - All programs are generated and every sheet is validated before any file is
@@ -412,7 +427,8 @@ settings' macro names, unit codes and material codes:
   which. Repeats of one layout (`Layout k - i of n`) that cut the same fold into one sheet cut that
   many times; `RUN THIS PROGRAM n TIMES` sets the quantity of a one-sheet program.
 - Other software's habits are read too: modal moves, `G91`, `G161`, lowercase, spaces between
-  words, `;` comments, `G141`, `G40`, `M104 Z2.0` (read as a head raise), no `L6` (the lead-in ends
+  words, `;` comments, `G141`, `G40`, `M104 Z2.0` (read as a head raise), `M50` or
+  `L CHANGE_PALLET.NC` as the pallet change whichever one is set, no `L6` (the lead-in ends
   where the path first reaches the point it closes on) and a missing `ZHSOFF`. A line it does not
   understand becomes a warning with its line number; only a file with no motion at all is refused.
 - The configured **Head height lock** and **unlock** blocks, and `G32`/`G33` (read as lock and
@@ -429,10 +445,10 @@ another CAM system's post settings and output for the same machine, and a code l
 
 | # | Question | Evidence | This post now | If the answer differs |
 |---|---|---|---|---|
-| 1 | What sizes divide small (`L2`), medium (`L3`) and large (`L4`) contours? Do they change with thickness? | See [cutting conditions](#cutting-conditions). The code list names the three tiers but gives no sizes; Cincinnati's programs use `L2` up to 0.16 in and `L4` from 1 in. | `L2` up to 0.2 in, `L4` above, `L3` unused, for every thickness. | Set **Small contours up to** and **Large contours above**. |
+| 1 | Exactly what sizes divide small (`L2`), medium (`L3`) and large (`L4`) contours? | See [cutting conditions](#cutting-conditions). By area, Cincinnati's programs use `L2` up to 0.3 in, `L3` from 0.4 to 0.7 in and `L4` from 1 in, the same on .060 and .105. | `L2` up to 0.375 in, `L3` up to 0.75 in, `L4` above. | Set **Small contours up to** and **Large contours above**. |
 | 2 | Are `L1` (etch setup) and `L7` (etch) right? Does `L1` cancel the compensation of the cut before it, as `L0` is assumed to? | The code list received 12/18/2026, and one other CAM system's program, which writes `"7"`. | Marks left out; `L1` and `L7` when they are turned on. | Change **Etch setup** and **Etch**. |
 | 3 | What goes between two sheets of one program? Must `PROGRAMEND.NC` and `PROGRAMSTART.NC` run around the swap, and the `V.E.*` values be written again? Where is `V.E.R3` reset: in one of those macros, or by the control before the program starts? | None: every Cincinnati program seen holds one sheet. | Both, as separate programs would. See [several sheets](#several-sheets). | Clear **End and start macros between sheets** or **Sheet values between sheets**. |
-| 4 | Does `M50` alone swap the pallets, and should it follow the last sheet? | Handbook: M50 is Table In, M51 Table Out. August nest: `M50`, `M30`. October samples: `M30` only. | `M50` between sheets and after the last. | Change **Pallet change code** or clear **Pallet change after last sheet**. |
+| 4 | Does `L CHANGE_PALLET.NC` swap the pallets between two cut sheets, does `PROGRAMEND.NC` already swap them, and should a swap follow the last sheet? | Cincinnati's pallet test calls `L CHANGE_PALLET.NC` and no `M50`. August nest: `M50`, `M30`. June and October samples: `M30` only. | `L CHANGE_PALLET.NC` between sheets and after the last. | Change **Pallet change code** or clear **Pallet change after last sheet**. |
 | 5 | Should `G141` follow `G41`/`G42`? | October samples: after every `G41`/`G42`. August nest: never. Not in the handbook. What it does is [known](#answered-from-the-controller-manual). | Never written. | Write it after `G41`/`G42` if required. |
 | 6 | What raises the head before a rapid, and how high? Is `M104 Z2.0` valid? | The machine owner reads `ZHSOFF` as Z height sensing off, which leaves the head at its height. `L0` precedes every rapid, and the August nest calls it once more before the end macro, so `L0` probably raises the head. That nest has rapids up to 47 in and writes nothing extra for them. Another CAM system's program writes `M104 Z2.0` before some rapids; it is not in the handbook, which lists M20 as tool down and M21 as tool up. | Never written. **Head raise** is blank, so a nest with a marked rapid is refused. | If it raises the head, it becomes the **Head raise** default. |
 | 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. Not in the samples, and [not the controller's standard codes](#answered-from-the-controller-manual). | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | If the machine defines them to lock the head height, fill those settings. |

@@ -137,20 +137,29 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public bool OneProgramPerSheet { get; set; } = false;
 
         /// <summary>
+        /// The pallet change program on the control, as Cincinnati's own pallet test calls it over
+        /// and over from one program.
+        /// </summary>
+        internal const string ChangePalletCall = "L CHANGE_PALLET.NC";
+
+        /// <summary>The handbook's "Table In", which ends Cincinnati's August 2026 program.</summary>
+        internal const string TableInCode = "M50";
+
+        /// <summary>
         /// Line written to swap pallets: between sheets in a single program and, with
-        /// <see cref="PalletChangeAtEnd"/>, after the last sheet. Cincinnati's CNC Codes Handbook
-        /// calls M50 "Table In" and M51 "Table Out"; the machine owner reads M50 as the swap: the
-        /// waiting pallet moves into the laser, which sends the cut pallet out. Not yet confirmed
-        /// by Cincinnati. Blank writes no pallet change, so a program of several sheets is refused.
+        /// <see cref="PalletChangeAtEnd"/>, after the last sheet. Not yet confirmed by Cincinnati
+        /// for a cutting program. Blank writes no pallet change, so a program of several sheets is
+        /// refused.
         /// </summary>
         [DisplayName("Pallet change code")]
         [Description(
-            "Swaps pallets. M50 (Table In) should bring the waiting pallet in and send the cut sheet out, so load "
-                + "the waiting pallet first. UNCONFIRMED by Cincinnati. Blank writes no pallet change, and a "
-                + "program of several sheets is refused."
+            "Swaps pallets: the waiting pallet comes in and the cut sheet goes out, so load the waiting pallet first. "
+                + "L CHANGE_PALLET.NC is what Cincinnati's own pallet test runs; M50 (Table In) ends their August 2026 "
+                + "program. UNCONFIRMED between two cut sheets. Blank writes no pallet change, and a program of several "
+                + "sheets is refused."
         )]
         [PostSetting(SheetsSection, 1)]
-        public string PalletChangeCode { get; set; } = "M50";
+        public string PalletChangeCode { get; set; } = ChangePalletCall;
 
         /// <summary>Also swap pallets after the last sheet, as Cincinnati's August 2026 program does.</summary>
         [DisplayName("Pallet change after last sheet")]
@@ -199,30 +208,31 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>
         /// Contours larger than this, in inches, get the large contour condition. See
         /// <see cref="CIFiberContourSize"/> for the measure. Millimeter nests are converted.
+        /// Cincinnati's own programs use medium up to 0.7 in and large from 1 in.
         /// </summary>
         [DisplayName("Large contours above (in)")]
         [Description(
-            "Contours larger than this get the large contour condition. The size is a circle's diameter, or the width across "
-                + "the narrow way of any other closed shape (the length of an open path). Always in inches, for millimeter nests "
-                + "too. UNCONFIRMED: Cincinnati's programs use L2 at 0.16 in and L4 at 1 in; the limit between is not known."
+            "Contours larger than this get the large contour condition. The size is a circle's diameter, or for any other "
+                + "closed shape the diameter of the circle with the same area (the longer side of an open path). Always in "
+                + "inches, for millimeter nests too. UNCONFIRMED: Cincinnati's own programs use L3 up to 0.7 in and L4 "
+                + "from 1 in; the limit between is a guess."
         )]
         [PostSetting(ConditionsSection, 0, Minimum = 0, Maximum = 100, DecimalPlaces = 4)]
-        public double LargeAboveSize { get; set; } = 0.2;
+        public double LargeAboveDiameter { get; set; } = 0.75;
 
         /// <summary>
         /// Contours up to this size, in inches, get the small contour condition; those between it
-        /// and <see cref="LargeAboveSize"/> get medium. Unconfirmed. The default equals the large
-        /// limit, so medium is not used: Cincinnati's own program cuts its 0.14 to 0.16 in holes with
-        /// L2, and no source states where small ends.
+        /// and <see cref="LargeAboveDiameter"/> get medium. Cincinnati's own programs use small up to
+        /// 0.3 in and medium from 0.4 in.
         /// </summary>
         [DisplayName("Small contours up to (in)")]
         [Description(
             "Contours up to this size get the small contour condition; sizes between this and \"Large contours above\" get "
-                + "medium. UNCONFIRMED: Cincinnati has not given this limit. At 0.2, the same as \"Large contours above\", medium "
-                + "is never used, which matches Cincinnati's own program (0.14 to 0.16 in holes cut with L2). Lower it to use L3."
+                + "medium. UNCONFIRMED: Cincinnati's own programs use L2 up to 0.3 in and L3 from 0.4 in; the limit "
+                + "between is a guess. Set both limits the same to leave medium out."
         )]
         [PostSetting(ConditionsSection, 1, Minimum = 0, Maximum = 100, DecimalPlaces = 4)]
-        public double SmallUpToSize { get; set; } = 0.2;
+        public double SmallUpToDiameter { get; set; } = 0.375;
 
         /// <summary>Skippable global subroutine with the large contour cutting parameters.</summary>
         [DisplayName("Large contour condition (L4)")]
@@ -236,8 +246,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>Skippable global subroutine with the medium contour cutting parameters.</summary>
         [DisplayName("Medium contour condition (L3)")]
         [Description(
-            "Medium contour cutting parameters. Called before the lead-in of a medium contour. UNCONFIRMED: from a code list "
-                + "received 12/18/2026, not yet confirmed by Cincinnati; not seen in a Cincinnati program."
+            "Medium contour cutting parameters. Called before the lead-in of a medium contour, as in Cincinnati's "
+                + "calibration program."
         )]
         [PostSetting(ConditionsSection, 3)]
         public string LayerMedium { get; set; } = "L3";
@@ -451,20 +461,23 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>The cutting-condition macro for a contour of <paramref name="inches"/> size.</summary>
         public string ConditionFor(double inches)
         {
-            if (inches > LargeAboveSize + ToleranceEpsilon)
+            if (inches > LargeAboveDiameter + SizeTolerance)
                 return LayerLarge;
-            return inches > SmallUpToSize + ToleranceEpsilon ? LayerMedium : LayerSmall;
+            return inches > SmallUpToDiameter + SizeTolerance ? LayerMedium : LayerSmall;
         }
 
         /// <summary>
-        /// Reads saved settings, including names since retired. The size tiers were first saved as
-        /// fast and slow: "FastAboveSize", "SlowUpToSize", "LayerFast" and "LayerSlow" become
-        /// <see cref="LargeAboveSize"/>, <see cref="SmallUpToSize"/>, <see cref="LayerLarge"/> and
+        /// Reads saved settings, including names since retired. The conditions were first saved as
+        /// fast and slow: "LayerFast" and "LayerSlow" become <see cref="LayerLarge"/> and
         /// <see cref="LayerSmall"/>. Before conditions went by size, "LayerExteriorLeadin", the
         /// perimeter macro, becomes <see cref="LayerLarge"/>, and "LayerInteriorLeadin", the macro
         /// for every hole, becomes <see cref="LayerSmall"/>, so it now reaches small contours only:
         /// a saved L2 no longer slows large holes, and a name the shop changed on purpose is kept.
-        /// A newer name wins over an older one saved beside it.
+        /// A newer name wins over an older one saved beside it. Limits saved as "LargeAboveSize",
+        /// "SmallUpToSize", "FastAboveSize" or "SlowUpToSize" measured a contour's narrow width, so
+        /// they are dropped for the defaults. Settings from before
+        /// <see cref="LargeAboveDiameter"/> also saved the M50 every one of them started with, which
+        /// becomes the current default.
         /// </summary>
         public static CIFiberPostConfig FromJson(string json, JsonSerializerOptions options = null)
         {
@@ -474,34 +487,33 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            config.LargeAboveSize = Retired(root, JsonValueKind.Number, nameof(LargeAboveSize), "FastAboveSize")?.GetDouble()
-                ?? config.LargeAboveSize;
-            config.SmallUpToSize = Retired(root, JsonValueKind.Number, nameof(SmallUpToSize), "SlowUpToSize")?.GetDouble()
-                ?? config.SmallUpToSize;
             config.LayerLarge = RetiredName(root, nameof(LayerLarge), "LayerFast", "LayerExteriorLeadin") ?? config.LayerLarge;
             config.LayerSmall = RetiredName(root, nameof(LayerSmall), "LayerSlow", "LayerInteriorLeadin") ?? config.LayerSmall;
+
+            var beforeChangePalletCall = !root.TryGetProperty(nameof(LargeAboveDiameter), out _);
+            if (beforeChangePalletCall && config.PalletChangeCode?.Trim() == TableInCode)
+                config.PalletChangeCode = ChangePalletCall;
             return config;
         }
 
-        // The value saved under the newest retired name present, or null when the current name is
-        // saved or no retired one holds a value of the kind.
-        private static JsonElement? Retired(JsonElement root, JsonValueKind kind, string name, params string[] retired)
+        // The name saved under the newest retired name present, or null when the current name is
+        // saved or no retired one holds a name.
+        private static string RetiredName(JsonElement root, string name, params string[] retired)
         {
             if (root.TryGetProperty(name, out _))
                 return null;
             foreach (var oldName in retired)
             {
                 if (root.TryGetProperty(oldName, out var old))
-                    return old.ValueKind == kind ? old : null;
+                    return old.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(old.GetString())
+                        ? old.GetString()
+                        : null;
             }
             return null;
         }
 
-        private static string RetiredName(JsonElement root, string name, params string[] retired) =>
-            Retired(root, JsonValueKind.String, name, retired)?.GetString() is { } value && !string.IsNullOrWhiteSpace(value)
-                ? value
-                : null;
-
-        private const double ToleranceEpsilon = 1e-6;
+        // Coordinates rounded to a program's three decimals move a hole's size by up to about 0.0015
+        // in, and the limits are common hole sizes.
+        private const double SizeTolerance = 0.002;
     }
 }

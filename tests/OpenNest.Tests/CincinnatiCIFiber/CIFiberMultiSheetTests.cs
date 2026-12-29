@@ -72,7 +72,7 @@ public class CIFiberMultiSheetTests
                 "( Sheet number - 6 )",
             },
             lines.Where(l => l.StartsWith("( Sheet number") || l.StartsWith("( Layout")));
-        Assert.Equal(6, lines.Count(l => l == "M50")); // five changes and the last sheet out
+        Assert.Equal(6, lines.Count(l => l == "L CHANGE_PALLET.NC")); // five changes and the last sheet out
         Assert.Single(lines, "M30");
         Assert.Contains("( 6 SHEETS - SHEET CHANGE NOT YET TRIED ON THE MACHINE )", lines);
 
@@ -105,7 +105,7 @@ public class CIFiberMultiSheetTests
             {
                 "/L \"L0\"",
                 "L PROGRAMEND.NC",
-                "M50",
+                "L CHANGE_PALLET.NC",
                 "V.E.R3=3",
                 "V.E.R4=1",
                 "V.E.MATERIAL = \"MSN\"",
@@ -206,7 +206,7 @@ public class CIFiberMultiSheetTests
 
         Assert.Contains("( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )", lines);
         Assert.Single(lines, l => l.StartsWith("( Sheet number"));
-        Assert.Single(lines, "M50");
+        Assert.Single(lines, "L CHANGE_PALLET.NC");
 
         Assert.DoesNotContain(
             Post(NestOf(Sheet(1, 1)), new CIFiberPostConfig { OneProgramPerSheet = true }),
@@ -220,6 +220,6 @@ public class CIFiberMultiSheetTests
 
         Assert.DoesNotContain(lines, l => l.Contains("SHEETS"));
         Assert.Single(lines, "L PROGRAMSTART.NC");
-        Assert.Equal(new[] { "/L \"L0\"", "L PROGRAMEND.NC", "M50", "M30", "%", "" }, lines.TakeLast(6));
+        Assert.Equal(new[] { "/L \"L0\"", "L PROGRAMEND.NC", "L CHANGE_PALLET.NC", "M30", "%", "" }, lines.TakeLast(6));
     }
 }

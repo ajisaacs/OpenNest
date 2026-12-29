@@ -39,12 +39,12 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     ///          G1/G2/G3 ...
     ///          /L "ZHSOFF"       (laser off, height sensing off)
     ///   ( PART END )
-    ///   (between sheets, WriteSheetChange: /L "L0", L PROGRAMEND.NC, M50,
+    ///   (between sheets, WriteSheetChange: /L "L0", L PROGRAMEND.NC, L CHANGE_PALLET.NC,
     ///    V.E.R3 and V.E.R4 of the next cut, V.E.* values, G90, L PROGRAMSTART.NC,
     ///    V.E.R3 and V.E.R4 again)
     /// /L "L0"
     /// L PROGRAMEND.NC
-    /// M50               (configurable pallet change)
+    /// L CHANGE_PALLET.NC (configurable pallet change)
     /// M30
     /// %
     /// </code>

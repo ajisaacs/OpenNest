@@ -507,6 +507,24 @@ public class CIFiberReaderTests
         Assert.Single(read.Sheets.Single().Cuts);
     }
 
+    [Theory]
+    [InlineData("M50", "L CHANGE_PALLET.NC")]
+    [InlineData("N0100 M50", "L CHANGE_PALLET.NC")]
+    [InlineData("L CHANGE_PALLET.NC", "M50")]
+    [InlineData("/L CHANGE_PALLET.NC", "M50")]
+    [InlineData("N0100 L CHANGE_PALLET.NC", "L CHANGE_PALLET.NC")]
+    [InlineData("/M51", "/M51")]
+    [InlineData("/L \"SWAP\"", "/L \"SWAP\"")]
+    public void EitherPalletChange_StartsTheNextSheet_WhateverTheSettingIs(string change, string setting)
+    {
+        var program = Snippet(Material, string.Join("\n", Contour(), change, Contour(5, 2)));
+
+        var read = Read(program, new CIFiberPostConfig { PalletChangeCode = setting });
+
+        Assert.Empty(read.Warnings);
+        Assert.Equal(new[] { 1, 1 }, read.Sheets.Select(sheet => sheet.Cuts.Count()));
+    }
+
     [Fact]
     public void HeadRaise_MarksTheNextCut()
     {

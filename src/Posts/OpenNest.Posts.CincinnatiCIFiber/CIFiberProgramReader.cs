@@ -325,16 +325,13 @@ public sealed class CIFiberProgramReader
                 return;
             }
 
-            if (Same(upper, _config.PalletChangeCode))
-            {
-                FinishCut(number, missingEnd: true);
-                _part = null;
-                _sheetEnded = true;
-                return;
-            }
-
             text = WithoutBlockDelete(text);
             upper = text.ToUpperInvariant();
+            if (IsPalletChange(upper))
+            {
+                EndSheet(number);
+                return;
+            }
             if (Label.Match(upper) is { Success: true } label)
             {
                 if (!TryNumber(label.Groups[1].Value, number, out var value) || value == 0)
@@ -576,8 +573,29 @@ public sealed class CIFiberProgramReader
             return false;
         }
 
+        /// <summary>
+        /// Whether a line swaps pallets: the configured code, or either one a CI Fiber program is
+        /// known to use, since the program may come from other settings or other software.
+        /// </summary>
+        private bool IsPalletChange(string line) =>
+            Same(line, WithoutBlockDelete(_config.PalletChangeCode?.Trim() ?? ""))
+            || Same(line, CIFiberPostConfig.ChangePalletCall)
+            || Same(line, CIFiberPostConfig.TableInCode);
+
+        private void EndSheet(int number)
+        {
+            FinishCut(number, missingEnd: true);
+            _part = null;
+            _sheetEnded = true;
+        }
+
         private void ReadExternalCall(string name, int number)
         {
+            if (IsPalletChange($"L {name}"))
+            {
+                EndSheet(number);
+                return;
+            }
             if (Same(name, _config.ProgramStartMacro))
                 return;
             if (Same(name, _config.ProgramEndMacro))
@@ -893,11 +911,9 @@ public sealed class CIFiberProgramReader
                 _program.Note(number, "M104 is read as a head raise before the next rapid.");
                 return true;
             }
-            if (Same($"M{value.ToString(CultureInfo.InvariantCulture)}", _config.PalletChangeCode))
+            if (IsPalletChange($"M{value.ToString(CultureInfo.InvariantCulture)}"))
             {
-                FinishCut(number, missingEnd: true);
-                _part = null;
-                _sheetEnded = true;
+                EndSheet(number);
                 return false;
             }
             _program.Warn(number, $"Unknown M code M{value.ToString(CultureInfo.InvariantCulture)}.");
