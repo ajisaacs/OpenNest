@@ -347,8 +347,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             WriteSwapCheck(w);
             CIFiberFormatter.Line(w, nest.Units == Units.Millimeters ? "G90 G71" : "G90 G70");
 
-            // Part numbers start over, and the control compares them with the last one it cut: for the
-            // operator's stop at each part, and for pre-piercing, which it would otherwise skip.
+            // Part numbers start over, and the control compares them with the last one it cut, for the
+            // operator's stop at each part.
             CIFiberFormatter.Line(w, "V.E.PART_NO=0");
             CIFiberFormatter.Line(w, "V.P.PART_NO=0");
             if (firstPart > 0)

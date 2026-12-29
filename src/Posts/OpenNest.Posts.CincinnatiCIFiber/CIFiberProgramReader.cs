@@ -324,7 +324,7 @@ public sealed class CIFiberProgramReader
             }
             if (upper.StartsWith('$'))
                 return; // the restart jump
-            if (upper == "#FLUSH WAIT" || ControlMessage.IsMatch(upper) || Dwell.IsMatch(upper) || PartCounter.IsMatch(upper))
+            if (upper == "#FLUSH WAIT" || ControlMessage.IsMatch(upper) || PartCounter.IsMatch(upper))
                 return; // the control waits, shows a message or resets its part count: nothing moves
 
             if (upper == "%")
@@ -374,6 +374,8 @@ public sealed class CIFiberProgramReader
                 ReadVariable(variable.Groups[1].Value, equals >= 0 ? text[(equals + 1)..].Trim() : "", number);
                 return;
             }
+            if (Dwell.IsMatch(upper))
+                return;
             if (Parameter.IsMatch(upper))
                 return; // P3=V.E.R3: the restart jump's label
 
@@ -508,10 +510,10 @@ public sealed class CIFiberProgramReader
 
         private void ReadMacro(string name, int number)
         {
-            _activeUnits = null; // every macro puts the units back to what V.E.UNIT says
             var pierce = Is(name, _config.LayerCancel, number);
             if (pierce || Is(name, _config.LayerEtchStart, number))
             {
+                UnitsBack();
                 // A rapid (and its raise or label) written before the macro stays with its cut.
                 if (_cut == null || _cut.Cut.Moves.Count > 0)
                 {
@@ -530,6 +532,7 @@ public sealed class CIFiberProgramReader
             }
             if (Is(name, _config.LayerCutEnd, number))
             {
+                UnitsBack();
                 FinishCut(number, missingEnd: false);
                 return;
             }
@@ -546,6 +549,7 @@ public sealed class CIFiberProgramReader
             }
             if (Is(name, _config.LayerEtch, number))
             {
+                UnitsBack();
                 EnsureCut(number);
                 _cut.Etch = true;
                 return;
@@ -554,6 +558,7 @@ public sealed class CIFiberProgramReader
             {
                 if (!Is(name, condition, number))
                     continue;
+                UnitsBack();
                 EnsureCut(number);
                 _cut.Cut.Condition = condition.Trim();
                 return;
@@ -612,7 +617,7 @@ public sealed class CIFiberProgramReader
             }
             if (Same(name, CIFiberPostConfig.CallName(_config.ProgramStartMacro)) || Same(name, SeveralSheetsStart))
             {
-                _activeUnits = null;
+                UnitsBack();
                 return;
             }
             if (Same(name, CIFiberPostConfig.CallName(_config.ProgramEndMacro)))
@@ -859,13 +864,17 @@ public sealed class CIFiberProgramReader
             }
         }
 
+        // The start macro and every cutting macro but the cool point put the units back to what
+        // V.E.UNIT says.
+        private void UnitsBack() => _activeUnits = null;
+
         /// <summary>
         /// What turns a coordinate into the program's units: 1 unless <c>G70</c> or <c>G71</c> left the
-        /// control in the other ones. With one unit code for both, the program's are not known.
+        /// control in the other ones. With no unit code, or one for both, the program's are not known.
         /// </summary>
         private double UnitScale()
         {
-            if (_activeUnits == null || _activeUnits == _program.Units || _config.InchUnitCode == _config.MetricUnitCode)
+            if (_activeUnits == null || !_sawUnit || _activeUnits == _program.Units || _config.InchUnitCode == _config.MetricUnitCode)
                 return 1;
             return _activeUnits == Units.Millimeters ? 1 / MillimetersPerInch : MillimetersPerInch;
         }

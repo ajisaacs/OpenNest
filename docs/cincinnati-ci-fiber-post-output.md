@@ -102,7 +102,7 @@ the material selected there and never from this post.
 | `L7` | Lowers the head and turns the laser on with the marking values, with no pierce | After the rapid to each etch mark, before its moves |
 | `ZHSOFF` | Laser and gas off, `G40` and `G140`, then lifts the head by the material's lift height while the next rapid may already run | At the end of each contour and etch mark |
 
-So the post needs no `G40`, and no `G141`: `L2`, `L3`, `L4` and `L7` each end by selecting it. Every one of these macros
+So the post needs no `G40`, and no `G141`: `L2`, `L3`, `L4` and `L7` each end by selecting it. Every one of these macros but `L6`
 also puts the units back to what `V.E.UNIT` says (1 inch, 0 metric).
 
 **Kerf:** `G41` and `G42` offset by the kerf radius of the selected material's small, medium or large
@@ -274,7 +274,9 @@ V.E.R4=1
   with it.
 - `PROGRAMEND.NC` also runs once, after the last sheet.
 - **`V.E.PART_NO` and `V.P.PART_NO`** start over with the sheet's part numbers. The control compares
-  them for its stop at each part and for pre-piercing.
+  them for its stop at each part. Pre-piercing (off in every material file seen) is not supported in a
+  program of several sheets: its macro finds its place by restart number, and those run on from sheet
+  to sheet.
 - The sheet's size and weight are written after the change when the next sheet is another layout.
 - **Pallet change code** is the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is
   refused.
@@ -291,7 +293,9 @@ Restart:
   before. With that sheet still in the machine, a restart repeats its last cut and goes on to the swap.
   With the next sheet already in, it would make that cut on the new sheet and then swap the finished one
   back in. Check which sheet is in; if it is the next one, set `V.E.R3` to its first label (the `N`
-  number after its `( Sheet number )` comment) before restarting.
+  number after its `( Sheet number )` comment) before restarting. The control's stop at each part may
+  then miss that sheet's first parts, since `V.E.R4` still holds the last sheet's part. With neither
+  pallet fully in, finish or undo the swap by hand first.
 - A restart keeps the zero the first sheet was started with.
 - A restart jumps past the sheet changes, so the start macro would see the first sheet's size. When
   sheets differ in size, the header gives it the right one: `$IF V.E.R3 >= <label>`, the two size
@@ -464,7 +468,7 @@ settings' macro names, unit codes and material codes:
 - Other software's habits are read too: modal moves, `G91`, `G161`, lowercase, spaces between
   words, `;` comments, `G141`, `G40`, `M104 Z2.0` (read as a head raise), `M50` or
   `L CHANGE_PALLET.NC` as the pallet change whichever one is set, `PROGRAMSTART_2.NC` and
-  `PROGRAMEND_2.NC` around each sheet, `G70` and `G71` (coordinates up to the next macro are converted to the program's units), no `L6` (the lead-in ends
+  `PROGRAMEND_2.NC` around each sheet, `G70` and `G71` (coordinates are converted to the program's units until a macro puts them back), no `L6` (the lead-in ends
   where the path first reaches the point it closes on) and a missing `ZHSOFF`. A line it does not
   understand becomes a warning with its line number; only a file with no motion at all is refused.
 - The configured **Head height lock** and **unlock** blocks, and `G32`/`G33` (read as lock and

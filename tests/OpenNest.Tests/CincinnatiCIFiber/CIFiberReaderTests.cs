@@ -560,6 +560,41 @@ public class CIFiberReaderTests
     }
 
     [Theory]
+    [InlineData("/L \"L6\"", false)] // the cool point leaves the units alone
+    [InlineData("/L \"L4\"", true)]
+    public void MacrosThatSetTheUnits_PutThemBack(string macro, bool putsBack)
+    {
+        var body = string.Join("\n", "N1:", "/L \"L0\"", "V.E.R3=1", "G71", "G0X25.4Y25.4", macro, "G1X50.8Y25.4", "/L \"ZHSOFF\"");
+
+        var cut = Read(Snippet(Material, body)).Sheets[0].Cuts.Single();
+
+        Assert.Equal(1, cut.Pierce.X, 6);
+        Assert.Equal(putsBack ? 50.8 : 2, cut.Moves.Single().EndPoint.X, 6);
+    }
+
+    [Fact]
+    public void TheStartMacro_PutsTheUnitsBack()
+    {
+        var program = Snippet(Material, Contour()).Replace("G90\n", "G90 G71\n").Replace("/L \"L0\"\n", "");
+
+        Assert.Equal(Read(Snippet(Material, Contour())).Sheets[0].Cuts.First().Pierce, Read(program).Sheets[0].Cuts.First().Pierce);
+    }
+
+    [Theory]
+    [InlineData("V.E.UNIT = 1", 1)] // one code for both units
+    [InlineData("", 0)] // no unit code at all
+    public void WhenTheProgramsUnitsAreNotKnown_CoordinatesAreReadAsWritten(string unit, int metricCode)
+    {
+        var body = string.Join("\n", "N1:", "/L \"L0\"", "V.E.R3=1", "G71", "N0010 G04 0.5", "G0X5Y6", "G1X7Y6", "/L \"ZHSOFF\"");
+        var program = Snippet(Material, body).Replace("V.E.UNIT = 1", unit);
+
+        var read = Read(program, new CIFiberPostConfig { MetricUnitCode = metricCode });
+
+        Assert.Equal(new Vector(5, 6), read.Sheets[0].Cuts.Single().Pierce);
+        Assert.DoesNotContain(read.Warnings, w => w.ToString()!.Contains("G04"));
+    }
+
+    [Theory]
     [InlineData(1, "G71", 1 / 25.4)]
     [InlineData(0, "G70", 25.4)]
     [InlineData(1, "G70", 1.0)]
