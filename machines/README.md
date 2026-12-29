@@ -8,6 +8,7 @@ your machine, its power, nozzle and material. Check every value you'll use, then
 
 | File | Machine | Units | Materials | Post | Status |
 |---|---|---|---|---|---|
+| [cincinnati-ci-fiber-8kw.json](cincinnati-ci-fiber-8kw.json) | Cincinnati CI Fiber, 8 kW fiber laser | inches | Mild steel (A36, HR), stainless 304, aluminum 5052 | Cincinnati CI Fiber | Values set on one machine's control in December 2026; kerf and cut times not measured |
 | [cincinnati-cl-707-4kw.json](cincinnati-cl-707-4kw.json) | Cincinnati CL-707, 4 kW CO2 laser | inches | Mild steel (CR, HR P&O, HR), stainless 304, aluminum 5052 | Cincinnati CL-707 | From Cincinnati's published settings (EM-512, 2005); not confirmed by test cuts |
 | [cincinnati-cl-960-6kw.json](cincinnati-cl-960-6kw.json) | Cincinnati CL-960, 6 kW fiber laser | inches | Mild steel (A36, HR), stainless 304, aluminum 5052 | Cincinnati CL-707 (covers the CL-900 series) | From Cincinnati's published [CL-960 parameter tables](https://wwwassets.e-ci.com/PDF/Preinstallation/Laser/cl-960-cutting-parameters.pdf) (2016); not confirmed by test cuts |
 | [hypertherm-hpr260xd-edge-pro.json](hypertherm-hpr260xd-edge-pro.json) | Hypertherm HPR260XD plasma, EDGE Pro (Phoenix) control | inches | Mild steel (A36, HR), stainless 304 | Hypertherm Phoenix | Values from the Hypertherm Phoenix post's cut table and Hypertherm's cut chart; the post hasn't been run on a machine yet |
@@ -27,11 +28,21 @@ times include cooling and the dwell before the cut.
   oxygen and, with the 062 shr nozzle, nitrogen for a better edge. They all use the 194 mm lens and
   the same leads, since Cincinnati lists none. The acceleration is
   for the 6 x 12 ft machine; the 5 x 10 ft one is faster (1.35 G, or 521 in/s²).
+- **CI Fiber:** the control cuts with its own material library, so the feeds, pierce times and kerf here
+  only drive OpenNest's cut times, spacing and common lines; changing them doesn't change the cut. Mild steel is set up
+  for nitrogen, except 5/16" and 1/2" and up, which use oxygen. From 3/16" to 3/8", oxygen is a second
+  profile. The control lists metric thicknesses, and each gauge has its nearest one (20 ga has 1 mm).
+  Where the library leaves the cutting kerf at 0, the file has its general kerf. Acceleration and rapid
+  speed are the control's axis limits, so real times will be somewhat longer. Leads are straight, since
+  the post refuses arc lead-ins.
+- **CI Fiber material codes:** before you post mild steel cut with oxygen, add a row `Mild Steel, O2`
+  with code `MS` to the post's material codes. Without it the program names the nitrogen library. For
+  aluminum, add `Aluminum` with code `AL`; the post refuses it until then.
 - **HPR260XD:** kerf, feeds and pierce times come from the Hypertherm Phoenix post for the amperage
   each nest is cut with, so pick the amperage in the status bar; the values here are the post's
   defaults. Part and edge spacing follow Hypertherm's separations. Enter your table's rapid speed
   and acceleration, and set up its slats.
-- **Both lasers:** the cut-off settings and densities, and the CL-960's leads and sheet sizes, are typical
+- **All three lasers:** the cut-off settings and densities, and the CL-960's and CI Fiber's leads and sheet sizes, are typical
   values, not Cincinnati's. The HPR260XD's leads, cut-off settings and densities are typical values too.
 
 Cut-offs also cut the short pieces between parts: the lasers' minimum length of 0.2" suits parts 0.25"
