@@ -138,7 +138,8 @@ after the strategy variants replaces the best plan only by beating it:
 9. [Sheet reduction](#sheet-reduction).
 10. The [last-sheet squeeze](#last-sheet-squeeze).
 11. The [interlocked sheets](#interlocked-sheets).
-12. Under a time limit, seeded variants until the limit (see [time limits](plans-and-time-limits.md#time-limits)).
+12. The [sheet gaps](#sheet-gaps).
+13. Under a time limit, seeded variants until the limit (see [time limits](plans-and-time-limits.md#time-limits)).
 
 Each plan that becomes the best also has its last sheet packed again as bands, beside the search
 (see [last-sheet bands](#last-sheet-bands)).
@@ -428,8 +429,7 @@ and beside them, ends at 62.1, and leaves a 33.4 x 47.5 drop rather than 20.3 x 
 
 ## Interlocked sheets
 
-Last, before the seeded search under a time limit, Irregular searches again each sheet of a complete
-plan that is rectangular and holds only a few parts (`InterlockSqueeze`): 2 to 12, in at most 64
+Next, Irregular searches again each sheet of a complete plan that is rectangular and holds only a few parts (`InterlockSqueeze`): 2 to 12, in at most 64
 different part mixes (the product of each type's count plus one). The last sheet goes first, then
 the others in order; sheets of one stock holding the same parts are searched once, and the layout
 found replaces them all. Which parts share a sheet never changes. The squeeze above orders the parts
@@ -451,3 +451,27 @@ when one is turned to lie along another's slanted side, never do.
 
 Three 48 x 31 plates with one slanted side and a smaller wedge on 60 x 120 left a 22.8-inch drop;
 interlocked they leave 37.8.
+
+## Sheet gaps
+
+Last, before the seeded search under a time limit, Irregular moves parts of one sheet of a complete
+plan into the scrap of the others. The passes before it pack whole sheets, so the room beside a
+large tilted or slanted part stays empty while small parts shorten another sheet's drop.
+
+- Each sheet's parts are offered to the others in turn, the last sheet's first. The frontier packer
+  fills around the parts a sheet has, largest first, each as low as it goes; those stay where they
+  are.
+- A sheet with a drop takes parts only within the box its own parts reach, so its drop never
+  shrinks. One without a drop is filled anywhere.
+- The sheet the parts leave keeps the copies that reach least along it, or least across it when that
+  leaves the larger drop, and is not packed again. With none left it is saved.
+- The moves off a sheet are kept only when the plan then ranks better: a sheet saved, or more drop
+  in all.
+- Skipped for outlined stock, for jobs of more than one priority, as parts change sheets, and for
+  jobs whose sides may touch (zero spacing), where moved parts would lose the edges they share.
+- It ends before the sheet whose parts would take it past 150,000 counted blockers. Each better plan
+  is reported as it is found, so a time limit keeps it.
+
+On a 48 x 120 job whose last sheet held a long panel tilted to fit beside two more, the 20 small
+plates beside the parts of the sheet before moved into the triangles the tilt left, and that sheet's
+drop grew from 33.7 to 47.1 inches.

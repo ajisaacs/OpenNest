@@ -133,6 +133,14 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     /// tests of the search before it.</summary>
     internal bool InterlockSheets { get; init; } = true;
 
+    /// <summary>Whether parts of one sheet are moved into the free space of the others; off only in
+    /// tests of the search before it.</summary>
+    internal bool FillSheetGaps { get; init; } = true;
+
+    /// <summary>Work the sheet-gap pass may spend: it stops at the sheet whose parts would take it
+    /// past that just by blocking space.</summary>
+    internal long MaxGapWork { get; init; } = 150_000;
+
     /// <summary>
     /// Step, in radians (30 degrees), of the extra orientations the squeeze offers a part that
     /// may turn freely, beside the catalog's.
@@ -295,6 +303,11 @@ public sealed partial class IrregularNestingEngine : INestingEngine
         // rotations too, for parts that only interlock standing up or turned to a neighbor's edge.
         if (InterlockSheets)
             search.Traced("InterlockSheets", search.InterlockSheets);
+
+        // The passes above pack whole sheets, so scrap beside the large parts of one stays empty
+        // while small parts shorten another's drop: move what fits.
+        if (FillSheetGaps)
+            search.Traced("SheetGaps", search.FillGaps);
 
         if (untilCancelled)
             search.Traced("SeededVariants", () => search.SeededVariants(groups));
@@ -573,6 +586,8 @@ public sealed partial class IrregularNestingEngine : INestingEngine
 
         public void InterlockSheets() => Replace(solver.Interlock(Best));
 
+        public void FillGaps() => Replace(solver.FillGaps(Best, ReportIfBest));
+
         /// <summary>
         /// Decodes seed after seed, cycling the variants and, when the job groups, the grouped
         /// variants among them, and re-plans the tail of each plan that beats the best so far;
@@ -786,6 +801,14 @@ public sealed partial class IrregularNestingEngine : INestingEngine
     internal NestJobResult InterlockForTesting(NestJob job, IReadOnlyList<SheetFill> physicalPlan) =>
         ForTesting(job, (solver, _) => solver.Interlock(PlanOf(job, physicalPlan,
             physicalPlan.Sum(s => NetCost(job.Options, s)), 0, NestJobStopReason.Completed)));
+
+    /// <summary>Runs the pass that fills sheets' gaps on a test-owned complete plan.</summary>
+    /// <param name="improved">Told the sheet count of each better plan, as it is found.</param>
+    internal NestJobResult FillGapsForTesting(NestJob job, IReadOnlyList<SheetFill> physicalPlan,
+        Action<int>? improved = null) =>
+        ForTesting(job, (solver, _) => solver.FillGaps(PlanOf(job, physicalPlan,
+            physicalPlan.Sum(s => NetCost(job.Options, s)), 0, NestJobStopReason.Completed),
+            plan => improved?.Invoke(plan.Sheets.Count)));
 
     /// <summary>Decodes one variant with the given type weights, whole demand placeable; for
     /// tests of the weighted placement rule only.</summary>
