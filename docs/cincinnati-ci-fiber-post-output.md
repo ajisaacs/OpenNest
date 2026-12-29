@@ -160,7 +160,8 @@ up to 4 in long with `L2` and no lead-in; this post keeps `L4` for long open cut
 
 The size limits were once saved as `LargeAboveSize` and `SmallUpToSize` (before that `FastAboveSize`
 and `SlowUpToSize`) and measured a contour's narrow width. Those saved limits are dropped for the
-defaults above, and a **Large contours above** saved at its first default, 0.75, becomes 0.9. `LayerFast` and `LayerSlow` still load as **Large contour condition** and **Small
+defaults above, and a **Large contours above** saved at its first default, 0.75, becomes 0.9 (also a 0.75 chosen since, if an
+older version sharing the settings saves them again). `LayerFast` and `LayerSlow` still load as **Large contour condition** and **Small
 contour condition**.
 
 Versions before December 2026 wrote `L2` for every hole and `L4` for every perimeter. Settings saved
@@ -227,13 +228,30 @@ M00
 $IF V.E.TOP_TABLE_IN == 0
 $IF V.E.BOTTOM_TABLE_IN == 0
 #MSG SYN HMI ["NO PALLET DETECTED IN THE MACHINE - PROGRAM STOPPED"]
+M71
 M30
 $ENDIF
 $ENDIF
+P60=V.E.TOP_TABLE_IN
+P61=V.E.BOTTOM_TABLE_IN
 G90 G71
 L CHANGE_PALLET.NC
 #FLUSH WAIT
+G04 0.5
+#FLUSH WAIT
+$IF V.E.TOP_TABLE_IN != P61
+#MSG SYN HMI ["PALLETS DID NOT SWAP - CHECK WHICH SHEET IS IN THE MACHINE"]
+M71
+M30
+$ENDIF
+$IF V.E.BOTTOM_TABLE_IN != P60
+#MSG SYN HMI ["PALLETS DID NOT SWAP - CHECK WHICH SHEET IS IN THE MACHINE"]
+M71
+M30
+$ENDIF
 G90 G70
+V.E.PART_NO=0
+V.P.PART_NO=0
 V.E.R3=57
 V.E.R4=1
 ( Sheet number - 2 )
@@ -242,8 +260,12 @@ V.E.R4=1
 - **`M00`** waits for the operator to press start: check that the next sheet is loaded and the area is
   clear. The end macro swaps only when its swap option is on and the operator has marked the pallet
   ready; calling `CHANGE_PALLET.NC` directly skips both checks. **Stop before each pallet change** drops the line.
-- **The `$IF` lines** end the program when the control sees neither pallet in the machine.
-  `CHANGE_PALLET.NC` would return without swapping, and the next sheet would be cut on top of the last.
+- **The first check** ends the program when the control sees neither pallet in the machine, since
+  `CHANGE_PALLET.NC` would return without swapping. **The checks after it** end the program unless the
+  other pallet is now in: going by the control's logic, a swap interrupted at the wrong moment can bring
+  the same pallet back and return as usual. Either way the next sheet would be cut on top of the last.
+  They hold for any **Pallet change code**, so a code that does not swap the two pallets stops there.
+  A stop turns the fume extraction off (`M71`) and leaves `V.E.R3` at the last sheet's last cut.
 - **`G71`** is there because `CHANGE_PALLET.NC` lifts the head to `Z1`, meaning millimeters. In inches
   that is past the axis limit. `G70` puts an inch program back; a millimeter one gets `G71`.
 - **The zero:** `PROGRAMSTART.NC` takes the head's position as the sheet's zero, so it runs once and
@@ -251,6 +273,8 @@ V.E.R4=1
   edge finding runs in that macro too, so it finds the first sheet only: use **One program per sheet**
   with it.
 - `PROGRAMEND.NC` also runs once, after the last sheet.
+- **`V.E.PART_NO` and `V.P.PART_NO`** start over with the sheet's part numbers. The control compares
+  them for its stop at each part and for pre-piercing.
 - The sheet's size and weight are written after the change when the next sheet is another layout.
 - **Pallet change code** is the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is
   refused.
@@ -264,8 +288,10 @@ Restart:
   sheet. `V.E.R4` and the part comments start over on each sheet.
 - `V.E.R3` and `V.E.R4` are set to the next sheet's first label and part right after the pallet
   change. A stop before that, at `M00` or during the swap, still holds the last cut of the sheet
-  before: a restart would make that cut again on whichever sheet is in the machine. Check the sheet and
-  the restart number first.
+  before. With that sheet still in the machine, a restart repeats its last cut and goes on to the swap.
+  With the next sheet already in, it would make that cut on the new sheet and then swap the finished one
+  back in. Check which sheet is in; if it is the next one, set `V.E.R3` to its first label (the `N`
+  number after its `( Sheet number )` comment) before restarting.
 - A restart keeps the zero the first sheet was started with.
 - A restart jumps past the sheet changes, so the start macro would see the first sheet's size. When
   sheets differ in size, the header gives it the right one: `$IF V.E.R3 >= <label>`, the two size
@@ -438,7 +464,7 @@ settings' macro names, unit codes and material codes:
 - Other software's habits are read too: modal moves, `G91`, `G161`, lowercase, spaces between
   words, `;` comments, `G141`, `G40`, `M104 Z2.0` (read as a head raise), `M50` or
   `L CHANGE_PALLET.NC` as the pallet change whichever one is set, `PROGRAMSTART_2.NC` and
-  `PROGRAMEND_2.NC` around each sheet, `G70` and `G71` (coordinates are converted to the program's units), no `L6` (the lead-in ends
+  `PROGRAMEND_2.NC` around each sheet, `G70` and `G71` (coordinates up to the next macro are converted to the program's units), no `L6` (the lead-in ends
   where the path first reaches the point it closes on) and a missing `ZHSOFF`. A line it does not
   understand becomes a warning with its line number; only a file with no motion at all is refused.
 - The configured **Head height lock** and **unlock** blocks, and `G32`/`G33` (read as lock and

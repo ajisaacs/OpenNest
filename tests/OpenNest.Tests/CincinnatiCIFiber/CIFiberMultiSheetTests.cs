@@ -74,7 +74,7 @@ public class CIFiberMultiSheetTests
             lines.Where(l => l.StartsWith("( Sheet number") || l.StartsWith("( Layout")));
         Assert.Equal(5, lines.Count(l => l == "L CHANGE_PALLET.NC"));
         Assert.Equal(5, lines.Count(l => l == "M00"));
-        Assert.Equal(6, lines.Count(l => l == "M30")); // the end, and one stop for a missing pallet a change
+        Assert.Equal(1 + 5 * 3, lines.Count(l => l == "M30")); // the end, and three pallet checks a change
         Assert.Contains("( 6 SHEETS - SHEET CHANGE NOT YET TRIED ON THE MACHINE )", lines);
 
         // Part numbers start over on each sheet, and are set in each of the five changes.
@@ -102,8 +102,29 @@ public class CIFiberMultiSheetTests
         "$IF V.E.TOP_TABLE_IN == 0",
         "$IF V.E.BOTTOM_TABLE_IN == 0",
         "#MSG SYN HMI [\"NO PALLET DETECTED IN THE MACHINE - PROGRAM STOPPED\"]",
+        "M71",
         "M30",
         "$ENDIF",
+        "$ENDIF",
+        "P60=V.E.TOP_TABLE_IN",
+        "P61=V.E.BOTTOM_TABLE_IN",
+    };
+
+    // Each table flag must now hold what the other one held before the swap.
+    private static readonly string[] StopUnlessSwapped =
+    {
+        "#FLUSH WAIT",
+        "G04 0.5",
+        "#FLUSH WAIT",
+        "$IF V.E.TOP_TABLE_IN != P61",
+        "#MSG SYN HMI [\"PALLETS DID NOT SWAP - CHECK WHICH SHEET IS IN THE MACHINE\"]",
+        "M71",
+        "M30",
+        "$ENDIF",
+        "$IF V.E.BOTTOM_TABLE_IN != P60",
+        "#MSG SYN HMI [\"PALLETS DID NOT SWAP - CHECK WHICH SHEET IS IN THE MACHINE\"]",
+        "M71",
+        "M30",
         "$ENDIF",
     };
 
@@ -113,10 +134,11 @@ public class CIFiberMultiSheetTests
         var lines = Post(NestOf(Sheet(2, 2)));
 
         Assert.Equal(
-            new[] { "M00" }.Concat(StopWithoutAPallet).Concat(new[]
-            {
-                "G90 G71", "L CHANGE_PALLET.NC", "#FLUSH WAIT", "G90 G70", "V.E.R3=3", "V.E.R4=1",
-            }),
+            new[] { "M00" }.Concat(StopWithoutAPallet).Concat(new[] { "G90 G71", "L CHANGE_PALLET.NC" })
+                .Concat(StopUnlessSwapped).Concat(new[]
+                {
+                    "G90 G70", "V.E.PART_NO=0", "V.P.PART_NO=0", "V.E.R3=3", "V.E.R4=1",
+                }),
             SheetChange(lines, 2));
         Assert.Contains("N3:", lines.Skip(Array.IndexOf(lines, "( Sheet number - 2 )")));
     }
@@ -146,7 +168,7 @@ public class CIFiberMultiSheetTests
     }
 
     [Fact]
-    public void TheStopAndTheNote_CanBeTurnedOff_ButNotThePalletCheck()
+    public void TheStopAndTheNote_CanBeTurnedOff_ButNotThePalletChecks()
     {
         var config = new CIFiberPostConfig
         {
@@ -158,9 +180,19 @@ public class CIFiberMultiSheetTests
         var lines = Post(NestOf(Sheet(1, 2)), config);
 
         Assert.Equal(
-            StopWithoutAPallet.Concat(new[] { "G90 G71", "M51", "#FLUSH WAIT", "G90 G70", "V.E.R3=2", "V.E.R4=1" }),
+            StopWithoutAPallet.Concat(new[] { "G90 G71", "M51" }).Concat(StopUnlessSwapped)
+                .Concat(new[] { "G90 G70", "V.E.PART_NO=0", "V.P.PART_NO=0", "V.E.R3=2", "V.E.R4=1" }),
             SheetChange(lines, 2));
         Assert.Contains("( 2 SHEETS )", lines);
+    }
+
+    [Fact]
+    public void MillimeterNest_WithOneUnitCodeForBoth_StillPosts()
+    {
+        var nest = NestOf(Sheet(2, 2, 50, 100));
+        nest.Units = Units.Millimeters;
+
+        Assert.Contains("( Sheet number - 2 )", Post(nest, new CIFiberPostConfig { MetricUnitCode = 1, InchUnitCode = 1 }));
     }
 
     [Fact]

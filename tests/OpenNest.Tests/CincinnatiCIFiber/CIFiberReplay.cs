@@ -39,16 +39,22 @@ internal static class CIFiberReplay
         var run = new Result();
         var position = Vector.Zero;
         string? compensation = null;
+        bool? programMetric = null, metric = null;
 
         foreach (var raw in output.Split('\n'))
         {
             var line = raw.Trim();
+            if (line is "V.E.UNIT = 0" or "V.E.UNIT = 1")
+                programMetric = metric = line.EndsWith('0');
             if (line.Length == 0 || line.StartsWith('(') || line.StartsWith('/') || line.StartsWith('N')
                 || line.StartsWith('L') || line.StartsWith('V') || line.StartsWith('$') || line.StartsWith('P'))
                 continue;
 
             if (line is "G90 G70" or "G90 G71")
-                continue; // units around a pallet change
+            {
+                metric = line.EndsWith("G71");
+                continue;
+            }
 
             var words = Word.Matches(line).ToDictionary(m => m.Groups[1].Value, m => double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
             if (!line.StartsWith('G') || !words.TryGetValue("G", out var g))
@@ -61,6 +67,8 @@ internal static class CIFiberReplay
             }
             if (!words.ContainsKey("X"))
                 continue;
+
+            Assert.Equal(programMetric, metric); // moves are in the program's units
 
             var target = new Vector(words["X"], words["Y"]);
             if (g == 0)

@@ -170,7 +170,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         [DisplayName("Stop before each pallet change")]
         [Description(
             "The program stops (M00) before it swaps the pallets, until the operator presses start: check that the next "
-                + "sheet is loaded and the area is clear. The control does not wait for Pallet Ready here, so clear this only "
+                + "sheet is loaded and the area is clear. This pallet change does not wait for Pallet Ready, so clear this only "
                 + "when every sheet is sure to be loaded in time."
         )]
         [PostSetting(SheetsSection, 2)]

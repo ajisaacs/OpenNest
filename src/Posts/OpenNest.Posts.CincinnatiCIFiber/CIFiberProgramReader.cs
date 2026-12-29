@@ -150,6 +150,8 @@ public sealed class CIFiberProgramReader
         private static readonly Regex LineNumber = Pattern(@"^N\d+(?!\d|\s*:)\s*(?=\S)");
         private static readonly Regex Variable = Pattern(@"^V\.E\.([A-Z0-9_]+)\s*=\s*(.*)$");
         private static readonly Regex ControlMessage = Pattern(@"^#MSG\b");
+        private static readonly Regex Dwell = Pattern(@"^G0?4\s+(?:\d+\.?\d*|\.\d+)$");
+        private static readonly Regex PartCounter = Pattern(@"^V\.[EP]\.PART_NO\s*=");
         private static readonly Regex Parameter = Pattern(@"^P\d+\s*=");
         private static readonly Regex PartNumberComment = AnyCase(@"^PART\s*#\s*(\d+)$");
         private static readonly Regex PartNameComment = AnyCase(@"^PART\s*:\s*(.*)$");
@@ -316,14 +318,14 @@ public sealed class CIFiberProgramReader
             // stops the program with a message; anything else in one is not read.
             if (_ifDepth > 0)
             {
-                if (!Variable.IsMatch(upper) && !ControlMessage.IsMatch(upper) && upper != "M30")
+                if (!Variable.IsMatch(upper) && !ControlMessage.IsMatch(upper) && upper is not ("M30" or "M71"))
                     _program.Warn(number, $"Not read inside a $IF block: {raw.Trim()}");
                 return;
             }
             if (upper.StartsWith('$'))
                 return; // the restart jump
-            if (upper == "#FLUSH WAIT" || ControlMessage.IsMatch(upper))
-                return; // the control waits or shows a message: neither moves anything
+            if (upper == "#FLUSH WAIT" || ControlMessage.IsMatch(upper) || Dwell.IsMatch(upper) || PartCounter.IsMatch(upper))
+                return; // the control waits, shows a message or resets its part count: nothing moves
 
             if (upper == "%")
             {
@@ -506,6 +508,7 @@ public sealed class CIFiberProgramReader
 
         private void ReadMacro(string name, int number)
         {
+            _activeUnits = null; // every macro puts the units back to what V.E.UNIT says
             var pierce = Is(name, _config.LayerCancel, number);
             if (pierce || Is(name, _config.LayerEtchStart, number))
             {
@@ -608,7 +611,10 @@ public sealed class CIFiberProgramReader
                 return;
             }
             if (Same(name, CIFiberPostConfig.CallName(_config.ProgramStartMacro)) || Same(name, SeveralSheetsStart))
+            {
+                _activeUnits = null;
                 return;
+            }
             if (Same(name, CIFiberPostConfig.CallName(_config.ProgramEndMacro)))
             {
                 FinishCut(number, missingEnd: true);
@@ -855,11 +861,11 @@ public sealed class CIFiberProgramReader
 
         /// <summary>
         /// What turns a coordinate into the program's units: 1 unless <c>G70</c> or <c>G71</c> left the
-        /// control in the other ones, as around a pallet change.
+        /// control in the other ones. With one unit code for both, the program's are not known.
         /// </summary>
         private double UnitScale()
         {
-            if (_activeUnits == null || _activeUnits == _program.Units)
+            if (_activeUnits == null || _activeUnits == _program.Units || _config.InchUnitCode == _config.MetricUnitCode)
                 return 1;
             return _activeUnits == Units.Millimeters ? 1 / MillimetersPerInch : MillimetersPerInch;
         }

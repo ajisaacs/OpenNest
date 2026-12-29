@@ -541,22 +541,41 @@ public class CIFiberReaderTests
         Assert.Equal(1, new CIFiberProgramReader(new CIFiberPostConfig()).Recognize(program));
     }
 
-    [Theory]
-    [InlineData("G90 G70", 1.0)]
-    [InlineData("G90", 25.4)] // still metric: the new sheet would be cut 25 times too small
-    public void APalletChange_IsReadWithoutWarnings_AndTheUnitsItLeavesAreFollowed(string after, double shrink)
-    {
-        var change = string.Join("\n", "M00", "#FLUSH WAIT", "$IF V.E.TOP_TABLE_IN == 0", "$IF V.E.BOTTOM_TABLE_IN == 0",
-            "#MSG SYN HMI [\"NO PALLET\"]", "M30", "$ENDIF", "$ENDIF", "G90 G71", "L CHANGE_PALLET.NC", "#FLUSH WAIT", after);
+    private static string PalletChange(string after) => string.Join("\n",
+        "M00", "#FLUSH WAIT", "$IF V.E.TOP_TABLE_IN == 0", "#MSG SYN HMI [\"NO PALLET\"]", "M71", "M30", "$ENDIF",
+        "P60=V.E.TOP_TABLE_IN", "G90 G71", "L CHANGE_PALLET.NC", "#FLUSH WAIT", "G04 0.5",
+        "V.E.PART_NO=0", "V.P.PART_NO=0", after);
 
-        var read = Read(Snippet(Material, string.Join("\n", Contour(), change, Contour(5, 2))));
+    [Theory]
+    [InlineData("G90 G70")]
+    [InlineData("M01")] // left in metric, but the pierce macro puts the units back before the first rapid
+    public void APalletChange_StartsTheNextSheet_WithoutWarnings(string after)
+    {
+        var read = Read(Snippet(Material, string.Join("\n", Contour(), PalletChange(after), Contour(5, 2))));
 
         Assert.Empty(read.Warnings);
         Assert.Equal(2, read.Sheets.Count);
-        var plain = Read(Snippet(Material, Contour(5, 2))).Sheets[0].Cuts.First().Pierce;
-        var pierce = read.Sheets[1].Cuts.First().Pierce;
-        Assert.Equal(plain.X / shrink, pierce.X, 6);
-        Assert.Equal(plain.Y / shrink, pierce.Y, 6);
+        var alone = Read(Snippet(Material, Contour(5, 2))).Sheets[0].Cuts.First();
+        Assert.Equal(alone.Pierce, read.Sheets[1].Cuts.First().Pierce);
+    }
+
+    [Theory]
+    [InlineData(1, "G71", 1 / 25.4)]
+    [InlineData(0, "G70", 25.4)]
+    [InlineData(1, "G70", 1.0)]
+    public void CoordinatesInTheOtherUnits_AreConverted(int unit, string code, double scale)
+    {
+        // No macro runs between the unit code and these moves, so nothing puts the units back.
+        var body = string.Join("\n", "N1:", "/L \"L0\"", "V.E.R3=1", code, "G0X10Y20", "G1X12Y20", "G3X12Y20I4J2", "/L \"ZHSOFF\"");
+        var program = Snippet(Material, body).Replace("V.E.UNIT = 1", $"V.E.UNIT = {unit}");
+
+        var cut = Read(program).Sheets[0].Cuts.Single();
+
+        Assert.Equal(10 * scale, cut.Pierce.X, 6);
+        Assert.Equal(20 * scale, cut.Pierce.Y, 6);
+        var arc = cut.Moves.OfType<ArcMove>().Single();
+        Assert.Equal(16 * scale, arc.CenterPoint.X, 6);
+        Assert.Equal(22 * scale, arc.CenterPoint.Y, 6);
     }
 
     [Fact]
