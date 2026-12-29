@@ -41,18 +41,24 @@ flipped.
 ## Automatic scaling
 
 A part made from a file is brought to full size without asking when its dimensions leave no
-doubt (`DimensionCheckResult.FullSizeFactor`), when the file is added and again when a view is
-picked. All of these must hold for the dimensions on the part:
+doubt (`DimensionCheckResult.FullSizeFactor`): when a view is picked, or when the file is added
+and draws one part and nothing else. A sheet of several views stays as drawn, and flagged, until
+one is picked, since its dimensions may be a detail's. All of these must hold for the dimensions
+on the part:
 
 - they show exactly one scale, and every dimension compared matches at it: none at full size,
   none differing, none across a shortened view;
-- it is not a change of units (25.4 either way), which only the user can tell from a scale;
-- no untyped dimension that could not be measured states another factor.
+- it is not a change of units (25.4 either way), alone or with a scale (50.8), which only the user
+  can tell from a scale;
+- at least one of them measures the part and nothing else on the drawing, as the dimension of a
+  detail drawn touching the part does not;
+- no untyped dimension that was not verified states another factor, or draws the size of the
+  geometry itself.
 
 One dimension is enough when the file states its scale; typed values need the three that imply
 one. Dimensions elsewhere on the sheet do not count once a view is picked, so a detail never sets
-the part's scale. On a sample of customer drawings flagged with a scale, 84% of the proposed parts
-qualified, against 68% judged by the whole sheet.
+the part's scale. On a sample of customer drawings flagged with a scale, 89% of the proposed parts
+qualified, against 72% judged by the whole sheet.
 
 `FileListItem.AppliedScale` is how many times larger the part is than its file, and `DrawnAt` the
 scale it was brought from. The list says `scaled 2x` and the size under it `Scaled 2x: drawing is

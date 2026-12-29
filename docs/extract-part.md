@@ -122,27 +122,35 @@ entity, layer or bend, so nothing done to a part changes the drawing, and a part
 made again.
 
 - **Drawing** shows the source at its drawn size, in a view that selects nothing and has no
-  menus. The views are searched once a file, in the background. The proposal and what it holds
+  menus. The views are searched once a file, in the background; the search turns lines around as
+  it joins them, so two at once would damage them. The proposal and what it holds
   are colored and labeled **Part**, the rest gray; clicking an entity of another view picks that
   one.
 - **Use This Part** (`DrawingSource.MakePart`) replaces what the item holds with copies of what
-  the view holds, from the drawing and its block inserts alike: entities, the bends whose middle
-  is in the view, the texts in it and those bends' notes, and the file's dimensions on it. Name,
-  quantity and customer stay. The part is then brought to full size
+  the view holds, from the drawing and its block inserts alike: entities, the bends with any
+  stretch in the view (the middle can lie over a notch and the ends past the edges), the texts in
+  it and those bends' notes, and the file's dimensions on it. What a block insert draws over the
+  same geometry of the drawing is taken once, or it would be cut twice; a mark and a cut of one
+  shape are both kept. Name, quantity and customer stay. The part is then brought to full size
   ([automatic scaling](scale-and-flip.md#automatic-scaling)) and **Part** is shown.
 - With no view picked the item holds the whole drawing, without its block inserts, and
   **Accept** takes that. Layer filters and Exclude work on it, for a part that cannot be picked.
-- A file opens on **Drawing** when a view is proposed, the drawing holds something outside it,
-  and the part was neither picked nor changed. Any other opens on **Part**. A tab chosen while the
+- A file opens on **Drawing** when a view is proposed, it differs from what import made (the
+  drawing holds something outside it, or only a block insert draws some of it, such as a hole), and
+  the part was neither picked nor changed. Any other opens on **Part**. A tab chosen while the
   search ran is kept, and so is **Program**, for going through several files' programs.
 - Picking again after the part was changed (`FileListItem.IsPartEdited`) asks first. Filters,
-  roles, exclusions, features, a flip, another scale, and added, removed or edited bends and
-  entities all count; edits on the **Program** tab do too.
+  roles, exclusions, features, a flip, another scale or units, and added, removed or edited bends
+  and entities all count; edits on the **Program** tab do too.
 - The parts **Separate** makes share their source and open on **Part**. Split pieces and drawings
   opened from a nest have no source and no **Drawing** tab.
 
 `DimensionCheckResult.On` restricts the [dimension check](dimension-check.md) to the picked view:
-a dimension counts when every point it measures is on it (an ordinate, when its feature is).
+a dimension counts when what it measures is on the view's own geometry, by the rules it was
+measured with, so a detail drawn in a notch of the part does not. So does a length from the part to
+a point within its bounds, such as the sharp corner of a fillet, one between two such points that
+no other closed outline has, and one that could not be measured with its points within the bounds.
+A wrong value among these stays flagged, but none of them can tell the part's scale alone.
 
 ## Limits
 

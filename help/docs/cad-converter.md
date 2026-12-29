@@ -150,12 +150,12 @@ file. Once you pick a part on the **Drawing** tab, only the dimensions on that p
   **2 dimensions differ** or **drawn at 1:2**.
 - **Check Dims...** turns red and shows the count, for example **Check Dims (2)**. Click it
   to open the **Dimension Check** window beside the preview.
-- The window lists the dimensions: what the drawing says, the size it really is in the file,
-  and the result. Rows that differ are red and come first.
+- The window lists the dimensions: what the drawing says, what the part measures and would be
+  cut at, and the result. Rows that differ are red and come first.
 - A view drawn to a scale gets one red row at the top, for example **6 dimensions**,
   **Drawn at 1:2, so it would be cut at half size**. Its dimensions are listed below with the
-  others, as **Half size (drawn at 1:2)**: the drawing says 0.500 and the line in the file is
-  0.250 long. OpenNest takes a scale
+  others, as **Half size (drawn at 1:2)**: the drawing says 0.500 and the part measures
+  0.250. OpenNest takes a scale
   from the drawing's dimension style, or from three or more typed sizes that are all off by
   the same simple ratio, such as a half.
 - Click a row to see what was measured: the two points, and the line between them, are
@@ -203,7 +203,8 @@ agrees on one scale. A part drawn at 1:2 comes in twice as large as it's drawn, 
 shows it the size it was drawn.
 
 It leaves the size alone when the dimensions disagree, when there are none on the part, and
-when the only difference is inches and millimeters. To set the size yourself:
+when inches and millimeters are mixed. A file with several views isn't scaled until you
+[pick the part](#extract-part). To set the size yourself:
 
 1. Click **Tools > Scale...** in the bar under the preview.
 2. Pick the size:
@@ -366,8 +367,9 @@ Check the part before accepting:
   part, so pick one as you would any other view. Until you do, it isn't on the **Part** tab.
   Blocks holding text, blocks inside other blocks and blocks placed mirrored or stretched are
   not shown, and bend lines and etch marks inside a block are not brought in.
-- **No separate part was found** under the drawing means it has no dimensions OpenNest can read,
-  or no closed outline.
+- When OpenNest can't tell which view is the part, it suggests none. Click a line of the right
+  one.
+- **No separate part was found** under the drawing means nothing on it has a closed outline.
 
 ## Files with several parts {#separate}
 

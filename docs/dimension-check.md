@@ -186,10 +186,10 @@ means nothing was checked, and the summary says so in words (`DimensionCheckText
   turns red and reads `Check Dims (N)` for a file with N issues.
 - The window gives each scale one line in red (`6 dimensions`, `Drawn at 1:2, so it would be cut
   at half size. Use Tools > Scale... to make it full size`). Every dimension follows, those drawn
-  to a scale included: what the drawing says, its size in the file (`Drawn`, never a scaled
-  measurement) and the status, differing ones in red, then the ones not verified, then the
-  matches. One drawn to a scale reads `Half size (drawn at 1:2)`. A wrong value whose file states
-  a scale says what it measures at that scale: `Differs: 20.000 at 1:2`.
+  to a scale included: what the drawing says, what the part measures (`Drawn`, the size it would
+  be cut, never allowing for a scale) and the status, differing ones in red, then the ones not
+  verified, then the matches. One drawn to a scale reads `Half size (drawn at 1:2)`. A wrong value
+  whose file states a scale says what it measures at that scale: `Differs: 20.000 at 1:2`.
   Selecting a row draws what was measured over the view: the two points and the line between
   them, or a curve's center and the point on it. The dimension itself is drawn heavier.
 - The view draws each of [the file's own dimensions](dimensions.md#the-files-own-dimensions) in
