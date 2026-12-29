@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Bending;
@@ -55,6 +56,9 @@ namespace OpenNest.Controls
 
         private readonly List<List<Entity>> blockEntities;
 
+        // It takes a while on a large drawing, and showing a view asks for it several times.
+        private readonly ConcurrentDictionary<DrawingView, PickedGeometry> geometry = new();
+
         /// <summary>The drawing's own entities, then what its block inserts draw.</summary>
         public IReadOnlyList<Entity> Entities { get; }
 
@@ -95,15 +99,14 @@ namespace OpenNest.Controls
 
         /// <summary>
         /// Whether <paramref name="view"/> is anything other than what import made of the file:
-        /// the drawing holds something outside it, or a block insert draws some of it that the
-        /// drawing does not draw as well.
+        /// the drawing holds something outside it, or a block insert adds to it.
         /// </summary>
         public bool DiffersFrom(DrawingView view)
         {
             if (Entities.Any(entity => entity.IsVisible && !DrawingViews.Holds(view, entity)))
                 return true;
             var inBlocks = blockEntities.SelectMany(block => block).ToHashSet();
-            return HeldBy(view, []).Exists(inBlocks.Contains);
+            return GeometryOf(view).Entities.Any(inBlocks.Contains);
         }
 
         /// <summary>
@@ -116,38 +119,26 @@ namespace OpenNest.Controls
             return view != null && !DiffersFrom(view);
         }
 
-        // What the view holds, with the lines of its bends. A block insert often draws over what
-        // the drawing draws already, as a symbol on a hole does; kept twice, it is cut twice.
-        private List<Entity> HeldBy(DrawingView view, IReadOnlyCollection<Entity> bendLines)
+        /// <summary>
+        /// What is cut of <paramref name="view"/>, with the lines of its bends, and what block
+        /// inserts draw on its holes, which is not.
+        /// </summary>
+        public PickedGeometry GeometryOf(DrawingView view) =>
+            geometry.GetOrAdd(view, FindGeometry);
+
+        private PickedGeometry FindGeometry(DrawingView view)
         {
             var inBlocks = blockEntities.SelectMany(block => block).ToHashSet();
-            var held = new List<Entity>();
-            foreach (var entity in Entities)
-            {
-                if (!DrawingViews.Holds(view, entity) && !bendLines.Contains(entity))
-                    continue;
-                if (!inBlocks.Contains(entity) || !held.Exists(other => Repeats(entity, other)))
-                    held.Add(entity);
-            }
-            return held;
+            // A bend's own line goes with it, wherever its middle is.
+            return PickedGeometry.Of(
+                view,
+                Entities.Where(entity => !inBlocks.Contains(entity)),
+                blockEntities,
+                BendsOn(view).Select(bend => bend.SourceEntity).ToHashSet());
         }
 
-        // A mark and a cut of the same shape are two things: without the cut, the hole is lost.
-        private static bool Repeats(Entity entity, Entity other) =>
-            SpecialLayers.IsMark(entity.Layer) == SpecialLayers.IsMark(other.Layer)
-            && (entity, other) switch
-            {
-                (Line a, Line b) => HasEnds(a.StartPoint, a.EndPoint, b.StartPoint, b.EndPoint),
-                (Circle a, Circle b) => a.Center == b.Center && a.Radius.IsEqualTo(b.Radius),
-                (Arc a, Arc b) => a.Center == b.Center
-                    && a.Radius.IsEqualTo(b.Radius)
-                    && a.MidPoint() == b.MidPoint()
-                    && HasEnds(a.StartPoint(), a.EndPoint(), b.StartPoint(), b.EndPoint()),
-                _ => false,
-            };
-
-        private static bool HasEnds(Vector start, Vector end, Vector from, Vector to) =>
-            (start == from && end == to) || (start == to && end == from);
+        private List<Bend> BendsOn(DrawingView view) =>
+            Bends.Where(bend => Holds(view, bend)).ToList();
 
         /// <summary>
         /// Makes <paramref name="view"/> the part <paramref name="item"/> holds, at the size it is
@@ -156,10 +147,8 @@ namespace OpenNest.Controls
         public void MakePart(FileListItem item, DrawingView view)
         {
             var copies = new EntityCopies();
-            var bends = Bends.Where(bend => Holds(view, bend)).ToList();
-
-            // A bend's own line goes with it, wherever its middle is.
-            var held = HeldBy(view, bends.Select(bend => bend.SourceEntity).ToHashSet());
+            var bends = BendsOn(view);
+            var held = GeometryOf(view).Entities;
 
             item.PickedView = view;
             item.Entities = copies.Of(held).ToList();

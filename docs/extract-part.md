@@ -130,13 +130,13 @@ made again.
   the view holds, from the drawing and its block inserts alike: entities, the bends with any
   stretch in the view (the middle can lie over a notch and the ends past the edges), the texts in
   it and those bends' notes, and the file's dimensions on it. What a block insert draws over the
-  same geometry of the drawing is taken once, or it would be cut twice; a mark and a cut of one
-  shape are both kept. Name, quantity and customer stay. The part is then brought to full size
+  drawing's own cuts is sorted out first ([below](#block-inserts-drawn-over-the-part)). Name,
+  quantity and customer stay. The part is then brought to full size
   ([automatic scaling](scale-and-flip.md#automatic-scaling)) and **Part** is shown.
 - With no view picked the item holds the whole drawing, without its block inserts, and
   **Accept** takes that. Layer filters and Exclude work on it, for a part that cannot be picked.
 - A file opens on **Drawing** when a view is proposed, it differs from what import made (the
-  drawing holds something outside it, or only a block insert draws some of it, such as a hole), and
+  drawing holds something outside it, or a block insert adds to it, such as a hole), and
   the part was neither picked nor changed. Any other opens on **Part**. A tab chosen while the
   search ran is kept, and so is **Program**, for going through several files' programs.
 - Picking again after the part was changed (`FileListItem.IsPartEdited`) asks first. Filters,
@@ -144,6 +144,33 @@ made again.
   and entities all count; edits on the **Program** tab do too.
 - The parts **Separate** makes share their source and open on **Part**. Split pieces and drawings
   opened from a nest have no source and no **Drawing** tab.
+
+### Block inserts drawn over the part
+
+An insert on the part is a real hole or slot, a second copy of something the drawing cuts, or
+hardware: a weld nut, a stud or a hole's symbol. Cut as well, the last two would ruin the part, so
+`PickedGeometry` (Core) leaves them out:
+
+- **Symbols**: a closed outline of an insert drawn around the middle of one of the drawing's own
+  round holes, from the hole's size up to five times that, and any smaller one the insert draws in
+  the same hole. When the insert closes no other outline, its open lines go too, where all that is
+  joined together lies within that reach. The drawing's hole is the one cut. These stay gray on
+  **Drawing**, and the hint under it says so.
+- **Copies**: an open line or arc that others run along from end to end within 0.0005, in one piece
+  or several, and a closed outline that the drawing's own closed outlines repeat all of. That
+  allows for a turned insert in a file rounded to four places; tiny features get less.
+
+Losing a real cut is worse than cutting twice, so in doubt an insert's geometry is kept:
+
+- An insert's closed outline goes whole or stays whole. Where it stays, loose drawn copies of its
+  sides go instead; a side shared with another outline is cut twice.
+- An insert that draws the part's own edge draws the part again, not hardware, so what else it
+  holds is kept.
+- An outline smaller than the hole, with nothing larger beside it, may be a bore inside a drawn
+  chamfer or bolt circle. A larger one than five times is taken for an opening with its center
+  marked. A circle other circles sit on is a bolt circle, and the part's own edge is no hole.
+- A mark and a cut of one shape are both kept. A bend's line, which is not cut, replaces nothing
+  that closes.
 
 `DimensionCheckResult.On` restricts the [dimension check](dimension-check.md) to the picked view:
 a dimension counts when what it measures is on the view's own geometry, by the rules it was

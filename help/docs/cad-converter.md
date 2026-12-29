@@ -367,6 +367,9 @@ Check the part before accepting:
   part, so pick one as you would any other view. Until you do, it isn't on the **Part** tab.
   Blocks holding text, blocks inside other blocks and blocks placed mirrored or stretched are
   not shown, and bend lines and etch marks inside a block are not brought in.
+- Hardware a block draws on one of the part's round holes, such as a weld nut or a stud, stays gray
+  and isn't cut, and the line under the drawing says so. The hole is cut at the size the drawing
+  itself draws it, so check that size.
 - When OpenNest can't tell which view is the part, it suggests none. Click a line of the right
   one.
 - **No separate part was found** under the drawing means nothing on it has a closed outline.

@@ -285,6 +285,33 @@ public class CadConverterDrawingTabTests
             Assert.Equal(5, item.Entities.Count);
         });
 
+    // A weld nut drawn on its hole is gray, and stays off the part.
+    [Fact]
+    public void ANutDrawnOnAHole_IsNotThePart() => WithFile(
+        [.. Rectangle(Plate), Hole(), .. Rectangle(Edge)], [Across(Plate)],
+        [
+            new BlockPart("NUT",
+            [
+                .. Rectangle(new Box(Plate.Center.X - 2, Plate.Center.Y - 2, 4, 4)),
+                .. OnLayer(new Circle(Plate.Center.X, Plate.Center.Y, 0.8)),
+            ]),
+        ],
+        (form, item) =>
+        {
+            var colors = SourceView(form).PartPreview!.Colors;
+            Assert.All(
+                item.Source.Entities.TakeLast(5),
+                e => Assert.Equal(System.Drawing.Color.LightGray, colors[e.Id]));
+            Assert.StartsWith(
+                "Hardware on its holes is gray and won't be cut.",
+                Field<Label>(form, "lblPickHint").Text);
+
+            Assert.True(form.UsePart());
+
+            Assert.Equal(1, Assert.Single(item.Entities.OfType<Circle>()).Radius, 6);
+            Assert.Equal(5, item.Entities.Count);
+        });
+
     // The drawing marks the hole's place and the block cuts it: both are wanted.
     [Fact]
     public void AMarkUnderABlocksHole_DoesNotReplaceTheHole()

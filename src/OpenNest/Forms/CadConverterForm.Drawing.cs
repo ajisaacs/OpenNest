@@ -187,8 +187,12 @@ namespace OpenNest.Forms
                 : currentViews.Views.Count == 0
                     ? "No separate part was found. The Part tab holds the whole drawing."
                 : pickedView == null ? "Click a line of the view that is the part"
-                : differs ? "Click a line of another view to pick it instead"
-                : "The whole drawing is the part.";
+                : (CurrentItem.Source.GeometryOf(pickedView).Symbols.Count > 0
+                    ? "Hardware on its holes is gray and won't be cut. "
+                    : "")
+                    + (differs
+                        ? "Click a line of another view to pick it instead"
+                        : "The whole drawing is the part.");
         }
 
         /// <summary>
@@ -279,10 +283,14 @@ namespace OpenNest.Forms
         internal static PartPreview BuildPickPreview(DrawingSource source, DrawingView view)
         {
             var partColor = HoleTableForm.ColorFor(0);
+            var symbols = source.GeometryOf(view).Symbols.ToHashSet();
             var colors = new Dictionary<Guid, Color>();
             foreach (var entity in source.Entities)
                 colors.TryAdd(
-                    entity.Id, DrawingViews.Holds(view, entity) ? partColor : OutsidePartColor);
+                    entity.Id,
+                    DrawingViews.Holds(view, entity) && !symbols.Contains(entity)
+                        ? partColor
+                        : OutsidePartColor);
 
             var anchor = new Vector(view.Bounds.Center.X, view.Bounds.Top);
             var labels = new List<PartPreviewLabel> { new("Part", anchor, partColor) };
