@@ -154,9 +154,8 @@ public class CIFiberPostProcessorTests
         Assert.Equal("( PART END )", lines[41]);
         Assert.Equal("/L \"L0\"", lines[42]);
         Assert.Equal("L PROGRAMEND.NC", lines[43]);
-        Assert.Equal("L CHANGE_PALLET.NC", lines[44]);
-        Assert.Equal("M30", lines[45]);
-        Assert.Equal("%", lines[46]);
+        Assert.Equal("M30", lines[44]);
+        Assert.Equal("%", lines[45]);
     }
 
     /// <summary>
@@ -538,11 +537,8 @@ public class CIFiberPostProcessorTests
                 // Restart labels start over in every program.
                 Assert.Contains("N1:", program);
                 Assert.DoesNotContain("N3:", program);
-                Assert.Single(program, "L CHANGE_PALLET.NC");
-                Assert.Equal(
-                    new[] { "L PROGRAMEND.NC", "L CHANGE_PALLET.NC", "M30", "%", "" },
-                    program.TakeLast(5)
-                );
+                Assert.Single(program, "L PROGRAMSTART.NC");
+                Assert.Equal(new[] { "L PROGRAMEND.NC", "M30", "%", "" }, program.TakeLast(4));
             }
             Assert.Contains("G0X3Y3.5", second); // hole pierce at the sheet-2 part location
         }
@@ -593,21 +589,6 @@ public class CIFiberPostProcessorTests
     }
 
     [Fact]
-    public void Post_PalletChangeCode_IsConfigurable()
-    {
-        var custom = MakeConfig();
-        custom.PalletChangeCode = " M51 ";
-        var lines = Lines(Post(MakeSquareWithHoleNest(), custom));
-        Assert.Equal(new[] { "L PROGRAMEND.NC", "M51", "M30", "%", "" }, lines.TakeLast(5));
-        Assert.DoesNotContain("L CHANGE_PALLET.NC", lines);
-
-        var none = MakeConfig();
-        none.PalletChangeCode = "";
-        lines = Lines(Post(MakeSquareWithHoleNest(), none));
-        Assert.Equal(new[] { "L PROGRAMEND.NC", "M30", "%", "" }, lines.TakeLast(4));
-    }
-
-    [Fact]
     public void PostToStream_MultiSheetPerSheetMode_Throws()
     {
         var nest = MakeMultiSheetNest((60, 120));
@@ -624,5 +605,6 @@ public class CIFiberPostProcessorTests
 
         Assert.False(config.OneProgramPerSheet);
         Assert.Equal("L CHANGE_PALLET.NC", config.PalletChangeCode);
+        Assert.True(config.PauseBeforePalletChange);
     }
 }

@@ -39,12 +39,10 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     ///          G1/G2/G3 ...
     ///          /L "ZHSOFF"       (laser off, height sensing off)
     ///   ( PART END )
-    ///   (between sheets, WriteSheetChange: /L "L0", L PROGRAMEND.NC, L CHANGE_PALLET.NC,
-    ///    V.E.R3 and V.E.R4 of the next cut, V.E.* values, G90, L PROGRAMSTART.NC,
-    ///    V.E.R3 and V.E.R4 again)
+    ///   (between sheets, WriteSheetChange: M00, a stop when no pallet is in, L CHANGE_PALLET.NC
+    ///    in metric, V.E.R3 and V.E.R4 of the next cut)
     /// /L "L0"
     /// L PROGRAMEND.NC
-    /// L CHANGE_PALLET.NC (configurable pallet change)
     /// M30
     /// %
     /// </code>
@@ -231,13 +229,6 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     "One program cannot cut several sheets without a pallet change: the next sheet would be "
                         + "cut on top of the last. Set \"Pallet change code\", or turn on \"One program per sheet\"."
                 );
-
-            var first = sheets[0].Size;
-            if (!_config.SheetValuesBetweenSheets && sheets.Any(p => !SameSize(p.Size, first)))
-                throw new InvalidOperationException(
-                    "The sheets are different sizes, but the program would give only the first one's size. Turn on "
-                        + "\"Sheet values between sheets\" or \"One program per sheet\" to post them."
-                );
         }
 
         private static bool SameSize(Size a, Size b) =>
@@ -265,7 +256,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 if (s > 0)
                 {
                     var firstPart = parts.FindIndex(part => part.Contours.Count > 0) + 1;
-                    WriteSheetChange(nest, run.Plate, firstLabels[s], firstPart, w);
+                    WriteSheetChange(nest, runs[s - 1].Plate, run.Plate, firstLabels[s], firstPart, w);
                 }
 
                 CIFiberFormatter.Line(w, $"( Sheet number - {firstSheetNumber + s} )");
@@ -331,40 +322,55 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private void WriteProgramStart(TextWriter w)
         {
             CIFiberFormatter.Line(w, "G90");
-            CIFiberFormatter.Line(w, $"L {_config.ProgramStartMacro}");
+            WriteCall(_config.ProgramStartMacro, w);
         }
 
+        private static void WriteCall(string macro, TextWriter w) =>
+            CIFiberFormatter.Line(w, $"L {CIFiberPostConfig.CallName(macro)}");
+
         /// <summary>
-        /// The lines between two sheets of one program. NOT confirmed by Cincinnati or run on the
-        /// machine: by default it is what running one program per sheet back to back would do (end
-        /// macro, pallet change, sheet values, start macro), and settings drop the macros or the
-        /// values. V.E.R3 and V.E.R4 get the new sheet's first label and part right after the swap,
-        /// so a restart before its first cut does not repeat the last cut of the sheet that just left,
-        /// and again after the start macro in case that resets them. <paramref name="firstPart"/> is 0
-        /// when the sheet has nothing to cut.
+        /// The lines between two sheets of one program. NOT yet run on the machine. The end and start
+        /// macros are left out: the start macro would take wherever the head stopped as the new
+        /// sheet's zero, so every sheet keeps the first one's. V.E.R3 and V.E.R4 get the new sheet's
+        /// first label and part right after the swap, so a restart before its first cut does not
+        /// repeat the last cut of the sheet that just left. <paramref name="firstPart"/> is 0 when the
+        /// sheet has nothing to cut.
         /// </summary>
-        private void WriteSheetChange(Nest nest, Plate next, int firstLabel, int firstPart, TextWriter w)
+        private void WriteSheetChange(Nest nest, Plate last, Plate next, int firstLabel, int firstPart, TextWriter w)
         {
-            void WriteRestartNumbers()
+            if (_config.PauseBeforePalletChange)
+                CIFiberFormatter.Line(w, "M00");
+            WriteStopWithoutAPallet(w);
+            // The pallet macro lifts the head to Z1, meaning millimeters: 1 in is past the axis limit.
+            CIFiberFormatter.Line(w, "G90 G71");
+            CIFiberFormatter.Line(w, _config.PalletChangeCode.Trim());
+            CIFiberFormatter.Line(w, WaitForMachine);
+            CIFiberFormatter.Line(w, nest.Units == Units.Millimeters ? "G90 G71" : "G90 G70");
+            if (firstPart > 0)
             {
-                if (firstPart == 0)
-                    return;
                 CIFiberFormatter.Line(w, $"V.E.R3={firstLabel}");
                 CIFiberFormatter.Line(w, $"V.E.R4={firstPart}");
             }
+            if (!ReferenceEquals(last, next))
+                WriteSheetSize(nest, next, w);
+        }
 
-            CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
-            if (_config.EndStartMacrosBetweenSheets)
-                CIFiberFormatter.Line(w, $"L {_config.ProgramEndMacro}");
-            CIFiberFormatter.Line(w, _config.PalletChangeCode.Trim());
-            WriteRestartNumbers();
-            if (_config.SheetValuesBetweenSheets)
-                WriteSheetValues(nest, next, w);
-            if (_config.EndStartMacrosBetweenSheets)
-            {
-                WriteProgramStart(w);
-                WriteRestartNumbers();
-            }
+        // Holds the control's look-ahead until the lines before it have run.
+        private const string WaitForMachine = "#FLUSH WAIT";
+
+        /// <summary>
+        /// Ends the program when the control sees neither pallet in the machine: the pallet macro
+        /// would return without swapping, and the next sheet would be cut on top of the last.
+        /// </summary>
+        private static void WriteStopWithoutAPallet(TextWriter w)
+        {
+            CIFiberFormatter.Line(w, WaitForMachine);
+            CIFiberFormatter.Line(w, "$IF V.E.TOP_TABLE_IN == 0");
+            CIFiberFormatter.Line(w, "$IF V.E.BOTTOM_TABLE_IN == 0");
+            CIFiberFormatter.Line(w, "#MSG SYN HMI [\"NO PALLET DETECTED IN THE MACHINE - PROGRAM STOPPED\"]");
+            CIFiberFormatter.Line(w, "M30");
+            CIFiberFormatter.Line(w, "$ENDIF");
+            CIFiberFormatter.Line(w, "$ENDIF");
         }
 
         private void WriteHeader(Nest nest, Plate firstSheet, IReadOnlyList<SheetRun> runs, TextWriter w)
@@ -436,9 +442,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private void WriteTail(TextWriter w)
         {
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
-            CIFiberFormatter.Line(w, $"L {_config.ProgramEndMacro}");
-            if (_config.PalletChangeAtEnd && !string.IsNullOrWhiteSpace(_config.PalletChangeCode))
-                CIFiberFormatter.Line(w, _config.PalletChangeCode.Trim());
+            WriteCall(_config.ProgramEndMacro, w);
             CIFiberFormatter.Line(w, "M30");
             CIFiberFormatter.Line(w, "%");
         }

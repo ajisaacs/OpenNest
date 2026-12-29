@@ -72,12 +72,13 @@ public class CIFiberMultiSheetTests
                 "( Sheet number - 6 )",
             },
             lines.Where(l => l.StartsWith("( Sheet number") || l.StartsWith("( Layout")));
-        Assert.Equal(6, lines.Count(l => l == "L CHANGE_PALLET.NC")); // five changes and the last sheet out
-        Assert.Single(lines, "M30");
+        Assert.Equal(5, lines.Count(l => l == "L CHANGE_PALLET.NC"));
+        Assert.Equal(5, lines.Count(l => l == "M00"));
+        Assert.Equal(6, lines.Count(l => l == "M30")); // the end, and one stop for a missing pallet a change
         Assert.Contains("( 6 SHEETS - SHEET CHANGE NOT YET TRIED ON THE MACHINE )", lines);
 
-        // Part numbers start over on each sheet, and are set twice in each of the five changes.
-        Assert.Equal(6 + 10, lines.Count(l => l == "V.E.R4=1"));
+        // Part numbers start over on each sheet, and are set in each of the five changes.
+        Assert.Equal(6 + 5, lines.Count(l => l == "V.E.R4=1"));
         Assert.Equal(5, lines.Count(l => l == "V.E.R4=2"));
     }
 
@@ -95,51 +96,79 @@ public class CIFiberMultiSheetTests
         }
     }
 
+    private static readonly string[] StopWithoutAPallet =
+    {
+        "#FLUSH WAIT",
+        "$IF V.E.TOP_TABLE_IN == 0",
+        "$IF V.E.BOTTOM_TABLE_IN == 0",
+        "#MSG SYN HMI [\"NO PALLET DETECTED IN THE MACHINE - PROGRAM STOPPED\"]",
+        "M30",
+        "$ENDIF",
+        "$ENDIF",
+    };
+
     [Fact]
-    public void BetweenSheets_RunsWhatSeparateProgramsWould_AndPointsRestartAtTheNewSheet()
+    public void BetweenSheets_StopsForTheOperator_SwapsInMetric_AndPointsRestartAtTheNewSheet()
     {
         var lines = Post(NestOf(Sheet(2, 2)));
 
         Assert.Equal(
-            new[]
+            new[] { "M00" }.Concat(StopWithoutAPallet).Concat(new[]
             {
-                "/L \"L0\"",
-                "L PROGRAMEND.NC",
-                "L CHANGE_PALLET.NC",
-                "V.E.R3=3",
-                "V.E.R4=1",
-                "V.E.MATERIAL = \"MSN\"",
-                "V.E.THICKNESS = 0.060",
-                "V.E.X_SIZE = 120.000",
-                "V.E.Y_SIZE = 60.000",
-                "V.E.UNIT = 1",
-                "G90",
-                "L PROGRAMSTART.NC",
-                "V.E.R3=3",
-                "V.E.R4=1",
-            },
+                "G90 G71", "L CHANGE_PALLET.NC", "#FLUSH WAIT", "G90 G70", "V.E.R3=3", "V.E.R4=1",
+            }),
             SheetChange(lines, 2));
         Assert.Contains("N3:", lines.Skip(Array.IndexOf(lines, "( Sheet number - 2 )")));
-        Assert.DoesNotContain(lines, l => l.StartsWith("$IF"));
     }
 
     [Fact]
-    public void BetweenSheets_EachPairOfLinesCanBeTurnedOff()
+    public void SeveralSheets_StartAndEndTheProgramOnce_SoEverySheetKeepsTheFirstZero()
+    {
+        var lines = Post(NestOf(Sheet(1, 3), Sheet(2, 1, 48, 96)));
+
+        Assert.Single(lines, "L PROGRAMSTART.NC");
+        Assert.Single(lines, "L PROGRAMEND.NC");
+        Assert.Equal(3, lines.Count(l => l == "L CHANGE_PALLET.NC"));
+        // The end macro swaps the last sheet out itself when the control is set to.
+        Assert.Equal(new[] { "( PART END )", "/L \"L0\"", "L PROGRAMEND.NC", "M30", "%", "" }, lines.TakeLast(6));
+    }
+
+    [Fact]
+    public void MillimeterNest_StaysMetricAfterThePalletChange()
+    {
+        var nest = NestOf(Sheet(2, 2, 50, 100));
+        nest.Units = Units.Millimeters;
+
+        var change = SheetChange(Post(nest), 2);
+
+        Assert.DoesNotContain(change, l => l.Contains("G70"));
+        Assert.Equal(2, change.Count(l => l == "G90 G71"));
+    }
+
+    [Fact]
+    public void TheStopAndTheNote_CanBeTurnedOff_ButNotThePalletCheck()
     {
         var config = new CIFiberPostConfig
         {
-            EndStartMacrosBetweenSheets = false,
-            SheetValuesBetweenSheets = false,
+            PauseBeforePalletChange = false,
             NoteUntriedSheetChange = false,
-            PalletChangeAtEnd = false,
             PalletChangeCode = " M51 ",
         };
 
         var lines = Post(NestOf(Sheet(1, 2)), config);
 
-        Assert.Equal(new[] { "/L \"L0\"", "M51", "V.E.R3=2", "V.E.R4=1" }, SheetChange(lines, 2));
+        Assert.Equal(
+            StopWithoutAPallet.Concat(new[] { "G90 G71", "M51", "#FLUSH WAIT", "G90 G70", "V.E.R3=2", "V.E.R4=1" }),
+            SheetChange(lines, 2));
         Assert.Contains("( 2 SHEETS )", lines);
-        Assert.Equal(new[] { "L PROGRAMEND.NC", "M30", "%", "" }, lines.TakeLast(4));
+    }
+
+    [Fact]
+    public void AMacroNameTypedWithItsL_IsCalledOnce()
+    {
+        var config = new CIFiberPostConfig { ProgramStartMacro = " l  PROGRAMSTART.NC ", ProgramEndMacro = "/L PROGRAMEND.NC" };
+
+        Assert.Equal(Post(NestOf(Sheet(2, 2))), Post(NestOf(Sheet(2, 2)), config));
     }
 
     [Fact]
@@ -147,7 +176,7 @@ public class CIFiberMultiSheetTests
     {
         var lines = Post(NestOf(Sheet(2, 2), Sheet(1, 1, 48, 96)));
 
-        Assert.Contains("V.E.X_SIZE = 120.000", SheetChange(lines, 2));
+        Assert.DoesNotContain(SheetChange(lines, 2), l => l.Contains("SIZE")); // the same layout again
         Assert.Contains("V.E.X_SIZE = 96.000", SheetChange(lines, 3));
         Assert.Contains("V.E.Y_SIZE = 48.000", SheetChange(lines, 3));
 
@@ -160,16 +189,7 @@ public class CIFiberMultiSheetTests
                 "G90", "L PROGRAMSTART.NC", "P3=V.E.R3", "$GOTO NP3:", "N0:",
             },
             lines.Skip(check).Take(9));
-        Assert.Single(lines, l => l.StartsWith("$IF"));
-    }
-
-    [Fact]
-    public void DifferentSheetSizes_WithoutSheetValues_AreRefused()
-    {
-        var ex = Assert.Throws<InvalidOperationException>(() =>
-            Post(NestOf(Sheet(1, 1), Sheet(1, 1, 48, 96)), new CIFiberPostConfig { SheetValuesBetweenSheets = false }));
-
-        Assert.Contains("One program per sheet", ex.Message);
+        Assert.Single(lines, l => l.StartsWith("$IF V.E.R3"));
     }
 
     [Fact]
@@ -206,7 +226,7 @@ public class CIFiberMultiSheetTests
 
         Assert.Contains("( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )", lines);
         Assert.Single(lines, l => l.StartsWith("( Sheet number"));
-        Assert.Single(lines, "L CHANGE_PALLET.NC");
+        Assert.DoesNotContain("L CHANGE_PALLET.NC", lines);
 
         Assert.DoesNotContain(
             Post(NestOf(Sheet(1, 1)), new CIFiberPostConfig { OneProgramPerSheet = true }),
@@ -220,6 +240,6 @@ public class CIFiberMultiSheetTests
 
         Assert.DoesNotContain(lines, l => l.Contains("SHEETS"));
         Assert.Single(lines, "L PROGRAMSTART.NC");
-        Assert.Equal(new[] { "/L \"L0\"", "L PROGRAMEND.NC", "L CHANGE_PALLET.NC", "M30", "%", "" }, lines.TakeLast(6));
+        Assert.Equal(new[] { "/L \"L0\"", "L PROGRAMEND.NC", "M30", "%", "" }, lines.TakeLast(5));
     }
 }

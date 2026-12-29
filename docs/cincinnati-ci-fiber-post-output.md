@@ -41,8 +41,8 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   `G42`. Cincinnati's LaserNST samples cut both perimeter and holes CCW, so they
   use `G42` on the perimeter and `G41` on holes, the same kerf sides. Paths that
   enclose no area count as holes with `G41`.
-- Tail: `/L "L0"`, `L PROGRAMEND.NC`, the pallet-change code (`L CHANGE_PALLET.NC`), `M30`,
-  and `%`.
+- Tail: `/L "L0"`, `L PROGRAMEND.NC`, `M30` and `%`. The end macro swaps the pallets itself when
+  the control is set to, so the post writes no pallet change there.
 - Several sheets go into one program by default; see [several sheets](#several-sheets).
 - Motion endpoints are sheet-absolute XY. Arc `I`/`J` are offsets from the arc
   start, matching the G162 convention; the post does not explicitly emit G162.
@@ -95,7 +95,7 @@ the material selected there and never from this post.
 
 | Macro | What it does | Where the post calls it |
 |---|---|---|
-| `L0` | Sets the pierce heights, focus and head lift for the next cut. It moves nothing and does not pierce | Before the rapid to each through-cut, between sheets and before the end macro |
+| `L0` | Sets the pierce heights, focus and head lift for the next cut. It moves nothing and does not pierce | Before the rapid to each through-cut and before the end macro |
 | `L1` | Sets the mark height, focus and head lift for the next etch mark | In place of `L0`, before the rapid to each etch mark |
 | `L2`, `L3`, `L4` | Pierce where the head stands, then turn the laser on with the small, medium or large cutting values, including the kerf radius | Before the lead-in of a contour of that size; `L4` for cut-offs and common-line cuts |
 | `L6` | Cool point: laser off, a delay, laser on. Does nothing for a material without one | After each lead-in, where Cincinnati's programs call it |
@@ -215,60 +215,72 @@ marked `( Layout 1 - 2 of 5 )` and so on. (The [Cincinnati CL post](cincinnati-p
 the same with a main program that calls each layout's sub-program once, with an `L` repeat count for its quantity. Here each sheet is
 written out, because a restart needs its own label for each cut on each sheet.)
 
-**Not confirmed by Cincinnati and not yet run on the machine:** the lines between two sheets. The
-program says so in its header until **Note that the sheet change is untried** is cleared. They are
-what running one program per sheet back to back would do:
+**Not yet run on the machine:** the lines between two sheets. The program says so in its header until
+**Note that the sheet change is untried** is cleared. They follow from the control's own macro files
+(December 29, 2026):
 
 ```text
 ( PART END )
-/L "L0"
-L PROGRAMEND.NC
+M00
+#FLUSH WAIT
+$IF V.E.TOP_TABLE_IN == 0
+$IF V.E.BOTTOM_TABLE_IN == 0
+#MSG SYN HMI ["NO PALLET DETECTED IN THE MACHINE - PROGRAM STOPPED"]
+M30
+$ENDIF
+$ENDIF
+G90 G71
 L CHANGE_PALLET.NC
-V.E.R3=57
-V.E.R4=1
-V.E.MATERIAL = "MSN"
-V.E.THICKNESS = 0.135
-V.E.X_SIZE = 120.000
-V.E.Y_SIZE = 60.000
-V.E.SHEET_WEIGHT = 275.66
-V.E.UNIT = 1
-G90
-L PROGRAMSTART.NC
+#FLUSH WAIT
+G90 G70
 V.E.R3=57
 V.E.R4=1
 ( Sheet number - 2 )
 ```
 
-- **End and start macros between sheets** drops `L PROGRAMEND.NC`, `G90` and `L PROGRAMSTART.NC`.
-- **Sheet values between sheets** drops the `V.E.*` values. Sheets of different sizes are then
+- **`M00`** waits for the operator to press start: check that the next sheet is loaded and the area is
+  clear. The end macro swaps only when its swap option is on and the operator has marked the pallet
+  ready; calling `CHANGE_PALLET.NC` directly skips both checks. **Stop before each pallet change** drops the line.
+- **The `$IF` lines** end the program when the control sees neither pallet in the machine.
+  `CHANGE_PALLET.NC` would return without swapping, and the next sheet would be cut on top of the last.
+- **`G71`** is there because `CHANGE_PALLET.NC` lifts the head to `Z1`, meaning millimeters. In inches
+  that is past the axis limit. `G70` puts an inch program back; a millimeter one gets `G71`.
+- **The zero:** `PROGRAMSTART.NC` takes the head's position as the sheet's zero, so it runs once and
+  every sheet uses the first one's. Load each sheet in the same place on its pallet. The control's
+  edge finding runs in that macro too, so it finds the first sheet only: use **One program per sheet**
+  with it.
+- `PROGRAMEND.NC` also runs once, after the last sheet.
+- The sheet's size and weight are written after the change when the next sheet is another layout.
+- **Pallet change code** is the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is
   refused.
-- **Pallet change code** is the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is refused, since the next
-  sheet would be cut on top of the last.
-- **Pallet change after last sheet** writes the code at the end of the program too.
+
+Cincinnati's own nesting software writes `L PROGRAMEND_2.NC` and `L PROGRAMSTART_2.NC` between
+sheets (December 2026). Those two files were not on the machine, so this post does not call them.
 
 Restart:
 
 - Contour labels and `V.E.R3` count up through the whole program, so each names one cut on one
   sheet. `V.E.R4` and the part comments start over on each sheet.
 - `V.E.R3` and `V.E.R4` are set to the next sheet's first label and part right after the pallet
-  change, and again after the start macro in case it resets them. Otherwise a stop before that
-  sheet's first cut would restart at the last cut of the sheet that just left. This does not cover a
-  stop during the swap itself: check which sheet is in the machine before restarting there.
+  change. A stop before that, at `M00` or during the swap, still holds the last cut of the sheet
+  before: a restart would make that cut again on whichever sheet is in the machine. Check the sheet and
+  the restart number first.
+- A restart keeps the zero the first sheet was started with.
 - A restart jumps past the sheet changes, so the start macro would see the first sheet's size. When
   sheets differ in size, the header gives it the right one: `$IF V.E.R3 >= <label>`, the two size
-  values, `$ENDIF`, for each change of size. This is also untried. It relies on `V.E.R3` being 0 at a
-  normal start: if the last run's number is still there until the start macro clears it, a normal run
-  would start with the wrong size. Keep sheets of different sizes in separate programs until
-  Cincinnati answers question 3 below.
+  values, `$ENDIF`, for each change of size. This is also untried. `PROGRAMEND.NC` sets `V.E.R3` back
+  to 0, so only a program that was stopped early leaves a number there; set it to 0 to start over.
 - The handbook lists `V.E.R3` and `V.E.R4` as 0 to 9999. A program that needs more is refused before
   anything is written, with the number it needs. Turn on **One program per sheet**, or split the
   sheets between nests.
 
 With **One program per sheet** on, each layout is a complete program: `JOB.cnc` becomes `JOB-1.cnc`,
 `JOB-2.cnc`, ... when there is more than one. A repeated layout is written once, and its header says
-how often to run it (`( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )`). This matches Cincinnati's samples,
-which hold one sheet each, and is the fallback until the sheet change has been proven. Posting to a
-stream always makes one program, so it rejects several layouts in this mode. Plates without parts
+how often to run it (`( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )`). This is the form that has cut a good
+part on the machine, and the fallback until the sheet change has been proven. Each program takes the
+head's position as its zero when it starts, so put the head at the sheet's corner first. The pallets
+swap at the end when the control's pallet swap option is on and the pallet is marked ready. Posting to
+a stream always makes one program, so it rejects several layouts in this mode. Plates without parts
 are never posted.
 
 ## Common lines
@@ -323,16 +335,14 @@ that already has settings needs rows added or removed there.
 - `InchUnitCode` defaults to `1`; `MetricUnitCode` defaults to `0`, which the
   macros read as metric; no metric program has been run. Table limits compare directly with nest dimensions, without unit
   conversion. Do not assume changing the unit code establishes metric support.
-- `PalletChangeCode` defaults to `L CHANGE_PALLET.NC`, which Cincinnati's own pallet test (June 2026)
-  calls over and over from one program with no stop for the operator. That test cuts nothing and
-  bypasses the table interlock, which this post never does, so it does not show the call working
-  between two cut sheets. Settings saved before this default hold the `M50` they started with, which loads as
-  the call; an `M50` saved since is kept, unless an older
-  version sharing the settings saves them again. Cincinnati's August 2026 program ends `L PROGRAMEND.NC`,
-  `M50`, `M30`, and their CNC Codes Handbook calls M50 "Table In" and M51 "Table Out". The swap
-  expects the waiting pallet to be loaded. Their June and October 2026 programs end with `M30`
-  and no pallet change; clear **Pallet change after last sheet** to match.
-- **Untried on a machine:** the lines between sheets are inferred, not observed. Prove them on the
+- `PalletChangeCode` defaults to `L CHANGE_PALLET.NC`, which the control's pallet swap button and its
+  `PROGRAMEND.NC` run. It checks which pallet is in and swaps it for the other with M50 to M53, with
+  the table interlock bypassed while it moves. Settings saved before this default hold the `M50` they
+  started with, which loads as the call; an `M50` saved since is kept, unless an older version sharing
+  the settings saves them again. `M50` alone only moves the table in. The retired settings
+  **Pallet change after last sheet**, **End and start macros between sheets** and **Sheet values between
+  sheets** are ignored when they are found.
+- **Untried on a machine:** the lines between sheets are worked out from the macros, not observed. Prove them on the
   machine before production, or turn on **One program per sheet**.
 - All programs are generated and every sheet is validated before any file is
   written, so a failed file post writes nothing. A failed stream post may leave
@@ -426,7 +436,8 @@ settings' macro names, unit codes and material codes:
   many times; `RUN THIS PROGRAM n TIMES` sets the quantity of a one-sheet program.
 - Other software's habits are read too: modal moves, `G91`, `G161`, lowercase, spaces between
   words, `;` comments, `G141`, `G40`, `M104 Z2.0` (read as a head raise), `M50` or
-  `L CHANGE_PALLET.NC` as the pallet change whichever one is set, no `L6` (the lead-in ends
+  `L CHANGE_PALLET.NC` as the pallet change whichever one is set, `PROGRAMSTART_2.NC` and
+  `PROGRAMEND_2.NC` around each sheet, `G70` and `G71` (coordinates are converted to the program's units), no `L6` (the lead-in ends
   where the path first reaches the point it closes on) and a missing `ZHSOFF`. A line it does not
   understand becomes a warning with its line number; only a file with no motion at all is refused.
 - The configured **Head height lock** and **unlock** blocks, and `G32`/`G33` (read as lock and
@@ -436,7 +447,8 @@ settings' macro names, unit codes and material codes:
 
 ## Open questions
 
-Nothing below has run on the machine. The evidence is the production nest this post follows
+One sheet cut in the form above came out right on December 29, 2026, with no etch marks, cut-offs or sheet
+change. Nothing else below has run on the machine. The evidence is the production nest this post follows
 (Cincinnati, August 20, 2026), the October 2026 Cincinnati samples and handbook named above, and
 another CAM system's post settings and output for the same machine, and a code list received
 12/18/2026, not yet confirmed by Cincinnati.
@@ -445,13 +457,13 @@ another CAM system's post settings and output for the same machine, and a code l
 |---|---|---|---|---|
 | 1 | Exactly what sizes divide small (`L2`), medium (`L3`) and large (`L4`) contours? | See [cutting conditions](#cutting-conditions). By area, Cincinnati's programs use `L2` up to 0.3 in, `L3` from 0.4 to 0.7 in and `L4` from 1 in, the same on .060 and .105. | `L2` up to 0.375 in, `L3` up to 0.75 in, `L4` above. | Set **Small contours up to** and **Large contours above**. |
 | 2 | Answered: `L1` and `L7` are the etch setup and the etch. | The macro files. | Marks left out until one has been run; `L1` and `L7` when they are turned on. | |
-| 3 | What goes between two sheets of one program? Must `PROGRAMEND.NC` and `PROGRAMSTART.NC` run around the swap, and the `V.E.*` values be written again? Where is `V.E.R3` reset: in one of those macros, or by the control before the program starts? | None: every Cincinnati program seen holds one sheet. | Both, as separate programs would. See [several sheets](#several-sheets). | Clear **End and start macros between sheets** or **Sheet values between sheets**. |
-| 4 | Does `L CHANGE_PALLET.NC` swap the pallets between two cut sheets, does `PROGRAMEND.NC` already swap them, and should a swap follow the last sheet? | Cincinnati's pallet test calls `L CHANGE_PALLET.NC` and no `M50`. August nest: `M50`, `M30`. June and October samples: `M30` only. | `L CHANGE_PALLET.NC` between sheets and after the last. | Change **Pallet change code** or clear **Pallet change after last sheet**. |
+| 3 | Do the lines between two sheets work on the machine? | Worked out from the control's macros; Cincinnati's own nesting software calls `PROGRAMEND_2.NC` and `PROGRAMSTART_2.NC`, which were not on it. | See [several sheets](#several-sheets). | Turn on **One program per sheet**. |
+| 4 | Answered: `CHANGE_PALLET.NC` swaps the pallets, and `PROGRAMEND.NC` calls it when the control's swap option is on and the pallet is marked ready. | The macro files and the control's logic. | The call between sheets, and none after the last. | |
 | 5 | Answered: `G141` need not be written. | The condition macros and `L7` select it, and `ZHSOFF` cancels it. | Never written. | |
 | 6 | Is the lift after each cut enough for a long rapid over cut parts? | `ZHSOFF` lifts the head by the material's lift height, 0.25 to 1 in in the library. `M104 Z2.0`, which another CAM system writes, is in none of the macros. | **Head raise** is blank, so a nest with a marked rapid is refused. | Treat the lift as the raise, or enter a higher one. |
 | 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. They are in none of the macros, and [not the controller's standard codes](#answered-from-the-controller-manual). The macros stop height following with `Z[DIST_CTRL OFF NO_MOVE]` and start it with `M20`. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | Fill those settings once a lock has been tried. |
 | 8 | Is 9999 the limit for restart labels? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. Labels must be unique, as [the manual's jump rule](#answered-from-the-controller-manual) shows. | Count up through the program; more than 9999 is refused. | None expected. |
-| 9 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC` and `CHANGE_PALLET.NC` contain? | The other macros are [known](#macro-meanings); these three have not been seen. | Assumes the start macro sets up each sheet and the end macro does not swap pallets. | Answers 3 and 4. |
+| 9 | Answered: what `PROGRAMSTART.NC`, `PROGRAMEND.NC` and `CHANGE_PALLET.NC` contain. | The macro files; see [several sheets](#several-sheets). | Start and end macros once a program. | |
 
 ### Answered from the controller manual
 
@@ -473,8 +485,8 @@ macros or M codes do, and none has been tried on the machine.
   cut-off they are not standard codes, so they mean something only if the machine builder defined
   them.
 - **A quoted name after `L` is a macro name** ("Parametric subroutine call"). `L "L4"` calls the
-  subroutine the macro `L4` names, or a subroutine called `L4` when no such macro is defined. Where
-  the machine defines the names is not known; `PROGRAMSTART.NC` is the likely place.
+  subroutine the macro `L4` names, or a subroutine called `L4` when no such macro is defined.
+  `PROGRAMSTART.NC` defines them, from files the material library writes.
 
 Also unconfirmed, but not asked:
 

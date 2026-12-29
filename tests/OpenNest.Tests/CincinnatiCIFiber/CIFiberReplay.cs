@@ -47,6 +47,9 @@ internal static class CIFiberReplay
                 || line.StartsWith('L') || line.StartsWith('V') || line.StartsWith('$') || line.StartsWith('P'))
                 continue;
 
+            if (line is "G90 G70" or "G90 G71")
+                continue; // units around a pallet change
+
             var words = Word.Matches(line).ToDictionary(m => m.Groups[1].Value, m => double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
             if (!line.StartsWith('G') || !words.TryGetValue("G", out var g))
                 continue;

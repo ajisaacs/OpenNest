@@ -526,6 +526,40 @@ public class CIFiberReaderTests
     }
 
     [Fact]
+    public void CincinnatisSeveralSheetMacros_StartTheNextSheet()
+    {
+        // No sheet comments, so only the macros divide the sheets.
+        var change = string.Join("\n", "L PROGRAMEND_2.NC", "V.E.X_SIZE = 96.000", "V.E.Y_SIZE = 48.000", "L PROGRAMSTART_2.NC");
+        var program = Snippet(Material, string.Join("\n", Contour(), change, Contour(5, 2)))
+            .Replace("L PROGRAMSTART.NC", "L PROGRAMSTART_2.NC");
+
+        var read = Read(program);
+
+        Assert.Empty(read.Warnings);
+        Assert.Equal(new[] { 1, 1 }, read.Sheets.Select(sheet => sheet.Cuts.Count()));
+        Assert.Equal((96.0, 48.0), (read.Sheets[1].Length, read.Sheets[1].Width));
+        Assert.Equal(1, new CIFiberProgramReader(new CIFiberPostConfig()).Recognize(program));
+    }
+
+    [Theory]
+    [InlineData("G90 G70", 1.0)]
+    [InlineData("G90", 25.4)] // still metric: the new sheet would be cut 25 times too small
+    public void APalletChange_IsReadWithoutWarnings_AndTheUnitsItLeavesAreFollowed(string after, double shrink)
+    {
+        var change = string.Join("\n", "M00", "#FLUSH WAIT", "$IF V.E.TOP_TABLE_IN == 0", "$IF V.E.BOTTOM_TABLE_IN == 0",
+            "#MSG SYN HMI [\"NO PALLET\"]", "M30", "$ENDIF", "$ENDIF", "G90 G71", "L CHANGE_PALLET.NC", "#FLUSH WAIT", after);
+
+        var read = Read(Snippet(Material, string.Join("\n", Contour(), change, Contour(5, 2))));
+
+        Assert.Empty(read.Warnings);
+        Assert.Equal(2, read.Sheets.Count);
+        var plain = Read(Snippet(Material, Contour(5, 2))).Sheets[0].Cuts.First().Pierce;
+        var pierce = read.Sheets[1].Cuts.First().Pierce;
+        Assert.Equal(plain.X / shrink, pierce.X, 6);
+        Assert.Equal(plain.Y / shrink, pierce.Y, 6);
+    }
+
+    [Fact]
     public void HeadRaise_MarksTheNextCut()
     {
         var body = Contour(1, 1) + "\n" + Contour(4, 2).Replace("G0X4", "M104 Z2.0\nG0X4");

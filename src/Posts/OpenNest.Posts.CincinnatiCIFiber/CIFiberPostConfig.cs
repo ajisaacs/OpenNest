@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using OpenNest.CNC;
 using OpenNest.PostSettings;
 
@@ -137,8 +138,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public bool OneProgramPerSheet { get; set; } = false;
 
         /// <summary>
-        /// The pallet change program on the control, as Cincinnati's own pallet test calls it over
-        /// and over from one program.
+        /// The pallet change program on the control. Its pallet swap button and, when the swap option
+        /// is on, its end macro run it too.
         /// </summary>
         internal const string ChangePalletCall = "L CHANGE_PALLET.NC";
 
@@ -146,52 +147,34 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         internal const string TableInCode = "M50";
 
         /// <summary>
-        /// Line written to swap pallets: between sheets in a single program and, with
-        /// <see cref="PalletChangeAtEnd"/>, after the last sheet. Not yet confirmed by Cincinnati
-        /// for a cutting program. Blank writes no pallet change, so a program of several sheets is
+        /// Line written to swap the pallets between two sheets of one program. After the last sheet
+        /// the end macro swaps them when the control's own pallet swap option is on, so this code is
+        /// never written there. Blank writes no pallet change, so a program of several sheets is
         /// refused.
         /// </summary>
         [DisplayName("Pallet change code")]
         [Description(
-            "Swaps pallets: the waiting pallet comes in and the cut sheet goes out, so load the waiting pallet first. "
-                + "L CHANGE_PALLET.NC is what Cincinnati's own pallet test runs; M50 (Table In) ends their August 2026 "
-                + "program. UNCONFIRMED between two cut sheets. Blank writes no pallet change, and a program of several "
-                + "sheets is refused."
+            "Swaps the pallets between two sheets of one program: the waiting pallet comes in and the cut sheet goes out. "
+                + "L CHANGE_PALLET.NC is what the control's own pallet swap button runs. UNCONFIRMED between two cut sheets. "
+                + "After the last sheet the end macro swaps them, if the control's pallet swap option is on. Blank refuses a "
+                + "program of several sheets."
         )]
         [PostSetting(SheetsSection, 1)]
         public string PalletChangeCode { get; set; } = ChangePalletCall;
 
-        /// <summary>Also swap pallets after the last sheet, as Cincinnati's August 2026 program does.</summary>
-        [DisplayName("Pallet change after last sheet")]
+        /// <summary>
+        /// Stop (M00) before each pallet change until the operator presses start. The end macro swaps
+        /// only when the operator has marked the waiting pallet ready; calling the pallet change
+        /// directly skips that check.
+        /// </summary>
+        [DisplayName("Stop before each pallet change")]
         [Description(
-            "Also swap pallets at the end of the program. Cincinnati's August 2026 program does; their October 2026 samples do not."
+            "The program stops (M00) before it swaps the pallets, until the operator presses start: check that the next "
+                + "sheet is loaded and the area is clear. The control does not wait for Pallet Ready here, so clear this only "
+                + "when every sheet is sure to be loaded in time."
         )]
         [PostSetting(SheetsSection, 2)]
-        public bool PalletChangeAtEnd { get; set; } = true;
-
-        /// <summary>
-        /// Between sheets, call the end macro before the pallet change and the start macro after
-        /// it, as running one program per sheet back to back would. Unconfirmed.
-        /// </summary>
-        [DisplayName("End and start macros between sheets")]
-        [Description(
-            "In a program of several sheets, call the end macro before each pallet change and the start macro after it, "
-                + "as separate programs would. UNCONFIRMED by Cincinnati."
-        )]
-        [PostSetting(SheetsSection, 3)]
-        public bool EndStartMacrosBetweenSheets { get; set; } = true;
-
-        /// <summary>
-        /// Write the V.E.* sheet values (material, thickness, size, unit) again after each pallet
-        /// change. Needed when the sheets are different sizes. Unconfirmed.
-        /// </summary>
-        [DisplayName("Sheet values between sheets")]
-        [Description(
-            "In a program of several sheets, write the material, thickness, sheet size and unit again after each pallet "
-                + "change. Without it, sheets of different sizes cannot share a program. UNCONFIRMED by Cincinnati."
-        )]
-        [PostSetting(SheetsSection, 4)]
-        public bool SheetValuesBetweenSheets { get; set; } = true;
+        public bool PauseBeforePalletChange { get; set; } = true;
 
         /// <summary>
         /// Note in the header of a program of several sheets that the sheet change has not been
@@ -202,7 +185,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             "Write a comment at the top of a program of several sheets saying the sheet change has not been tried on the "
                 + "machine. Clear it once it has."
         )]
-        [PostSetting(SheetsSection, 5)]
+        [PostSetting(SheetsSection, 3)]
         public bool NoteUntriedSheetChange { get; set; } = true;
 
         /// <summary>
@@ -266,7 +249,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         [DisplayName("Pierce (L0)")]
         [Description(
             "Gets the next pierce ready (heights, focus, head lift). The pierce itself is in the condition macro. Called before "
-                + "the rapid to each through-cut, between sheets and before the end macro."
+                + "the rapid to each through-cut and before the end macro."
         )]
         [PostSetting(MacrosSection, 0)]
         public string LayerCancel { get; set; } = "L0";
@@ -314,7 +297,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>External program called once at program start.</summary>
         [DisplayName("Start macro")]
-        [Description("Program called once at the start (L name).")]
+        [Description("Program called once at the start (L name). It takes the head's position as the sheet's zero.")]
         [PostSetting(MacrosSection, 5)]
         public string ProgramStartMacro { get; set; } = "PROGRAMSTART.NC";
 
@@ -466,6 +449,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 return LayerLarge;
             return inches > SmallUpToDiameter + SizeTolerance ? LayerMedium : LayerSmall;
         }
+
+        /// <summary>
+        /// A called program's name without the "L" someone may type in front of it, as the pallet code
+        /// needs; written as typed it would give "L L NAME".
+        /// </summary>
+        internal static string CallName(string name) => TypedCall.Replace(name ?? "", "").Trim();
+
+        private static readonly Regex TypedCall = new(@"^\s*/?\s*L\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Reads saved settings, including names since retired. The conditions were first saved as

@@ -66,9 +66,9 @@ public sealed class CIFiberProgramReader
     private double Score(string head)
     {
         var score = 0.0;
-        var startMacro = string.IsNullOrWhiteSpace(_config.ProgramStartMacro) ? "PROGRAMSTART.NC" : _config.ProgramStartMacro.Trim();
-        if (HasLine(head, @"L\s+" + Regex.Escape(startMacro) + @"\s*$")
-            || HasLine(head, @"L\s+PROGRAMSTART\.NC\s*$"))
+        var startMacro = CIFiberPostConfig.CallName(_config.ProgramStartMacro);
+        if ((startMacro.Length > 0 && HasLine(head, @"L\s+" + Regex.Escape(startMacro) + @"\s*$"))
+            || HasLine(head, @"L\s+PROGRAMSTART(_2)?\.NC\s*$"))
             score += 0.4;
         if (HasLine(head, @"V\.E\.(MATERIAL|THICKNESS|X_SIZE|Y_SIZE|UNIT)\s*="))
             score += 0.3;
@@ -141,12 +141,15 @@ public sealed class CIFiberProgramReader
     {
         private const double PointTolerance = 1e-4;
 
+        private const double MillimetersPerInch = 25.4;
+
         private static readonly Regex Word = Pattern(@"\G\s*([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))");
         private static readonly Regex MacroCall = Pattern("^L\\s*\"([^\"]*)\"$");
         private static readonly Regex ExternalCall = Pattern(@"^L\s+([^\s""]+)$");
         private static readonly Regex Label = Pattern(@"^N(\d+)\s*:$");
         private static readonly Regex LineNumber = Pattern(@"^N\d+(?!\d|\s*:)\s*(?=\S)");
         private static readonly Regex Variable = Pattern(@"^V\.E\.([A-Z0-9_]+)\s*=\s*(.*)$");
+        private static readonly Regex ControlMessage = Pattern(@"^#MSG\b");
         private static readonly Regex Parameter = Pattern(@"^P\d+\s*=");
         private static readonly Regex PartNumberComment = AnyCase(@"^PART\s*#\s*(\d+)$");
         private static readonly Regex PartNameComment = AnyCase(@"^PART\s*:\s*(.*)$");
@@ -200,6 +203,7 @@ public sealed class CIFiberProgramReader
         private bool _sawMotion;
         private bool _ended;
         private int _ifDepth;
+        private Units? _activeUnits;
         private int _runTimes;
 
         public ReadSession(CIFiberPostConfig config, string sourceName, List<string> lines)
@@ -308,15 +312,18 @@ public sealed class CIFiberProgramReader
                 _ifDepth = System.Math.Max(0, _ifDepth - 1);
                 return;
             }
-            // The header's restart blocks hold another sheet's size; anything else in one is not read.
+            // The header's restart blocks hold another sheet's size, and the block before a pallet change
+            // stops the program with a message; anything else in one is not read.
             if (_ifDepth > 0)
             {
-                if (!Variable.IsMatch(upper))
+                if (!Variable.IsMatch(upper) && !ControlMessage.IsMatch(upper) && upper != "M30")
                     _program.Warn(number, $"Not read inside a $IF block: {raw.Trim()}");
                 return;
             }
             if (upper.StartsWith('$'))
                 return; // the restart jump
+            if (upper == "#FLUSH WAIT" || ControlMessage.IsMatch(upper))
+                return; // the control waits or shows a message: neither moves anything
 
             if (upper == "%")
             {
@@ -589,16 +596,20 @@ public sealed class CIFiberProgramReader
             _sheetEnded = true;
         }
 
+        // Cincinnati's nesting software calls these around every sheet of a program of several.
+        private const string SeveralSheetsStart = "PROGRAMSTART_2.NC";
+        private const string SeveralSheetsEnd = "PROGRAMEND_2.NC";
+
         private void ReadExternalCall(string name, int number)
         {
-            if (IsPalletChange($"L {name}"))
+            if (IsPalletChange($"L {name}") || Same(name, SeveralSheetsEnd))
             {
                 EndSheet(number);
                 return;
             }
-            if (Same(name, _config.ProgramStartMacro))
+            if (Same(name, CIFiberPostConfig.CallName(_config.ProgramStartMacro)) || Same(name, SeveralSheetsStart))
                 return;
-            if (Same(name, _config.ProgramEndMacro))
+            if (Same(name, CIFiberPostConfig.CallName(_config.ProgramEndMacro)))
             {
                 FinishCut(number, missingEnd: true);
                 _part = null;
@@ -810,6 +821,12 @@ public sealed class CIFiberProgramReader
                 return;
             }
 
+            var scale = UnitScale();
+            x *= scale;
+            y *= scale;
+            i *= scale;
+            j *= scale;
+
             var target = _incremental
                 ? _position + new Vector(x ?? 0, y ?? 0)
                 : new Vector(x ?? _position.X, y ?? _position.Y);
@@ -834,6 +851,17 @@ public sealed class CIFiberProgramReader
                     Cut(new ArcMove(target, center, _motion == 2 ? RotationType.CW : RotationType.CCW), number);
                     break;
             }
+        }
+
+        /// <summary>
+        /// What turns a coordinate into the program's units: 1 unless <c>G70</c> or <c>G71</c> left the
+        /// control in the other ones, as around a pallet change.
+        /// </summary>
+        private double UnitScale()
+        {
+            if (_activeUnits == null || _activeUnits == _program.Units)
+                return 1;
+            return _activeUnits == Units.Millimeters ? 1 / MillimetersPerInch : MillimetersPerInch;
         }
 
         /// <summary>Reads a G code; false when it is not known.</summary>
@@ -863,6 +891,12 @@ public sealed class CIFiberProgramReader
                 case 42:
                     EnsureCut(number);
                     _cut.Cut.Compensation = PostedCompensation.Right;
+                    return true;
+                case 70:
+                    _activeUnits = Units.Inches;
+                    return true;
+                case 71:
+                    _activeUnits = Units.Millimeters;
                     return true;
                 case 90:
                     _incremental = false;
@@ -905,6 +939,8 @@ public sealed class CIFiberProgramReader
                 End(number);
                 return false;
             }
+            if (value == code && (code == 0 || code == 1))
+                return false; // a stop for the operator
             if (value == code && code == 104)
             {
                 _raiseNext = true;

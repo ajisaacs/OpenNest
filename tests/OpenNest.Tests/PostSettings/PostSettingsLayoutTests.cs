@@ -46,8 +46,7 @@ public class PostSettingsLayoutTests
         Assert.Equal(
             new[]
             {
-                "OneProgramPerSheet", "PalletChangeCode", "PalletChangeAtEnd",
-                "EndStartMacrosBetweenSheets", "SheetValuesBetweenSheets", "NoteUntriedSheetChange",
+                "OneProgramPerSheet", "PalletChangeCode", "PauseBeforePalletChange", "NoteUntriedSheetChange",
             },
             sheets.Select(f => f.Name)
         );
