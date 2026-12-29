@@ -66,8 +66,9 @@ public class CIFiberConditionTests
     [InlineData(0.4, "L3")]
     [InlineData(0.5, "L3")]
     [InlineData(0.7, "L3")]
-    [InlineData(0.75, "L3")]
-    [InlineData(0.755, "L4")]
+    [InlineData(0.832, "L3")] // the area of a rounded cutout in their December 2026 nest
+    [InlineData(0.9, "L3")]
+    [InlineData(0.905, "L4")]
     [InlineData(1.0, "L4")] // and their October 2026 sample
     public void Defaults_ReproduceCincinnatisCircles(double diameter, string expected)
     {
@@ -95,8 +96,8 @@ public class CIFiberConditionTests
     [Theory]
     [InlineData(0.375, 3, "L2")]
     [InlineData(0.375, 4, "L2")]
-    [InlineData(0.75, 3, "L3")]
-    [InlineData(0.75, 4, "L3")]
+    [InlineData(0.9, 3, "L3")]
+    [InlineData(0.9, 4, "L3")]
     public void HolesAtALimit_GetOneCondition_WhateverTheRounding(double diameter, int decimals, string expected)
     {
         // The same hole pierced toward 36 angles, as read back from a program with rounded coordinates.
@@ -118,7 +119,7 @@ public class CIFiberConditionTests
 
     [Theory]
     [InlineData(0.25, 1.0, "L3")]
-    [InlineData(0.7, 0.7, "L4")]
+    [InlineData(0.85, 0.85, "L4")]
     [InlineData(4.0, 4.0, "L4")]
     public void ATab_DoesNotChangeTheCondition(double width, double height, string expected)
     {
@@ -268,11 +269,11 @@ public class CIFiberConditionTests
     [Fact]
     public void OpenArc_CountsAsFarAsItReaches()
     {
-        // Three quarters of a 0.78 in circle. Closed straight across, its area would be medium.
+        // Three quarters of a 0.93 in circle. Closed straight across, its area would be medium.
         var program = new Program(Mode.Absolute);
         program.Codes.Add(new RapidMove(new Vector(5, 5)));
-        program.Codes.Add(new LinearMove(new Vector(5.39, 5)) { Layer = LayerType.Leadin });
-        program.Codes.Add(new ArcMove(new Vector(5, 4.61), new Vector(5, 5), RotationType.CCW) { Layer = LayerType.Cut });
+        program.Codes.Add(new LinearMove(new Vector(5.465, 5)) { Layer = LayerType.Leadin });
+        program.Codes.Add(new ArcMove(new Vector(5, 4.535), new Vector(5, 5), RotationType.CCW) { Layer = LayerType.Cut });
         AddRectangle(program, Vector.Zero, 10, 10);
 
         Assert.Equal(new[] { "/L \"L4\"", "/L \"L4\"" }, Conditions(NestOf(program)));
@@ -285,17 +286,17 @@ public class CIFiberConditionTests
     [InlineData(90)]
     public void TurningThePart_DoesNotChangeTheCondition(double degrees)
     {
-        // A 0.15 x 3.15 slot with round ends, a 0.19 square and a 0.21 x 3 cutout.
+        // A 0.15 x 5.15 slot with round ends, a 0.19 square and a 0.21 x 4 cutout.
         var program = new Program(Mode.Absolute);
         program.Codes.Add(new RapidMove(new Vector(3, 2.075)));
         program.Codes.Add(new LinearMove(new Vector(3, 2)) { Layer = LayerType.Leadin });
-        program.Codes.Add(new LinearMove(new Vector(5, 2)) { Layer = LayerType.Cut });
-        program.Codes.Add(new ArcMove(new Vector(5, 2.15), new Vector(5, 2.075), RotationType.CCW) { Layer = LayerType.Cut });
+        program.Codes.Add(new LinearMove(new Vector(7, 2)) { Layer = LayerType.Cut });
+        program.Codes.Add(new ArcMove(new Vector(7, 2.15), new Vector(7, 2.075), RotationType.CCW) { Layer = LayerType.Cut });
         program.Codes.Add(new LinearMove(new Vector(2, 2.15)) { Layer = LayerType.Cut });
         program.Codes.Add(new ArcMove(new Vector(2, 2), new Vector(2, 2.075), RotationType.CCW) { Layer = LayerType.Cut });
         program.Codes.Add(new LinearMove(new Vector(3, 2)) { Layer = LayerType.Cut });
         AddRectangle(program, new Vector(7, 7), 0.19, 0.19);
-        AddRectangle(program, new Vector(2, 5), 3, 0.21);
+        AddRectangle(program, new Vector(2, 5), 4, 0.21);
         AddRectangle(program, Vector.Zero, 10, 10);
         var nest = NestOf(program);
         nest.Plates[0].Parts[0].Rotate(OpenNest.Math.Angle.ToRadians(degrees));
@@ -330,8 +331,8 @@ public class CIFiberConditionTests
     [Theory]
     [InlineData(9.5, "L2")]
     [InlineData(9.6, "L3")]
-    [InlineData(19.0, "L3")]
-    [InlineData(19.2, "L4")]
+    [InlineData(22.8, "L3")]
+    [InlineData(23.0, "L4")]
     public void MillimeterNest_ComparesInInches(double diameter, string expected)
     {
         var program = new Program(Mode.Absolute);
@@ -425,6 +426,20 @@ public class CIFiberConditionTests
         Assert.Equal("L CHANGE_PALLET.NC", old.PalletChangeCode);
         Assert.Equal("M51", chosen.PalletChangeCode);
         Assert.Equal("", blank.PalletChangeCode);
+    }
+
+    [Fact]
+    public void ALargeLimitSavedAtTheOldDefault_BecomesTheNewOne_UnlessThisVersionSavedIt()
+    {
+        CIFiberPostConfig Load(double limit) => CIFiberPostConfig.FromJson(
+            $$"""{ "PalletChangeCode": "L CHANGE_PALLET.NC", "LargeAboveDiameter": {{limit.ToString(System.Globalization.CultureInfo.InvariantCulture)}} }""");
+        var chosen = new CIFiberPostProcessor(new CIFiberPostConfig { LargeAboveDiameter = 0.75 });
+
+        chosen.LoadConfig(chosen.SerializeConfig());
+
+        Assert.Equal(new CIFiberPostConfig().LargeAboveDiameter, Load(0.75).LargeAboveDiameter);
+        Assert.Equal(0.8, Load(0.8).LargeAboveDiameter);
+        Assert.Equal(0.75, chosen.Config.LargeAboveDiameter);
     }
 
     [Fact]

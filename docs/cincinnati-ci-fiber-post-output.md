@@ -115,7 +115,7 @@ The post picks the condition macro by each contour's size, whether it is a hole 
 
 | Size | Macro | Setting |
 |---|---|---|
-| Over **Large contours above** (0.75 in) | `L4` | **Large contour condition** |
+| Over **Large contours above** (0.9 in) | `L4` | **Large contour condition** |
 | Between the two limits | `L3` | **Medium contour condition** |
 | Up to **Small contours up to** (0.375 in) | `L2` | **Small contour condition** |
 
@@ -141,25 +141,26 @@ Where this comes from:
 - Cincinnati's August 2026 production nest uses `L2` on the holes examined, 0.14 to 0.16 in, and
   `L4` on the perimeters. Their October 2026 sample uses `L4` on a 1 in hole and on its outside.
 - Cincinnati's calibration program, posted for .060 mild steel (June 2026) and .105 stainless (December
-  2026) with the same conditions, and their hole test (May 2026) use all three:
+  2026) with the same conditions, their hole test (May 2026) and a stainless nest (December 2026) use
+  all three:
 
   | Closed contour | Size by area | Macro |
   |---|---|---|
   | Circles from 0.05 to 0.3 in; 0.25 in square | up to 0.3 in | `L2` |
-  | Circles from 0.4 to 0.7 in; 0.25 x 1 in cutouts | 0.4 to 0.7 in | `L3` |
+  | Circles from 0.4 to 0.73 in; 0.25 x 1 in cutouts; a rounded cutout 0.81 x 0.86 in | 0.4 to 0.83 in | `L3` |
   | Circles and squares from 1 in; the outsides | from 1 in | `L4` |
 
 Cincinnati's programs agree with each other: size decides, and area is the measure that fits. The
 0.25 in square and the 0.25 x 1 in cutout have the same width but different conditions, and that cutout and
 the 1 in circle have the same length but different conditions. The default limits sit between the sizes
-seen, 0.3 to 0.4 in and 0.7 to 1 in, and nothing seen changes with thickness between .048 and .105.
+seen, 0.3 to 0.4 in and 0.83 to 1 in, and nothing seen changes with thickness between .048 and .105.
 Once Cincinnati gives the exact limits, set **Small contours up to** and **Large contours above**;
 setting both the same leaves medium out. The calibration program also cuts open lines
 up to 4 in long with `L2` and no lead-in; this post keeps `L4` for long open cuts.
 
 The size limits were once saved as `LargeAboveSize` and `SmallUpToSize` (before that `FastAboveSize`
 and `SlowUpToSize`) and measured a contour's narrow width. Those saved limits are dropped for the
-defaults above. `LayerFast` and `LayerSlow` still load as **Large contour condition** and **Small
+defaults above, and a **Large contours above** saved at its first default, 0.75, becomes 0.9. `LayerFast` and `LayerSlow` still load as **Large contour condition** and **Small
 contour condition**.
 
 Versions before December 2026 wrote `L2` for every hole and `L4` for every perimeter. Settings saved
@@ -455,7 +456,7 @@ another CAM system's post settings and output for the same machine, and a code l
 
 | # | Question | Evidence | This post now | If the answer differs |
 |---|---|---|---|---|
-| 1 | Exactly what sizes divide small (`L2`), medium (`L3`) and large (`L4`) contours? | See [cutting conditions](#cutting-conditions). By area, Cincinnati's programs use `L2` up to 0.3 in, `L3` from 0.4 to 0.7 in and `L4` from 1 in, the same on .060 and .105. | `L2` up to 0.375 in, `L3` up to 0.75 in, `L4` above. | Set **Small contours up to** and **Large contours above**. |
+| 1 | Exactly what sizes divide small (`L2`), medium (`L3`) and large (`L4`) contours? | See [cutting conditions](#cutting-conditions). By area, Cincinnati's programs use `L2` up to 0.3 in, `L3` from 0.4 to 0.83 in and `L4` from 1 in, the same on .060 and .105. | `L2` up to 0.375 in, `L3` up to 0.9 in, `L4` above. | Set **Small contours up to** and **Large contours above**. |
 | 2 | Answered: `L1` and `L7` are the etch setup and the etch. | The macro files. | Marks left out until one has been run; `L1` and `L7` when they are turned on. | |
 | 3 | Do the lines between two sheets work on the machine? | Worked out from the control's macros; Cincinnati's own nesting software calls `PROGRAMEND_2.NC` and `PROGRAMSTART_2.NC`, which were not on it. | See [several sheets](#several-sheets). | Turn on **One program per sheet**. |
 | 4 | Answered: `CHANGE_PALLET.NC` swaps the pallets, and `PROGRAMEND.NC` calls it when the control's swap option is on and the pallet is marked ready. | The macro files and the control's logic. | The call between sheets, and none after the last. | |

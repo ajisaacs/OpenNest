@@ -11,7 +11,7 @@
   "PalletChangeCode": "L CHANGE_PALLET.NC",
   "PauseBeforePalletChange": true,
   "NoteUntriedSheetChange": true,
-  "LargeAboveDiameter": 0.75,
+  "LargeAboveDiameter": 0.9,
   "SmallUpToDiameter": 0.375,
   "LayerLarge": "L4",
   "LayerMedium": "L3",

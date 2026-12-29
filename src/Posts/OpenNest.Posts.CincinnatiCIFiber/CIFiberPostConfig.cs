@@ -191,17 +191,20 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>
         /// Contours larger than this, in inches, get the large contour condition. See
         /// <see cref="CIFiberContourSize"/> for the measure. Millimeter nests are converted.
-        /// Cincinnati's own programs use medium up to 0.7 in and large from 1 in.
+        /// Cincinnati's own programs use medium up to 0.83 in and large from 1 in.
         /// </summary>
         [DisplayName("Large contours above (in)")]
         [Description(
             "Contours larger than this get the large contour condition. The size is a circle's diameter, or for any other "
                 + "closed shape the diameter of the circle with the same area (the longer side of an open path). Always in "
-                + "inches, for millimeter nests too. UNCONFIRMED: Cincinnati's own programs use L3 up to 0.7 in and L4 "
+                + "inches, for millimeter nests too. UNCONFIRMED: Cincinnati's own programs use L3 up to 0.83 in and L4 "
                 + "from 1 in; the limit between is a guess."
         )]
         [PostSetting(ConditionsSection, 0, Minimum = 0, Maximum = 100, DecimalPlaces = 4)]
-        public double LargeAboveDiameter { get; set; } = 0.75;
+        public double LargeAboveDiameter { get; set; } = 0.9;
+
+        // The limit's default until a Cincinnati nest was seen cutting a 0.83 in contour as medium.
+        private const double FirstLargeAboveDiameter = 0.75;
 
         /// <summary>
         /// Contours up to this size, in inches, get the small contour condition; those between it
@@ -469,7 +472,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// "SmallUpToSize", "FastAboveSize" or "SlowUpToSize" measured a contour's narrow width, so
         /// they are dropped for the defaults. Settings from before
         /// <see cref="LargeAboveDiameter"/> also saved the M50 every one of them started with, which
-        /// becomes the current default.
+        /// becomes the current default, and settings from before <see cref="PauseBeforePalletChange"/>
+        /// lose a large limit saved at its first default.
         /// </summary>
         public static CIFiberPostConfig FromJson(string json, JsonSerializerOptions options = null)
         {
@@ -485,6 +489,11 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             var beforeChangePalletCall = !root.TryGetProperty(nameof(LargeAboveDiameter), out _);
             if (beforeChangePalletCall && config.PalletChangeCode?.Trim() == TableInCode)
                 config.PalletChangeCode = ChangePalletCall;
+
+            // Saving writes every setting, so older settings hold the old default whether chosen or not.
+            var beforeNewLimit = !root.TryGetProperty(nameof(PauseBeforePalletChange), out _);
+            if (beforeNewLimit && config.LargeAboveDiameter == FirstLargeAboveDiameter)
+                config.LargeAboveDiameter = new CIFiberPostConfig().LargeAboveDiameter;
             return config;
         }
 
