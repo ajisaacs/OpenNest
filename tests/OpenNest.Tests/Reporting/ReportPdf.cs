@@ -53,16 +53,21 @@ public static class ReportPdf
     }
 
     /// <summary>Summary-page card grid geometry, as laid out by <c>NestPdfWriter</c>.</summary>
-    public const double CardLeft = 36, CardWidth = 129, CardGap = 8;
-    public const int CardsPerRow = 4;
+    public const double CardLeft = 36, CardGap = 8;
+
+    /// <summary>One card's width: 129 four to a row, 266 two to a row.</summary>
+    public static double CardWidth(int cardsPerRow) =>
+        (540 - (cardsPerRow - 1) * CardGap) / cardsPerRow;
 
     /// <summary>
     /// Each summary part card's text, lines joined by '\n', in reading order (page, row, column).
     /// A card ends with its "Plates" line, or its last weight line in a report with one plate or
     /// none; header, footer and the weight note are excluded.
     /// </summary>
-    public static List<string> PartCards(string path)
+    /// <param name="cardsPerRow">Two with up to six drawings that fit the first page.</param>
+    public static List<string> PartCards(string path, int cardsPerRow = 4)
     {
+        var cardWidth = CardWidth(cardsPerRow);
         var html = Run("-bbox", path, "-");
         var cards = new List<(int Page, double Top, int Column, string Text)>();
         var started = false;
@@ -84,10 +89,11 @@ public static class ReportPdf
                         || text.StartsWith("Nest report:", StringComparison.Ordinal)
                         || Regex.IsMatch(text, @"^(Generated \S+ \S+ )?Page \d+ of \d+$")))
                 .Select(row => row.Top).ToList();
-            for (var column = 0; column < CardsPerRow; column++)
+            for (var column = 0; column < cardsPerRow; column++)
             {
-                var left = CardLeft + column * (CardWidth + CardGap);
-                var inside = words.Where(word => word.Left >= left - 1 && word.Right <= left + CardWidth + 1
+                var left = CardLeft + column * (cardWidth + CardGap);
+                var inside = words.Where(word => word.Left >= left - 1
+                    && word.Right <= left + cardWidth + 1
                     && word.Top > top + 1
                     && !excluded.Any(row => System.Math.Abs(row - word.Top) <= 1.5)).ToList();
                 var lines = new List<string>();

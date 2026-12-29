@@ -23,11 +23,10 @@ public static class NestPdfWriter
     // The material and thickness band: larger than every other fact on the page.
     internal const double StockFontSize = 12;
     private const double CellPadding = 3;
-    private const int CardsPerRow = 4;
     private const double CardGap = 8;
-    private const double CardWidth = (PortraitWidth - (CardsPerRow - 1) * CardGap) / CardsPerRow;
-    private const double CardThumbnailHeight = 50;
     private const double CardFontSize = 8;
+    // Blank around a card's picture, inside its own area.
+    private const double PictureMargin = 2;
     // Between a card's ID and name, and at least this between a label and its value.
     private const double CardTextGap = 5;
     private const double PortraitWidth = 540;
@@ -91,7 +90,7 @@ public static class NestPdfWriter
         var document = CreateDocument(snapshot);
         var areas = new List<(Table Table, Action<XGraphics, XRect>[] Layers)>();
         // The summary comes first, so text that cannot be laid out is reported in page order.
-        AddSummary(document, snapshot);
+        AddSummary(document, snapshot, CardsFor(snapshot));
         // Plan every diagram before layout; nothing below touches the destination until Save.
         var plans = snapshot.Plates.Zip(DiagramHeights(snapshot), (plate, height) =>
             NestReportDiagram.Plan(plate, LandscapeWidth, height)).ToList();
@@ -189,7 +188,7 @@ public static class NestPdfWriter
             ReportFonts.ValidateText(drawing.Name, $"Drawing {drawing.Id} name");
     }
 
-    private static void AddSummary(Document document, NestReportSnapshot snapshot)
+    private static void AddSummary(Document document, NestReportSnapshot snapshot, CardLayout cards)
     {
         var section = AddSection(document, snapshot, Orientation.Portrait, PortraitWidth, $"Nest report: {snapshot.Name}");
         var title = section.AddParagraph("Nest Report");
@@ -249,7 +248,52 @@ public static class NestPdfWriter
             note.Format.Font.Size = 7.5;
             note.Format.SpaceAfter = Unit.FromPoint(4);
         }
-        AddPartCards(section, snapshot);
+        AddPartCards(section, snapshot, cards);
+    }
+
+    /// <summary>How many part cards share a row, and the tallest a card's picture can be.</summary>
+    private sealed record CardLayout(int PerRow, double PictureHeight)
+    {
+        /// <summary>Five rows of typical cards to a full page.</summary>
+        public static readonly CardLayout Standard = new(4, 50);
+
+        public double Width => (PortraitWidth - (PerRow - 1) * CardGap) / PerRow;
+
+        /// <summary>The width inside the card's padding.</summary>
+        public double InnerWidth => Width - 2 * CellPadding;
+    }
+
+    /// <summary>
+    /// The summary's card size: larger for a few drawings, whose first page would be mostly
+    /// blank, with the tallest pictures that keep the whole summary on that page.
+    /// </summary>
+    private static CardLayout CardsFor(NestReportSnapshot snapshot)
+    {
+        const double leastHeight = 60;
+        const double step = 10;
+        if (snapshot.Drawings.Length is 0 or > 6)
+            return CardLayout.Standard;
+        // Which names are too long to print must not depend on the card size chosen here.
+        foreach (var drawing in snapshot.Drawings)
+            CardName(drawing, CardLayout.Standard);
+
+        var tallest = snapshot.Drawings.Length <= 2 ? 200 : 120;
+        for (double height = tallest; height >= leastHeight; height -= step)
+        {
+            var larger = new CardLayout(2, height);
+            if (SummaryFitsOnePage(snapshot, larger))
+                return larger;
+        }
+        return CardLayout.Standard;
+    }
+
+    private static bool SummaryFitsOnePage(NestReportSnapshot snapshot, CardLayout cards)
+    {
+        var document = CreateDocument(snapshot);
+        AddSummary(document, snapshot, cards);
+        var renderer = new DocumentRenderer(document);
+        renderer.PrepareDocument();
+        return renderer.FormattedDocument.PageCount == 1;
     }
 
     /// <summary>
@@ -297,26 +341,28 @@ public static class NestPdfWriter
         : $"{Weight(each)} {snapshot.WeightUnits} each\n{Weight(each * plate.Copies)} {snapshot.WeightUnits} total";
 
     /// <summary>
-    /// One card per drawing, <see cref="CardsPerRow"/> to a row. Cards are table cells with
+    /// One card per drawing, <see cref="CardLayout.PerRow"/> to a row. Cards are table cells with
     /// unbordered spacer columns between them; MigraDoc never splits a row across pages. Each
     /// row is its own table: rows of one table share borders across a page break, which drew the
     /// next cards' top edges under the last row on a page.
     /// </summary>
-    private static void AddPartCards(Section section, NestReportSnapshot snapshot)
+    private static void AddPartCards(Section section, NestReportSnapshot snapshot,
+        CardLayout layout)
     {
         var columns = new List<double>();
-        for (var index = 0; index < CardsPerRow; index++)
+        for (var index = 0; index < layout.PerRow; index++)
         {
             if (index > 0)
                 columns.Add(CardGap);
-            columns.Add(CardWidth);
+            columns.Add(layout.Width);
         }
 
         Row? row = null;
         var nameLines = 1;
+        var pictureHeight = layout.PictureHeight;
         for (var index = 0; index < snapshot.Drawings.Length; index++)
         {
-            if (index % CardsPerRow == 0)
+            if (index % layout.PerRow == 0)
             {
                 if (index > 0)
                 {
@@ -332,17 +378,21 @@ public static class NestPdfWriter
                 table.Format.Font.Size = CardFontSize;
                 row = table.AddRow();
                 row.VerticalAlignment = VerticalAlignment.Top;
-                // Every card in the row leaves room for its longest name, so the pictures line up.
-                nameLines = snapshot.Drawings.Skip(index).Take(CardsPerRow).Max(drawing => CardName(drawing).Count);
+                // Every card in the row leaves room for its longest name and tallest picture, so
+                // the pictures and the details line up.
+                var rowDrawings = snapshot.Drawings.Skip(index).Take(layout.PerRow).ToList();
+                nameLines = rowDrawings.Max(drawing => CardName(drawing, layout).Count);
+                pictureHeight = rowDrawings.Max(drawing => PictureHeight(drawing, layout));
             }
-            AddPartCard(row!.Cells[index % CardsPerRow * 2], snapshot, snapshot.Drawings[index], nameLines);
+            AddPartCard(row!.Cells[index % layout.PerRow * 2], snapshot, snapshot.Drawings[index],
+                layout, nameLines, pictureHeight);
         }
     }
 
-    private static void AddPartCard(Cell cell, NestReportSnapshot snapshot, ReportDrawing drawing, int nameLines)
+    private static void AddPartCard(Cell cell, NestReportSnapshot snapshot, ReportDrawing drawing,
+        CardLayout layout, int nameLines, double pictureHeight)
     {
         var context = $"Drawing {drawing.Id}";
-        const double inner = CardWidth - 2 * CellPadding;
         cell.Borders.Visible = true;
         cell.Borders.Width = 0.5;
         cell.Borders.Color = Colors.Gray;
@@ -352,7 +402,7 @@ public static class NestPdfWriter
         title.Format.Font.Bold = true;
         title.Format.TabStops.AddTabStop(Unit.FromPoint(CardNameLeft(drawing)));
         title.AddFormattedText(drawing.Id).Font.Size = BodyFontSize;
-        var name = CardName(drawing);
+        var name = CardName(drawing, layout);
         for (var line = 0; line < nameLines; line++)
         {
             if (line > 0)
@@ -365,52 +415,71 @@ public static class NestPdfWriter
         var picture = cell.AddParagraph();
         picture.Format.Alignment = ParagraphAlignment.Center;
         picture.Format.SpaceBefore = picture.Format.SpaceAfter = Unit.FromPoint(2);
-        var image = picture.AddImage(Thumbnail(drawing.Geometry, drawing.Marks, inner, CardThumbnailHeight,
-            ColorOf(DrawingColors(snapshot), drawing.Id)));
-        image.Width = Unit.FromPoint(inner);
-        image.Height = Unit.FromPoint(CardThumbnailHeight);
+        var image = picture.AddImage(Thumbnail(drawing.Geometry, drawing.Marks, layout.InnerWidth,
+            pictureHeight, ColorOf(DrawingColors(snapshot), drawing.Id)));
+        image.Width = Unit.FromPoint(layout.InnerWidth);
+        image.Height = Unit.FromPoint(pictureHeight);
 
-        AddCardQuantity(cell, drawing, context);
-        AddCardFact(cell, "Size", PartSize(snapshot, drawing.Geometry.Bounds), context);
-        AddCardFact(cell, "Weight (each)", PartWeight(snapshot, drawing.Weight), context);
+        AddCardQuantity(cell, layout, drawing, context);
+        AddCardFact(cell, layout, "Size", PartSize(snapshot, drawing.Geometry.Bounds), context);
+        AddCardFact(cell, layout, "Weight (each)", PartWeight(snapshot, drawing.Weight), context);
         // All nested copies; omitted when it would repeat the single-part weight.
         if (drawing.Weight is { } each && drawing.Nested > 1)
-            AddCardFact(cell, "Weight (total)", PartWeight(snapshot, each * drawing.Nested), context);
+            AddCardFact(cell, layout, "Weight (total)",
+                PartWeight(snapshot, each * drawing.Nested), context);
         // With one plate the line would say the same on every card.
         if (snapshot.Plates.Length > 1)
-            AddCardFact(cell, "Plates", ReportText.Ranges(drawing.Plates), context);
+            AddCardFact(cell, layout, "Plates", ReportText.Ranges(drawing.Plates), context);
+    }
+
+    /// <summary>
+    /// The room a drawing's picture needs at the card's full width, so a long, low part leaves no
+    /// blank above and below it; between the standard height and the layout's own.
+    /// </summary>
+    private static double PictureHeight(ReportDrawing drawing, CardLayout layout)
+    {
+        var bounds = NestReportGeometry.WithMarks(drawing.Geometry.Bounds, drawing.Marks);
+        if (bounds.Length <= 0)
+            return layout.PictureHeight;
+        var drawnWidth = layout.InnerWidth - 2 * PictureMargin;
+        var needed = drawnWidth * bounds.Width / bounds.Length + 2 * PictureMargin;
+        return System.Math.Clamp(needed, CardLayout.Standard.PictureHeight, layout.PictureHeight);
     }
 
     private static double CardNameLeft(ReportDrawing drawing) =>
         ReportText.Size(drawing.Id, BodyFont(true)).Width + CardTextGap;
 
-    private static List<string> CardName(ReportDrawing drawing) => ReportText.Cell(drawing.Name, CardFont(true),
-        CardWidth - 2 * CellPadding - CardNameLeft(drawing), $"Drawing {drawing.Id}");
+    private static List<string> CardName(ReportDrawing drawing, CardLayout layout) =>
+        ReportText.Cell(drawing.Name, CardFont(true), layout.InnerWidth - CardNameLeft(drawing),
+            $"Drawing {drawing.Id}");
 
     /// <summary>
     /// Nested over required, the one bold value. A shortage or extra is named on its own line below,
     /// so its count is not read as part of the others; complete parts show no status.
     /// </summary>
-    private static void AddCardQuantity(Cell cell, ReportDrawing drawing, string context)
+    private static void AddCardQuantity(Cell cell, CardLayout layout, ReportDrawing drawing,
+        string context)
     {
         var value = $"{drawing.Nested.ToString(Invariant)} / {drawing.Required.ToString(Invariant)}";
         if (drawing.Shortage > 0)
             value += $"\nSHORT {drawing.Shortage.ToString(Invariant)}";
         else if (drawing.Extra > 0)
             value += $"\nEXTRA {drawing.Extra.ToString(Invariant)}";
-        AddCardFact(cell, "Nested", value, context, true, drawing.Shortage > 0 ? Colors.DarkRed : Colors.Black);
+        AddCardFact(cell, layout, "Nested", value, context, true,
+            drawing.Shortage > 0 ? Colors.DarkRed : Colors.Black);
     }
 
     /// <summary>One card line: a gray label on the left, its value against the right edge.</summary>
-    private static void AddCardFact(Cell cell, string label, string value, string context, bool bold = false,
-        Color? color = null)
+    private static void AddCardFact(Cell cell, CardLayout layout, string label, string value,
+        string context, bool bold = false, Color? color = null)
     {
-        var lines = ReportText.Cell(value, CardFont(bold), CardValueWidth(label), context);
+        var lines = ReportText.Cell(value, CardFont(bold), CardValueWidth(layout, label), context);
         for (var line = 0; line < lines.Count; line++)
         {
             // A paragraph per line: MigraDoc ignores a right tab after a line break.
             var paragraph = cell.AddParagraph();
-            paragraph.Format.TabStops.AddTabStop(Unit.FromPoint(CardWidth - 2 * CellPadding - 1), TabAlignment.Right);
+            paragraph.Format.TabStops.AddTabStop(Unit.FromPoint(layout.InnerWidth - 1),
+                TabAlignment.Right);
             if (line == 0)
                 paragraph.AddFormattedText(label).Color = Colors.DimGray;
             paragraph.AddTab();
@@ -420,8 +489,8 @@ public static class NestPdfWriter
         }
     }
 
-    private static double CardValueWidth(string label) =>
-        CardWidth - 2 * CellPadding - ReportText.Size(label, CardFont(false)).Width - CardTextGap;
+    private static double CardValueWidth(CardLayout layout, string label) =>
+        layout.InnerWidth - ReportText.Size(label, CardFont(false)).Width - CardTextGap;
 
     private static string PartSize(NestReportSnapshot snapshot, ReportBounds bounds) =>
         $"{Dimension(bounds.Width)} x {Dimension(bounds.Length)} {snapshot.Units}";
@@ -774,7 +843,8 @@ public static class NestPdfWriter
         using (var gfx = XGraphics.FromPdfPage(page))
         {
             var fit = Fit.Create(NestReportGeometry.WithMarks(geometry.Bounds, marks),
-                new XRect(2, 2, width - 4, height - 4));
+                new XRect(PictureMargin, PictureMargin, width - 2 * PictureMargin,
+                    height - 2 * PictureMargin));
             DrawGeometry(gfx, geometry, fit, new XPen(XColors.Black, 0.5), fill);
             StrokeMarks(gfx, marks, fit, 0.7);
         }

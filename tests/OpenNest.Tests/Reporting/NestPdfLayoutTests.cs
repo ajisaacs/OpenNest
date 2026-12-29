@@ -41,7 +41,7 @@ public sealed class NestPdfLayoutTests : IDisposable
             "2 Rotated\nNested 3 / 1\nEXTRA 2\nSize 2 x 4 in\nWeight (each) 0.28 lb\nWeight (total) 0.85 lb\nPlates 1, 3",
             "3 Bracket\nNested 3 / 7\nSHORT 4\nSize 2 x 3 in\nWeight (each) 0.21 lb\nWeight (total) 0.64 lb\nPlates 1, 3",
             "4 Unplaced\nNested 0 / 3\nSHORT 3\nSize 1 x 2 in\nWeight (each) 0.07 lb\nPlates -",
-        }, ReportPdf.PartCards(path));
+        }, ReportPdf.PartCards(path, 2));
         Assert.DoesNotContain("Weights need", summary);
         Assert.Matches(@"3\s+30 x 60 in\s+1\s+2", summary);
         for (var plate = 1; plate <= 4; plate++)
@@ -210,10 +210,11 @@ public sealed class NestPdfLayoutTests : IDisposable
         {
             "1 Complete\nNested 1 / 1\nSize 3 x 2 in\nWeight (each) -",
             "2 Large order\nNested 0 / 123456\nSHORT 123456\nSize 1 x 1 in\nWeight (each) -",
-        }, ReportPdf.PartCards(path));
+        }, ReportPdf.PartCards(path, 2));
         // Each line's last word ends at its card's right edge: the text starts at CardLeft and
         // the card's width includes 3 pt of padding on both sides.
-        const double right = ReportPdf.CardLeft + ReportPdf.CardWidth - 6;
+        var cardWidth = ReportPdf.CardWidth(2);
+        var right = ReportPdf.CardLeft + cardWidth - 6;
         var words = ReportPdf.Words(path, 1).Where(word => word.Right <= right + 1).ToList();
         foreach (var label in new[] { "Nested", "Size", "Weight" })
         {
@@ -223,8 +224,102 @@ public sealed class NestPdfLayoutTests : IDisposable
         // A value's second line keeps to the right edge too.
         var counts = ReportPdf.Words(path, 1).Where(word => word.Text.EndsWith("123456", StringComparison.Ordinal))
             .MaxBy(word => word.Top);
-        const double secondRight = right + ReportPdf.CardWidth + ReportPdf.CardGap;
+        var secondRight = right + cardWidth + ReportPdf.CardGap;
         Assert.InRange(counts.Right, secondRight - 2, secondRight);
+    }
+
+    [SkippableTheory]
+    [InlineData(1, 2, 200)]
+    [InlineData(2, 2, 200)]
+    [InlineData(3, 2, 120)]
+    [InlineData(4, 2, 120)]
+    [InlineData(6, 2, 120)]
+    [InlineData(7, 4, 50)]
+    public void Write_FewDrawingsGetLargerCardsOnTheFirstPage(int drawings, int cardsPerRow,
+        double pictureHeight)
+    {
+        var path = Write(CardNest(drawings, 10, 10));
+
+        Assert.Equal(2, ReportPdf.Pages(path).Length);
+        Assert.Equal(drawings, ReportPdf.PartCards(path, cardsPerRow).Count);
+        AssertCards(path, System.Math.Min(drawings, cardsPerRow), cardsPerRow, pictureHeight);
+    }
+
+    [SkippableFact]
+    public void Write_LargerCardsShrinkTheirPicturesToStayOnTheFirstPage()
+    {
+        // Three rows of cards, each three lines taller: SHORT, the total weight and the plates.
+        var nest = CardNest(6, 10, 10);
+        nest.Thickness = 0.125;
+        nest.Material = new Material("Steel", "A36", 0.2836);
+        nest.Plates.Add(CopyOf(nest.Plates[0]));
+        foreach (var drawing in nest.Drawings)
+            drawing.Quantity.Required = 5;
+        var path = Write(nest);
+
+        Assert.Equal(3, ReportPdf.Pages(path).Length);
+        Assert.All(ReportPdf.PartCards(path, 2), card => Assert.Contains("Weight (total)", card));
+        AssertCards(path, 2, 2, 90);
+    }
+
+    private static Plate CopyOf(Plate source)
+    {
+        var plate = new Plate(source.Size) { Quantity = 1 };
+        foreach (var part in source.Parts)
+            plate.Parts.Add(new Part(part.BaseDrawing, part.Location));
+        return plate;
+    }
+
+    [SkippableFact]
+    public void Write_LargerCardsThatWouldNeedAnotherPageKeepTheStandardSize()
+    {
+        var nest = CardNest(6, 10, 10);
+        nest.Notes = string.Join("\n", Enumerable.Range(1, 24).Select(line => $"note{line}"));
+        var path = Write(nest);
+
+        Assert.Equal(2, ReportPdf.Pages(path).Length);
+        AssertCards(path, 4, 4, 50);
+    }
+
+    [SkippableFact]
+    public void Write_LargerCardsOfLongLowPartsLeaveNoBlankAroundThePicture()
+    {
+        // 256 pt across a 60 x 20 part needs 85.3 pt of height, plus the 2 pt margins.
+        AssertCards(Write(CardNest(2, 60, 20)), 2, 2, 89.3);
+        AssertCards(Write(CardNest(2, 60, 1)), 2, 2, 50);
+    }
+
+    private static Nest CardNest(int drawings, double length, double width)
+    {
+        var nest = new Nest("Card sizes") { Units = Units.Inches };
+        var plate = new Plate(60, 400) { Quantity = 1 };
+        for (var i = 0; i < drawings; i++)
+        {
+            var drawing = NestReportTestData.Rectangle($"Part{i + 1}", length, width);
+            nest.Drawings.Add(drawing);
+            plate.Parts.Add(new Part(drawing, new Vector(1 + i * (length + 1), 1)));
+        }
+        nest.Plates.Add(plate);
+        return nest;
+    }
+
+    /// <summary>The first row's cards sit on their grid, picture between name and counts.</summary>
+    private static void AssertCards(string path, int inFirstRow, int cardsPerRow,
+        double pictureHeight)
+    {
+        var words = ReportPdf.Words(path, 1);
+        for (var column = 0; column < inFirstRow; column++)
+        {
+            var pitch = ReportPdf.CardWidth(cardsPerRow) + ReportPdf.CardGap;
+            var left = ReportPdf.CardLeft + column * pitch;
+            var name = words.Single(word => word.Text == $"Part{column + 1}");
+            var nested = words
+                .Where(word => word.Text == "Nested" && System.Math.Abs(word.Left - left) < 5)
+                .MinBy(word => word.Top);
+            Assert.Equal("Nested", nested.Text);
+            // The picture has 2 pt of space on both sides; the rest is the text's own line spacing.
+            Assert.InRange(nested.Top - name.Bottom, pictureHeight + 2, pictureHeight + 8);
+        }
     }
 
     [SkippableTheory]

@@ -195,7 +195,7 @@ plate's part table across pages with the heading row repeated, the summary's
 part cards continue row by row, and notes flow as an ordinary paragraph. No
 row, card, table or note text is ever dropped or truncated to fit a page.
 
-The summary shows each drawing as a card, four to a row: its ID and name, a
+The summary shows each drawing as a card, normally four to a row: its ID and name, a
 thumbnail, then one line per fact with a gray label on the left and the value
 against the right edge. **Nested** comes first, in bold, as nested / required
 counts; a shortage (**SHORT n**, in red with the counts) or extra (**EXTRA n**)
@@ -210,6 +210,13 @@ a one-row table, so a card never splits across pages, and the thumbnail is
 short enough (50 pt) that a full page holds five rows of typical cards. Each
 row being its own table keeps MigraDoc from drawing the next row's top edges
 under the last row on a page.
+
+A report with up to six drawings has larger cards, two to a row, so small
+differences between parts show: thumbnails up to 200 pt tall for one or two
+drawings and up to 120 pt for three to six. A row's thumbnails are only as tall
+as its parts need at the card's width, never under 50 pt. Where the summary would
+run past its first page, that limit drops in 10 pt steps to 60 pt; if it still does
+not fit, the report keeps the standard cards.
 
 The summary and every plate page open with a bordered, shaded band holding the
 material and thickness in larger bold type, so neither is mistaken for another
