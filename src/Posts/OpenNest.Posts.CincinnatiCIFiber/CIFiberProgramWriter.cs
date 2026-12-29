@@ -35,7 +35,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     ///          /L "L4" (large) | /L "L3" (medium) | /L "L2" (small), by contour size,
     ///          then G41 | G42   (whichever puts the kerf in the scrap)
     ///          G1X..Y..          (linear lead-in)
-    ///          /L "L6"           (nozzle cooling)
+    ///          /L "L6"           (cool point)
     ///          G1/G2/G3 ...
     ///          /L "ZHSOFF"       (laser off, height sensing off)
     ///   ( PART END )
@@ -637,7 +637,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             );
 
             // Additional lead-layer moves (e.g. CleanHole arc) still run
-            // before nozzle cooling (L6) is called.
+            // before the cool point (L6) is called.
             foreach (var extra in contour.LeadInExtra)
             {
                 CIFiberFormatter.Line(w, FormatMotion(extra, prev));

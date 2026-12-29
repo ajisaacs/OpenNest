@@ -98,12 +98,12 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>
         /// Leave out etch marks (contours whose moves are all LayerType.Scribe). On by default:
-        /// the etch macros are unconfirmed, and a missing mark is harmless while a wrong macro
-        /// could cut the mark into the part.
+        /// no etch mark has been run on the machine from this post yet, and a missing mark is harmless
+        /// while a wrong one could cut into the part.
         /// </summary>
         [DisplayName("Leave out etch marks")]
         [Description(
-            "Do not write etch marks. On until Cincinnati confirms the etch macros (see Macros): a wrong one could cut the mark into the part. "
+            "Do not write etch marks. On until a test mark has been run on the machine: a wrong one could cut into the part. "
                 + "Clear to write each part's marks before its holes and outside."
         )]
         [PostSetting(OutputSection, 4)]
@@ -259,33 +259,35 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public string LayerSmall { get; set; } = "L2";
 
         /// <summary>
-        /// Skippable global subroutine with the piercing information, called before the rapid to each
-        /// through-cut and once more before the end macro.
+        /// Skippable global subroutine that prepares a through-cut (pierce heights, focus, head lift),
+        /// called before the rapid to it and once more before the end macro. The pierce itself is in
+        /// the condition macro.
         /// </summary>
         [DisplayName("Pierce (L0)")]
         [Description(
-            "Piercing subroutine. Called before the rapid to each through-cut, between sheets and before the end macro."
+            "Gets the next pierce ready (heights, focus, head lift). The pierce itself is in the condition macro. Called before "
+                + "the rapid to each through-cut, between sheets and before the end macro."
         )]
         [PostSetting(MacrosSection, 0)]
         public string LayerCancel { get; set; } = "L0";
 
         /// <summary>
-        /// Skippable global subroutine for nozzle cooling, called after each lead-in where Cincinnati's
-        /// programs call it. Unconfirmed: the meaning comes from a code list received 12/18/2026.
+        /// Skippable global subroutine for the cool point, called after each lead-in where Cincinnati's
+        /// programs call it: the laser goes off and on again there when the material asks for it.
         /// </summary>
-        [DisplayName("Nozzle cooling (L6)")]
+        [DisplayName("Cool point (L6)")]
         [Description(
-            "Nozzle cooling. Called after the lead-in of each cut, where Cincinnati's programs call it. UNCONFIRMED: the "
-                + "meaning is from a code list received 12/18/2026, not yet confirmed by Cincinnati."
+            "Called after the lead-in of each cut. For a material with the cool point on, the laser goes off there for the "
+                + "material's delay and on again; for others it does nothing."
         )]
         [PostSetting(MacrosSection, 1)]
         public string LayerCut { get; set; } = "L6";
 
-        /// <summary>Skippable global subroutine at the end of each contour: laser emission off, height sensing off.</summary>
+        /// <summary>Skippable global subroutine at the end of each contour: laser and gas off, compensation canceled, head lifted.</summary>
         [DisplayName("Cut end (ZHSOFF)")]
         [Description(
-            "Called at the end of each contour and etch mark: laser emission off and height sensing off. It does not raise "
-                + "the head."
+            "Called at the end of each contour and etch mark: laser and gas off, compensation canceled, and the head lifted by "
+                + "the material's lift height."
         )]
         [PostSetting(MacrosSection, 2)]
         public string LayerCutEnd { get; set; } = "ZHSOFF";
@@ -296,8 +298,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// </summary>
         [DisplayName("Etch setup (L1)")]
         [Description(
-            "Etch/marking setup. Called before the rapid to each etch mark, in place of L0. UNCONFIRMED: from a code list "
-                + "received 12/18/2026, not yet confirmed by Cincinnati."
+            "Etch setup (mark height, focus, head lift). Called before the rapid to each etch mark, in place of L0."
         )]
         [PostSetting(MacrosSection, 3)]
         public string LayerEtchStart { get; set; } = "L1";
@@ -305,8 +306,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>Skippable global subroutine that runs the etch (marking), written after the rapid to the mark.</summary>
         [DisplayName("Etch (L7)")]
         [Description(
-            "Etch/marking execution. Called after the rapid to each etch mark, before its moves. UNCONFIRMED: from a code "
-                + "list received 12/18/2026, not yet confirmed by Cincinnati."
+            "Lowers the head and turns the laser on with the material's marking power and speed, with no pierce. Called after "
+                + "the rapid to each etch mark, before its moves."
         )]
         [PostSetting(MacrosSection, 4)]
         public string LayerEtch { get; set; } = "L7";

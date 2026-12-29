@@ -1045,7 +1045,7 @@ public sealed class CIFiberProgramReader
                 if (state.CutStarted)
                 {
                     closed = state.Closed;
-                    // Nozzle cooling called before the lead-in: find where the contour closes instead.
+                    // Cool point called before the lead-in: find where the contour closes instead.
                     if (!closed && !cut.Moves.Any(move => PostedCut.LayerOf(move) == LayerType.Leadin))
                         closed = SplitWithoutCutMacro(cut, onlyIfClosed: true);
                 }

@@ -24,10 +24,10 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 - Parts follow plate order. `V.E.R4` identifies the part within its sheet;
   numbered contour labels and `V.E.R3` count up through the program for restart
   lookup (they restart at 1 in each per-sheet program).
-- Each contour: `/L "L0"` (pierce), restart number, rapid to pierce, the cutting condition for the
+- Each contour: `/L "L0"` (pierce setup), restart number, rapid to pierce, the cutting condition for the
   contour's size (`/L "L4"`, `"L3"` or `"L2"`, see [cutting conditions](#cutting-conditions)),
-  `G41` or `G42`, linear lead-in, `/L "L6"` (nozzle cooling), cutting moves, and `/L "ZHSOFF"`
-  (laser off, height sensing off). See [macro meanings](#macro-meanings). A lead's Feed % is not
+  `G41` or `G42`, linear lead-in, `/L "L6"` (cool point), cutting moves, and `/L "ZHSOFF"`
+  (laser off, compensation canceled, head lifted). See [macro meanings](#macro-meanings). A lead's Feed % is not
   written: the machine's lead macros set lead feeds. The cut-time estimate still uses it.
 - Etch marks are left out by default; see [etch marks](#etch-marks).
 - The perimeter is the part's contour with the largest bounding box, as
@@ -51,9 +51,8 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   the parts. Each segment is an open
   line with no lead-in: rapid to its start, `/L "L4"`, `/L "L6"`, the `G1`,
   and `/L "ZHSOFF"`. No `G41`/`G42` is selected, because the line is the beam
-  centerline and has no inside or outside. Whether the `L4` macro runs
-  correctly without a following lead-in move has not been confirmed on the
-  machine.
+  centerline and has no inside or outside. The `L4` macro pierces where it is
+  called, so it needs no lead-in; Cincinnati's calibration program starts its open cuts the same way.
 - A head-locked cut-off overcut (see
   [automatic cutoffs](automatic-scrap-cutoffs.md#head-locked-overcut-at-the-far-edge))
   writes the `Head height lock` block before the overcut's `G1` and the
@@ -63,16 +62,15 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   blank the post leaves the locked overcut out, so the cut stops at the nominal
   far edge (oversize stock stays attached there) and pre-post verification warns;
   a segment started at the far edge cannot be shortened that way and is refused
-  (`HeadHeightLock.EnsurePostable`). Whether `ZHSOFF` and the
-  next contour's `L0` keep a locked head down for the rapid back is unconfirmed.
+  (`HeadHeightLock.EnsurePostable`). `ZHSOFF` lifts the head, so a
+  locked head does not stay down for the rapid back.
 - A rapid Plan Cutting marked to raise the head, over parts already cut (see
   [the cutting planner](cutting-planner.md#safest-route-fallback-when-the-search-runs-out))
   or because it is long (see [the long-rapid safety raise](cutting-planner.md#long-rapid-safety-raise),
   on by default at 12 in), writes the `Head raise` block just before its `G0`; a marked hole call raises before
   its hole's first `G0`. The block is blank by default,
-  and a nest with a marked rapid is refused while it is blank. Which block raises the
-  head on the CI Fiber (whether `L "L0"` without block delete does) is unconfirmed;
-  enter and verify it on the machine.
+  and a nest with a marked rapid is refused while it is blank. `ZHSOFF` already lifts the head after
+  every cut (see [macro meanings](#macro-meanings)), so the block is only for a lift higher than the material's.
 - Common lines cut once: see [common lines](#common-lines) below.
 - Contour geometry comes from Core's shared `PostContours` (`OpenNest.CNC.Posting`):
   hole subprograms and incremental programs are flattened to sheet coordinates,
@@ -90,23 +88,26 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 
 ## Macro meanings
 
-Each `/L "<name>"` line calls a machine macro; the names are settings. Their meanings come from three
-sources: Cincinnati's CNC Codes Handbook, Cincinnati's own programs, and a code list received
-12/18/2026, not yet confirmed by Cincinnati.
+Each `/L "<name>"` line calls a machine macro; the names are settings. The meanings below were read from
+the macro files on the machine's control (December 29, 2026). The control writes these files from the
+material library, one set per material and thickness, so powers, speeds, heights and kerf come from
+the material selected there and never from this post.
 
-| Macro | Meaning | Where the post calls it | Source |
-|---|---|---|---|
-| `L0` | Piercing subroutine | Before the rapid to each through-cut, between sheets and before the end macro | Handbook ("piercing information") and the code list |
-| `L1` | Etch/marking setup | In place of `L0`, before the rapid to each etch mark | Code list only |
-| `L2` | Small contour cutting parameters | Before the lead-in of a small contour | Code list; Cincinnati's programs use it on small holes |
-| `L3` | Medium contour cutting parameters | Before the lead-in of a medium contour | Code list; Cincinnati's calibration program uses it on 0.5 in holes and 0.25 x 1 in cutouts |
-| `L4` | Large contour cutting parameters | Before the lead-in of a large contour, cut-offs and common-line cuts | Handbook ("large parameter", laser emission active) and the code list |
-| `L6` | Nozzle cooling | After each lead-in, where Cincinnati's programs call it | Code list only. Earlier versions of this page called it the main cut; that was a guess |
-| `L7` | Etch/marking execution | After the rapid to each etch mark, before its moves | Code list only |
-| `ZHSOFF` | Laser emission off, height sensing off | At the end of each contour and etch mark | Handbook ("laser emission deactive") and the code list. It does not raise the head |
+| Macro | What it does | Where the post calls it |
+|---|---|---|
+| `L0` | Sets the pierce heights, focus and head lift for the next cut. It moves nothing and does not pierce | Before the rapid to each through-cut, between sheets and before the end macro |
+| `L1` | Sets the mark height, focus and head lift for the next etch mark | In place of `L0`, before the rapid to each etch mark |
+| `L2`, `L3`, `L4` | Pierce where the head stands, then turn the laser on with the small, medium or large cutting values, including the kerf radius | Before the lead-in of a contour of that size; `L4` for cut-offs and common-line cuts |
+| `L6` | Cool point: laser off, a delay, laser on. Does nothing for a material without one | After each lead-in, where Cincinnati's programs call it |
+| `L7` | Lowers the head and turns the laser on with the marking values, with no pierce | After the rapid to each etch mark, before its moves |
+| `ZHSOFF` | Laser and gas off, `G40` and `G140`, then lifts the head by the material's lift height while the next rapid may already run | At the end of each contour and etch mark |
 
-The code list changes no output: it names what the post already writes where Cincinnati's programs
-write it. `L6` stays after the lead-in because that is where every Cincinnati program calls it.
+So the post needs no `G40`, and no `G141`: `L2`, `L3`, `L4` and `L7` each end by selecting it. Every one of these macros
+also puts the units back to what `V.E.UNIT` says (1 inch, 0 metric).
+
+**Kerf:** `G41` and `G42` offset by the kerf radius of the selected material's small, medium or large
+values. A material whose radius is 0 there is cut on the line, so its parts come out small and its
+holes large by the beam's width. Check it on the control before judging a part's size.
 
 ## Cutting conditions
 
@@ -188,11 +189,10 @@ of the contour condition after it. A mark has no lead-in (one stored with a lead
 ends) and no `G41`/`G42`, and it has its own restart label. Both macro names are settings (**Etch
 setup**, **Etch**).
 
-The code list received 12/18/2026 names `L1` etch/marking setup and `L7` etch/marking execution.
-Another CAM system's program for this machine calls them in the same places but writes the second
-as `/L "7"`; this post always writes `/L "L7"`. Neither is confirmed by Cincinnati, so marks are left out by
-default: a missing mark is harmless and easy to see, while a wrong macro could cut the mark into
-the part.
+The macro files on the control confirm both (see [macro meanings](#macro-meanings)). Another CAM system's
+program for this machine calls them in the same places but writes the second as `/L "7"`; this post
+always writes `/L "L7"`. No mark from this post has run on the machine yet, so marks are left out by
+default: a missing mark is harmless and easy to see, while a wrong one could cut into the part.
 
 A mark never runs through the cut macros. A path that mixes etch and cut moves is refused, whether
 or not marks are left out. Plan Cutting already puts a part's marks first. For a nest where it did
@@ -292,9 +292,7 @@ order, member by member, each member's holes first:
 
 - compensation start-up on a remainder whose lead-in starts in void (the kerf the owner's cut
   opened) and runs along it, and on the owner's lead-in collinear with its shared edge;
-- compensation cancel where a remainder ends in that kerf, and that the next contour starts
-  uncompensated, since the post writes no `G40` (the macros cancel compensation);
-- whether `L4` runs correctly before an older program's uncompensated shared cut, as for cut-offs.
+- compensation cancel (`ZHSOFF`) where a remainder ends in that kerf.
 
 Verify these on a test pair before production use.
 
@@ -322,8 +320,8 @@ that already has settings needs rows added or removed there.
 - `/L` calls are skippable; `L PROGRAMSTART.NC` and `L PROGRAMEND.NC` are not.
   Macro bodies, process settings, restart handling, and compensation cancellation
   belong to the machine configuration. The post does not emit an explicit G40.
-- `InchUnitCode` defaults to `1`; `MetricUnitCode` defaults to `0` but remains
-  unconfirmed. Table limits compare directly with nest dimensions, without unit
+- `InchUnitCode` defaults to `1`; `MetricUnitCode` defaults to `0`, which the
+  macros read as metric; no metric program has been run. Table limits compare directly with nest dimensions, without unit
   conversion. Do not assume changing the unit code establishes metric support.
 - `PalletChangeCode` defaults to `L CHANGE_PALLET.NC`, which Cincinnati's own pallet test (June 2026)
   calls over and over from one program with no stop for the operator. That test cuts nothing and
@@ -446,14 +444,14 @@ another CAM system's post settings and output for the same machine, and a code l
 | # | Question | Evidence | This post now | If the answer differs |
 |---|---|---|---|---|
 | 1 | Exactly what sizes divide small (`L2`), medium (`L3`) and large (`L4`) contours? | See [cutting conditions](#cutting-conditions). By area, Cincinnati's programs use `L2` up to 0.3 in, `L3` from 0.4 to 0.7 in and `L4` from 1 in, the same on .060 and .105. | `L2` up to 0.375 in, `L3` up to 0.75 in, `L4` above. | Set **Small contours up to** and **Large contours above**. |
-| 2 | Are `L1` (etch setup) and `L7` (etch) right? Does `L1` cancel the compensation of the cut before it, as `L0` is assumed to? | The code list received 12/18/2026, and one other CAM system's program, which writes `"7"`. | Marks left out; `L1` and `L7` when they are turned on. | Change **Etch setup** and **Etch**. |
+| 2 | Answered: `L1` and `L7` are the etch setup and the etch. | The macro files. | Marks left out until one has been run; `L1` and `L7` when they are turned on. | |
 | 3 | What goes between two sheets of one program? Must `PROGRAMEND.NC` and `PROGRAMSTART.NC` run around the swap, and the `V.E.*` values be written again? Where is `V.E.R3` reset: in one of those macros, or by the control before the program starts? | None: every Cincinnati program seen holds one sheet. | Both, as separate programs would. See [several sheets](#several-sheets). | Clear **End and start macros between sheets** or **Sheet values between sheets**. |
 | 4 | Does `L CHANGE_PALLET.NC` swap the pallets between two cut sheets, does `PROGRAMEND.NC` already swap them, and should a swap follow the last sheet? | Cincinnati's pallet test calls `L CHANGE_PALLET.NC` and no `M50`. August nest: `M50`, `M30`. June and October samples: `M30` only. | `L CHANGE_PALLET.NC` between sheets and after the last. | Change **Pallet change code** or clear **Pallet change after last sheet**. |
-| 5 | Should `G141` follow `G41`/`G42`? | October samples: after every `G41`/`G42`. August nest: never. Not in the handbook. What it does is [known](#answered-from-the-controller-manual). | Never written. | Write it after `G41`/`G42` if required. |
-| 6 | What raises the head before a rapid, and how high? Is `M104 Z2.0` valid? | The machine owner reads `ZHSOFF` as Z height sensing off, which leaves the head at its height. `L0` precedes every rapid, and the August nest calls it once more before the end macro, so `L0` probably raises the head. That nest has rapids up to 47 in and writes nothing extra for them. Another CAM system's program writes `M104 Z2.0` before some rapids; it is not in the handbook, which lists M20 as tool down and M21 as tool up. | Never written. **Head raise** is blank, so a nest with a marked rapid is refused. | If it raises the head, it becomes the **Head raise** default. |
-| 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. Not in the samples, and [not the controller's standard codes](#answered-from-the-controller-manual). | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | If the machine defines them to lock the head height, fill those settings. |
+| 5 | Answered: `G141` need not be written. | The condition macros and `L7` select it, and `ZHSOFF` cancels it. | Never written. | |
+| 6 | Is the lift after each cut enough for a long rapid over cut parts? | `ZHSOFF` lifts the head by the material's lift height, 0.25 to 1 in in the library. `M104 Z2.0`, which another CAM system writes, is in none of the macros. | **Head raise** is blank, so a nest with a marked rapid is refused. | Treat the lift as the raise, or enter a higher one. |
+| 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. They are in none of the macros, and [not the controller's standard codes](#answered-from-the-controller-manual). The macros stop height following with `Z[DIST_CTRL OFF NO_MOVE]` and start it with `M20`. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | Fill those settings once a lock has been tried. |
 | 8 | Is 9999 the limit for restart labels? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. Labels must be unique, as [the manual's jump rule](#answered-from-the-controller-manual) shows. | Count up through the program; more than 9999 is refused. | None expected. |
-| 9 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC`, `L0`, `L2`, `L3`, `L4`, `L6` and `ZHSOFF` contain? Is `L6` nozzle cooling, and is after the lead-in the right place for it? | Handbook: `L0` is piercing information, `L4` the large parameters. The code list: see [macro meanings](#macro-meanings). The bodies live on the machine. | Assumes each contour's macros reset compensation (no `G40`) and that `L0` cancels the layer. | Answers 1 to 3, 6, 7 and the items below. |
+| 9 | What do `PROGRAMSTART.NC`, `PROGRAMEND.NC` and `CHANGE_PALLET.NC` contain? | The other macros are [known](#macro-meanings); these three have not been seen. | Assumes the start macro sets up each sheet and the end macro does not swap pallets. | Answers 3 and 4. |
 
 ### Answered from the controller manual
 
@@ -464,7 +462,7 @@ macros or M codes do, and none has been tried on the machine.
 - **`G141`** selects contour masking and `G140` deselects it, the initial state ("Selecting/deselecting
   TRC contour masking (G140/G141)"). With compensation active, the controller leaves out a contour
   element that is too small for the tool radius, to avoid violating the contour. It is modal and stays
-  selected after `G40`. Whether Cincinnati wants it written is question 5.
+  selected after `G40`. The machine's macros select it.
 - **Restart labels must be unique.** A `$GOTO` whose label is not yet known searches from its own
   line to the end of the program ("The $GOTO statement"). The manual describes no error for a label
   defined twice, so `$GOTO NP3:` at the top of a program reaches the first label with that number. A
@@ -484,15 +482,13 @@ Also unconfirmed, but not asked:
   `V.E.SHEET_WEIGHT`, in pounds in the inch programs. This post writes it when it knows the
   material's density (see [sheet weight](#sheet-weight)). What reads the value, and whether a
   program without it loads, is not known.
-- **Assist gas:** every program seen is `MSN`, and the handbook's example is `SSN`. The machine owner
-  reads the third letter as the gas (`N` nitrogen, so `MSO` oxygen and `MSA` air); Cincinnati has not
-  confirmed it. This post takes the code for a material and gas from its table (see
-  [assist gas](#assist-gas)) and ships rows for nitrogen's codes only.
+- **Material codes:** the control's library uses `MSN` (mild steel, nitrogen), `MS` (mild steel, oxygen),
+  `SSN` (stainless, nitrogen) and `AL` (aluminum, nitrogen), each followed by the thickness in
+  millimeters to one decimal. This post ships rows for `MSN` and `SSN` only (see
+  [assist gas](#assist-gas)); how the control picks a material from `V.E.MATERIAL` and
+  `V.E.THICKNESS` is not known.
 - **Restart on a sheet of another size:** the header's `$IF` lines (see
   [several sheets](#several-sheets)).
-- **`L4` without compensation** before a cut-off or an uncompensated common-line cut (see
-  [output contract](#output-contract)).
-- **Metric:** `MetricUnitCode` `0` is a guess.
 
 ## Verification
 
