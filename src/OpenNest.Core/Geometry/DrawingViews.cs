@@ -127,9 +127,8 @@ namespace OpenNest.Geometry
             Closed(outlines, TheDrawing).Any();
 
         private static IEnumerable<DrawingView> Closed(IEnumerable<Entity> outlines, int source) =>
-            ShapeBuilder
-                .GetShapes(outlines.Where(e => e is Line or Arc or Circle))
-                .Where(shape => shape.IsClosed())
+            OuterBoundary
+                .Find(outlines)
                 .Select(shape => new DrawingView(shape, shape.ToPolygon(), source))
                 .Where(view => view.Polygon.Vertices.Count >= 3 && view.Bounds.Area() > 0);
 

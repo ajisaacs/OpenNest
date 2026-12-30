@@ -95,6 +95,31 @@ the block inserts not yet brought in, one list an insert.
   in it, an outline did not close and the part could not be picked. The chamfer's inner line is
   inside the view and is kept, so it has to be excluded by hand.
   A circle of no size, left where a sketch had a point, is dropped too: it would only pierce.
+- **Where an outline runs.** Lines are joined end to end in the order of the file. Where others
+  are joined to an outline, such as the inner line of a chamfer and its miters, that can end up on
+  them, so `OuterBoundary` follows the outside of them all instead:
+  - Lines are first cut where others end on them and each stretch is kept once, since a side can
+    be drawn whole and in pieces. Lines leading nowhere are left out.
+  - Outlines that share only a corner, or that a line joins, are separate views.
+  - An outline is made of whole lines of the file, so that the part can hold them.
+
+  A part a little too small is worse than none, and one found before should stay found. So the
+  order of the file still decides when:
+  - only part of a line is on the outside, or lines cross it without ending there;
+  - the part's own edge may have a gap or be missing, and what was found follow the inner line of
+    its chamfer there: a loose line runs along outside of it, or leads on from both ends of one of
+    its sides the same way, or it goes in from a corner, along a line that goes on inside from both
+    of its ends, and out again. A part with a shallow notch and lines inside from its corners looks
+    the same and is missed too;
+  - the order of the file gives an outline of a tenth of the area or more, a third of it or more
+    but not all on the outside. Lines projected from a part to its next view, or its
+    dimensions drawn as lines, enclose more than the part;
+  - more than 3,000 lines are joined.
+
+  Known limits: where the order of the file gives nothing, joined views are offered as one. A
+  chamfered part can still be offered a little too small where its round end is missing, where a
+  straight side is missing and only some edges are chamfered, or where a side less than twice as
+  long as the chamfer is wide has a gap. A frame with slots in it can be taken for a border.
 - **Views.** Every other closed outline that no outline from the same source (the drawing,
   or one insert) holds is a candidate view, largest first. That includes title-block cells,
   tables, logos and edge views: the finder does not know what a view shows. A block's
