@@ -109,8 +109,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 return $"pierces at {Text(read.Pierce)}, not {Text(expected.Pierce)}";
             if (expected.Compensation != read.Compensation)
                 return $"has compensation {read.Compensation}, not {expected.Compensation}";
-            // An extra raise is harmless; a missing one drags the head over cut parts.
-            if (expected.Raised && !read.Raised)
+            // An extra raise is harmless; a missing one leaves the head lower than the settings ask for.
+            if (_config.HasHeadRaiseCode() && expected.Raised && !read.Raised)
                 return "does not raise the head before its rapid";
             if (expected.Moves.Count != read.Moves.Count)
                 return $"has {read.Moves.Count} moves, not {expected.Moves.Count}";

@@ -327,12 +327,16 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public string HeadHeightUnlockCode { get; set; } = "";
 
         /// <summary>
-        /// Block that raises the head before a rapid Plan Cutting marked to raise it: over parts
-        /// already cut, or a long rapid (<see cref="OpenNest.CNC.HeadRaise"/>).
+        /// Block that raises the head higher before a rapid Plan Cutting marked to raise it: over parts
+        /// already cut, or a long rapid (<see cref="OpenNest.CNC.HeadRaise"/>). Blank by default: the
+        /// cut end macro already lifts the head after every cut, by the material's lift height.
         /// </summary>
         [DisplayName("Head raise")]
         [Description(
-            "Written before each rapid Plan Cutting marks to raise the head: over parts already cut, or longer than \"Safety raise rapids over\" in Cutting Parameters. Blank = not set: a nest with such rapids is refused."
+            "Optional. The machine already lifts the head after every cut (ZHSOFF), by the material's "
+                + "lift height. Enter a code only to go higher before a rapid Plan Cutting marks: over "
+                + "parts already cut, or longer than \"Safety raise rapids over\" in Cutting Parameters. "
+                + "Blank writes nothing extra."
         )]
         [PostSetting(MacrosSection, 9)]
         public string HeadRaiseCode { get; set; } = "";

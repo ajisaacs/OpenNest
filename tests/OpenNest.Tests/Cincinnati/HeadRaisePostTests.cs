@@ -9,8 +9,8 @@ namespace OpenNest.Tests.Cincinnati;
 
 /// <summary>
 /// Both Cincinnati posts raise the head before a rapid Plan Cutting marked to pass over parts
-/// already cut, whatever the operator's head-raise settings; the CI Fiber post refuses the nest
-/// while its head-raise block is not set.
+/// already cut, whatever the operator's head-raise settings; the CI Fiber post adds nothing while
+/// its head-raise block is not set, since the machine lifts the head after every cut.
 /// </summary>
 public class HeadRaisePostTests
 {
@@ -52,15 +52,27 @@ public class HeadRaisePostTests
     }
 
     [Fact]
-    public void CiFiberPost_WithoutARaiseCode_RefusesAMarkedNest()
+    public void CiFiberPost_WithoutARaiseCode_LeavesAMarkedRapidToTheCutEndsLift()
     {
-        var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+        var marked = CiFiberLines(Nest(markSecond: true), "");
 
-        var refusal = Assert.Throws<InvalidOperationException>(() => post.Post(Nest(markSecond: true), new MemoryStream()));
+        // The cut before the marked rapid ends in ZHSOFF, which lifts the head.
+        var second = marked.IndexOf("G0X10.75Y1");
+        Assert.True(second > 0, string.Join("\n", marked));
+        Assert.Equal("/L \"ZHSOFF\"", marked.Take(second).Last(l => l.Contains("ZHSOFF") || l.StartsWith("G1")));
+        Assert.Equal(CiFiberLines(Nest(markSecond: false), ""), marked);
+        Assert.Equal(marked, CiFiberLines(Nest(markSecond: true), "  "));
+    }
 
-        Assert.Contains("head-raise code", refusal.Message);
-        Assert.Contains("\"Head raise\" in the Cincinnati CI Fiber post settings", refusal.Message);
-        post.Post(Nest(markSecond: false), new MemoryStream()); // Nothing marked: nothing to refuse.
+    private static List<string> CiFiberLines(Nest nest, string raiseCode)
+    {
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig { HeadRaiseCode = raiseCode })
+        {
+            Clock = () => new DateTime(2026, 1, 2, 3, 4, 5),
+        };
+        using var stream = new MemoryStream();
+        post.Post(nest, stream);
+        return Lines(stream);
     }
 
     [Theory]

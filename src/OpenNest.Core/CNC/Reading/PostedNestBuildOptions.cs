@@ -20,8 +20,7 @@ public sealed class PostedNestBuildOptions
     /// Mark the rapid before every cut the program makes with the head raised
     /// (<see cref="PostedCut.RaisedBefore"/>) with a <see cref="HeadRaise"/> marker, so posting
     /// the nest raises there too. On by default: dropping a raise the program made would rapid
-    /// with the head down. A post with no head-raise code refuses a nest with a marked rapid,
-    /// which is the safe answer until the code is set.
+    /// with the head down. A post for a machine with no head raise refuses a nest with a marked rapid.
     /// </summary>
     public bool MarkHeadRaises { get; set; } = true;
 

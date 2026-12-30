@@ -67,10 +67,10 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 - A rapid Plan Cutting marked to raise the head, over parts already cut (see
   [the cutting planner](cutting-planner.md#safest-route-fallback-when-the-search-runs-out))
   or because it is long (see [the long-rapid safety raise](cutting-planner.md#long-rapid-safety-raise),
-  on by default at 12 in), writes the `Head raise` block just before its `G0`; a marked hole call raises before
-  its hole's first `G0`. The block is blank by default,
-  and a nest with a marked rapid is refused while it is blank. `ZHSOFF` already lifts the head after
-  every cut (see [macro meanings](#macro-meanings)), so the block is only for a lift higher than the material's.
+  on by default at 12 in), needs no code of its own: `ZHSOFF` lifts the head after every cut, by the
+  material's lift height (see [macro meanings](#macro-meanings)). To go higher, enter a `Head raise` block; it is
+  written just before the marked rapid's `G0`, and for a marked hole call before its hole's first `G0`. The
+  block is blank by default, and nothing is written then.
 - Common lines cut once: see [common lines](#common-lines) below.
 - Contour geometry comes from Core's shared `PostContours` (`OpenNest.CNC.Posting`):
   hole subprograms and incremental programs are flattened to sheet coordinates,
@@ -206,7 +206,7 @@ already cut, or is longer than the plan's safety raise distance (see
 
 With marks written, a plate set to etch the grain on its drops gets those marks first, as part 1's
 leading marks, so later restart labels move up by their count; a long rapid out to them or back to
-the first part takes `HeadRaiseCode`, and the post refuses the nest without one. See
+the first part takes `HeadRaiseCode` when it is set. See
 [grain marks on drops](grain-marks.md).
 
 ## Several sheets
@@ -434,7 +434,7 @@ post (`IPostProcessorMachineAware`, `MachineCuttingDefaults.PostValuesFor`).
 Every program is read back with the reader below and compared with the nest before any file is
 written (`CIFiberReadBackCheck`), so a program that would cut something else is refused and an
 existing file is left alone. For each sheet layout, in order, it compares the size and quantity,
-and for each cut the pierce, the compensation side, any planned head raise, and every move's end,
+and for each cut the pierce, the compensation side, any head raise block the settings ask for, and every move's end,
 arc center, direction and length, within the posted decimals. Units and thickness are compared once.
 
 The refusal names the sheet layout, cut and part. A setting that changes what the program means,
@@ -491,7 +491,7 @@ another CAM system's post settings and output for the same machine, and a code l
 | 3 | Do the lines between two sheets work on the machine? | Worked out from the control's macros; Cincinnati's own nesting software calls `PROGRAMEND_2.NC` and `PROGRAMSTART_2.NC`, which were not on it. | See [several sheets](#several-sheets). | Turn on **One program per sheet**. |
 | 4 | Answered: `CHANGE_PALLET.NC` swaps the pallets, and `PROGRAMEND.NC` calls it when the control's swap option is on and the pallet is marked ready. | The macro files and the control's logic. | The call between sheets, and none after the last. | |
 | 5 | Answered: `G141` need not be written. | The condition macros and `L7` select it, and `ZHSOFF` cancels it. | Never written. | |
-| 6 | Is the lift after each cut enough for a long rapid over cut parts? | `ZHSOFF` lifts the head by the material's lift height, 0.25 to 1 in in the library. `M104 Z2.0`, which another CAM system writes, is in none of the macros. | **Head raise** is blank, so a nest with a marked rapid is refused. | Treat the lift as the raise, or enter a higher one. |
+| 6 | Is the lift after each cut enough for a long rapid over cut parts? | `ZHSOFF` lifts the head by the material's lift height, 0.25 to 1 in in the library. `M104 Z2.0`, which another CAM system writes, is in none of the macros. | The lift is the raise: a marked rapid is written with no extra code. The lift runs while the rapid starts moving. | Enter a higher raise in **Head raise**. |
 | 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. They are in none of the macros, and [not the controller's standard codes](#answered-from-the-controller-manual). The macros stop height following with `Z[DIST_CTRL OFF NO_MOVE]` and start it with `M20`. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | Fill those settings once a lock has been tried. |
 | 8 | Is 9999 the limit for restart labels? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. Labels must be unique, as [the manual's jump rule](#answered-from-the-controller-manual) shows. | Count up through the program; more than 9999 is refused. | None expected. |
 | 9 | Answered: what `PROGRAMSTART.NC`, `PROGRAMEND.NC` and `CHANGE_PALLET.NC` contain. | The macro files; see [several sheets](#several-sheets). | Start and end macros once a program. | |

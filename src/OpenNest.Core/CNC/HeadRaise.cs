@@ -14,8 +14,9 @@ namespace OpenNest.CNC
     /// is never marked itself. Plan Cutting also marks every rapid it chooses that is longer than
     /// <see cref="CuttingStrategy.CuttingParameters.LongRapidRaiseDistance"/> with the
     /// <see cref="SafetyMarker"/>, which asks for the machine's safety raise over warped plate.
-    /// Rapid checks accept a crossing on a marked rapid. Posts write their machine's head raise before every marked rapid,
-    /// and refuse to post a marked program when they have none, since the rapid is unsafe head down.
+    /// Rapid checks accept a crossing on a marked rapid. Posts write their machine's head raise
+    /// before every marked rapid (or nothing, when the machine lifts the head after every cut), and
+    /// refuse to post a marked program when it has none, since the rapid is unsafe head down.
     /// See docs/cutting-planner.md.
     /// </summary>
     public static class HeadRaise

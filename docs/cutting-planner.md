@@ -1121,7 +1121,7 @@ replay, so the proposal replayed is the one applied. Every marker kind is a rais
 the simulator and the estimate (`Travel, head raised`); the result counts these in
 `CuttingPlanResult.LongRapidRaises`, and the summary says how many rapids take the safety raise.
 Posts follow the marks and measure nothing: the Cincinnati CL post writes its safety raise before
-a safety-marked rapid, and the CI Fiber post its **Head raise** block before every marked one.
+a safety-marked rapid, and the CI Fiber post its **Head raise** block, when set, before every marked one.
 
 ### Safest-route fallback when the search runs out
 
@@ -1209,8 +1209,8 @@ A route that passes every check on replay is an ordinary `Ready` proposal. One w
 names them in its summary ("N rapids raise the head") and lists each as an advisory note naming
 the cut part it passes over (`CuttingPlanResult.HeadRaises`). Posts raise the head before every
 marked rapid: the Cincinnati CL post writes `M47` (or its safety raise for a rapid marked as long)
-whatever the M47 mode, and the CI Fiber post writes its **Head raise** block, refusing a marked nest while
-that block is blank, as it does for the head-height lock. Otherwise
+whatever the M47 mode. The CI Fiber's cut end macro lifts the head after every cut, and its post adds its
+**Head raise** block when one is set. Otherwise
 the result is `BestEffort` with `IsSafestRouteFallback`, listing every violation; the summary
 calls it the safest route found, gives the number of checks it breaks and its rapid travel,
 and Apply requires explicit warning acceptance like any unverified plan. The fallback never

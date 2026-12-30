@@ -73,8 +73,8 @@ Code: `src/OpenNest.Core/CNC/Reading/` (model, nest builder, comparison) and eac
   placed where it first appears, with a warning. A closed cut with no compensation warns once that
   the paths may already be offset by the kerf.
 - Every head raise in the program is marked on the rapid before that cut (`HeadRaise`), so
-  posting the nest unchanged raises where the program did. A post whose head raise block is blank
-  refuses such a nest, which is the safe answer until the block is set.
+  posting the nest unchanged raises where the program did. The CI Fiber post writes no raise while its
+  **Head raise** block is blank, leaving those rapids to the machine's lift after every cut.
   `PostedNestBuildOptions.MarkHeadRaises = false` leaves them out.
 
 ### Planning a rebuilt nest

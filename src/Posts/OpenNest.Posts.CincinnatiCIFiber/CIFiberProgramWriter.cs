@@ -112,7 +112,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 throw new ArgumentNullException(nameof(nest));
 
             HeadHeightLock.EnsurePostable(nest, _config.HasHeadHeightLockCodes(), "Cincinnati CI Fiber");
-            HeadRaise.EnsurePostable(nest, _config.HasHeadRaiseCode(), "Cincinnati CI Fiber");
+            // The cut end macro lifts the head after every cut, so a marked rapid needs no code of its own.
+            HeadRaise.EnsurePostable(nest, true, "Cincinnati CI Fiber");
             EnsureMaterialMapped(nest);
 
             var runs = new List<SheetRun>();
@@ -207,7 +208,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 throw new ArgumentNullException(nameof(sheet));
 
             HeadHeightLock.EnsurePostable(nest, _config.HasHeadHeightLockCodes(), "Cincinnati CI Fiber");
-            HeadRaise.EnsurePostable(nest, _config.HasHeadRaiseCode(), "Cincinnati CI Fiber");
+            HeadRaise.EnsurePostable(nest, true, "Cincinnati CI Fiber");
             EnsureMaterialMapped(nest);
             Write(nest, new[] { new SheetRun(sheet, sheetNumber, 1, Copies(sheet)) }, sheetNumber, w);
         }
@@ -543,10 +544,6 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 if (marks.Count > 0 && first != null && GrainMarks.ArrivalNeedsSafetyRaise(plate,
                         marks[^1].Cuts[^1].EndPoint, first.IsMark ? CIFiberContourSize.StartOf(first) : first.Pierce))
                     first.Raised = true;
-                if ((first?.Raised == true || marks.Any(mark => mark.Raised)) && !_config.HasHeadRaiseCode())
-                    throw new InvalidOperationException(
-                        "The grain marks need a head raise for a long rapid, but the Cincinnati CI Fiber post "
-                            + "has no head-raise code. Enter it in \"Head raise\" in the post settings.");
                 parts[0].Contours.InsertRange(0, marks);
             }
             return parts;
@@ -639,10 +636,11 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private void WriteRapidToPierce(PostContour contour, TextWriter w) =>
             WriteRapid(contour.Raised, contour.Pierce, w);
 
-        // A rapid marked to pass over parts already cut is made with the head raised.
+        // The cut before has lifted the head by the material's lift height; the head raise block, when
+        // set, takes it higher for a rapid marked as long or passing over parts already cut.
         private void WriteRapid(bool raised, Vector target, TextWriter w)
         {
-            if (raised)
+            if (raised && _config.HasHeadRaiseCode())
                 CIFiberFormatter.Line(w, _config.HeadRaiseCode);
             CIFiberFormatter.Line(w, $"G0X{Fmt(target.X)}Y{Fmt(target.Y)}");
         }

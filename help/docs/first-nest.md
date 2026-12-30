@@ -156,8 +156,8 @@ cut.
 5. **Issues** lists anything the plan couldn't solve, such as a part with no safe
    place to start a cut. This plan has none. On a tightly packed sheet it can also list
    rapids that raise the head over parts already cut, because no order keeps the head
-   down for them. The plan is still ready: the post raises the head for each one, and a
-   post with no head-raise code set up refuses the nest.
+   down for them. The plan is still ready: the machine makes each one with the head raised.
+   The Hypertherm Phoenix post, whose control has no head raise, refuses the nest.
 
 !!! note "Lead-ins start from the machine"
     If the nest's machine has no settings for its material and thickness (both set in

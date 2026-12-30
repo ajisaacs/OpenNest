@@ -62,12 +62,13 @@ public class GrainMarkPostTests
     }
 
     [Fact]
-    public void CiFiberPost_WithoutAHeadRaiseCode_RefusesTheLongRapidsAroundTheGrainMarks()
+    public void CiFiberPost_WithoutAHeadRaiseCode_WritesTheGrainMarksWithNoRaise()
     {
-        var config = new CIFiberPostConfig { SkipScribe = false };
+        var raised = CiFiberLines(Nest(on: true), new CIFiberPostConfig { SkipScribe = false, HeadRaiseCode = "M47" });
+        var plain = CiFiberLines(Nest(on: true), new CIFiberPostConfig { SkipScribe = false });
 
-        var error = Assert.Throws<InvalidOperationException>(() => CiFiberLines(Nest(on: true), config));
-        Assert.Contains("head-raise code", error.Message);
+        // The third line of the header is the time.
+        Assert.Equal(raised.Where((line, i) => i != 2 && line != "M47"), plain.Where((_, i) => i != 2));
     }
 
     [Fact]
