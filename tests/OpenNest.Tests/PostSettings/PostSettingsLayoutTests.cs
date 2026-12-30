@@ -47,6 +47,7 @@ public class PostSettingsLayoutTests
             new[]
             {
                 "OneProgramPerSheet", "PalletChangeCode", "PauseBeforePalletChange", "NoteUntriedSheetChange",
+                "StartAtLastZero",
             },
             sheets.Select(f => f.Name)
         );

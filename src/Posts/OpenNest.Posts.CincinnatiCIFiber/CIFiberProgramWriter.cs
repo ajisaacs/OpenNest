@@ -326,7 +326,22 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private void WriteProgramStart(TextWriter w)
         {
             CIFiberFormatter.Line(w, "G90");
+            if (_config.StartAtLastZero)
+                WriteMoveToLastZero(w);
             WriteCall(_config.ProgramStartMacro, w);
+        }
+
+        /// <summary>
+        /// The start macro takes the head's position as the sheet's zero, so the head goes to the
+        /// last one first. NOT yet run on the machine. A restart keeps the head where it is: the
+        /// start macro restores the saved zero itself, and the restart number is 0 on a fresh start.
+        /// </summary>
+        private static void WriteMoveToLastZero(TextWriter w)
+        {
+            CIFiberFormatter.Line(w, "$IF V.E.R3 == 0");
+            foreach (var line in CIFiberPostConfig.LastZeroMove)
+                CIFiberFormatter.Line(w, line);
+            CIFiberFormatter.Line(w, "$ENDIF");
         }
 
         private static void WriteCall(string macro, TextWriter w) =>

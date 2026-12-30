@@ -192,6 +192,33 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public bool NoteUntriedSheetChange { get; set; } = true;
 
         /// <summary>
+        /// The move to the zero the last program used, in the form the control's own programs move
+        /// in machine coordinates: rotation off, absolute millimeters without a work offset, head
+        /// up, then the rapid. The start macro saved that zero in millimeters.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> LastZeroMove = new[]
+        {
+            "#ROTATION OFF",
+            "G90 G71 G53",
+            "G00 Z0",
+            "G00 X V.E.X_WORK_OFFSET Y V.E.Y_WORK_OFFSET",
+        };
+
+        /// <summary>
+        /// Move the head to the zero the last program used before the start macro takes the head's
+        /// position as this program's zero. Left out of a restart. NOT yet run on the machine.
+        /// </summary>
+        [DisplayName("Start at the last zero")]
+        [Description(
+            "Before the start macro, the head raises and moves to the zero the last program started from, so the "
+                + "operator does not jog it to the sheet's corner. A restart skips the move. UNTRIED on the machine: dry "
+                + "run the first program with the laser off. The head goes wherever the last program started, so after a "
+                + "program started somewhere else, post once with this cleared and set the head at the corner by hand."
+        )]
+        [PostSetting(SheetsSection, 4)]
+        public bool StartAtLastZero { get; set; }
+
+        /// <summary>
         /// Contours larger than this, in inches, get the large contour condition. See
         /// <see cref="CIFiberContourSize"/> for the measure. Millimeter nests are converted.
         /// Cincinnati's own programs use medium up to 0.83 in and large from 1 in.

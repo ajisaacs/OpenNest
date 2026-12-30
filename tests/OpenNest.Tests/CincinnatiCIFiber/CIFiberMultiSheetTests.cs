@@ -265,6 +265,57 @@ public class CIFiberMultiSheetTests
             l => l.StartsWith("( RUN"));
     }
 
+    private static readonly string[] MoveToLastZero =
+    {
+        "$IF V.E.R3 == 0",
+        "#ROTATION OFF",
+        "G90 G71 G53",
+        "G00 Z0",
+        "G00 X V.E.X_WORK_OFFSET Y V.E.Y_WORK_OFFSET",
+        "$ENDIF",
+    };
+
+    [Fact]
+    public void StartAtLastZero_MovesThereOnceBeforeTheStartMacro_ExceptOnARestart()
+    {
+        var lines = Post(NestOf(Sheet(1, 2)), new CIFiberPostConfig { StartAtLastZero = true });
+
+        var start = Array.IndexOf(lines, "L PROGRAMSTART.NC");
+        Assert.Equal(new[] { "G90" }.Concat(MoveToLastZero), lines[(start - 7)..start]);
+        Assert.Single(lines, "G90 G71 G53");
+        Assert.Single(lines, "$IF V.E.R3 == 0");
+    }
+
+    [Fact]
+    public void StartAtLastZero_IsOffUnlessSet_AndLeavesTheCutsAlone()
+    {
+        var nest = NestOf(Sheet(2, 1));
+        var plain = Post(nest);
+        var moved = Post(nest, new CIFiberPostConfig { ConfigurationName = "CI FIBER 8K", StartAtLastZero = true });
+
+        Assert.DoesNotContain(plain, l => l.Contains("WORK_OFFSET") || l.Contains("G53"));
+        var block = Array.IndexOf(moved, MoveToLastZero[0]);
+        Assert.Equal(MoveToLastZero, moved[block..(block + MoveToLastZero.Length)]);
+        Assert.Equal(plain, moved[..block].Concat(moved[(block + MoveToLastZero.Length)..]));
+    }
+
+    [Fact]
+    public void StartAtLastZero_ReadsBackWithoutWarnings_AndAsTheSameCuts()
+    {
+        var nest = NestOf(Sheet(2, 2));
+        var config = new CIFiberPostConfig { StartAtLastZero = true };
+        var post = new CIFiberPostProcessor(config);
+
+        var read = post.Read(new StringReader(CIFiberReplay.Post(nest, config)), "N26-0001.nc");
+        var plain = post.Read(new StringReader(CIFiberReplay.Post(nest, new CIFiberPostConfig())), "N26-0001.nc");
+
+        Assert.Empty(read.Warnings);
+        Assert.Equal(plain.Sheets.Count, read.Sheets.Count);
+        Assert.Equal(
+            plain.Sheets.SelectMany(s => s.Parts).Select(part => part.Cuts.Count),
+            read.Sheets.SelectMany(s => s.Parts).Select(part => part.Cuts.Count));
+    }
+
     [Fact]
     public void OneSheet_HasNoSheetChangeLines()
     {

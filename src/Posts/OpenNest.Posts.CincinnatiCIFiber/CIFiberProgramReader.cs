@@ -314,11 +314,13 @@ public sealed class CIFiberProgramReader
                 _ifDepth = System.Math.Max(0, _ifDepth - 1);
                 return;
             }
-            // The header's restart blocks hold another sheet's size, and the block before a pallet change
-            // stops the program with a message; anything else in one is not read.
+            // The header's restart blocks hold another sheet's size, the one before the start macro moves
+            // the head to the last zero, and the block before a pallet change stops the program with a
+            // message; anything else in one is not read.
             if (_ifDepth > 0)
             {
-                if (!Variable.IsMatch(upper) && !ControlMessage.IsMatch(upper) && upper is not ("M30" or "M71"))
+                if (!Variable.IsMatch(upper) && !ControlMessage.IsMatch(upper) && upper is not ("M30" or "M71")
+                    && !CIFiberPostConfig.LastZeroMove.Contains(upper))
                     _program.Warn(number, $"Not read inside a $IF block: {raw.Trim()}");
                 return;
             }

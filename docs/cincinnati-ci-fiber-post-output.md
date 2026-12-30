@@ -22,7 +22,8 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   material's density is not known (see [sheet weight](#sheet-weight)).
 - File: programs are saved as `.nc`, the only extension the control's program list shows (see
   [where the programs go](post-verification.md#where-the-programs-go)).
-- Startup: `G90`, `L PROGRAMSTART.NC`, then `P3=V.E.R3`, `$GOTO NP3:`, and `N0:`.
+- Startup: `G90`, `L PROGRAMSTART.NC`, then `P3=V.E.R3`, `$GOTO NP3:`, and `N0:`. With **Start at
+  the last zero** on, a move comes before the start macro; see [where a program starts](#where-a-program-starts).
 - Parts follow plate order. `V.E.R4` identifies the part within its sheet;
   numbered contour labels and `V.E.R3` count up through the program for restart
   lookup (they restart at 1 in each per-sheet program).
@@ -211,6 +212,37 @@ With marks written, a plate set to etch the grain on its drops gets those marks 
 leading marks, so later restart labels move up by their count; a long rapid out to them or back to
 the first part takes `HeadRaiseCode` when it is set. See
 [grain marks on drops](grain-marks.md).
+
+## Where a program starts
+
+`PROGRAMSTART.NC` takes the head's position as the sheet's zero, so the operator jogs the head to the
+sheet's corner before each program. **Start at the last zero** (off by default) moves it there instead,
+before the start macro:
+
+```text
+G90
+$IF V.E.R3 == 0
+#ROTATION OFF
+G90 G71 G53
+G00 Z0
+G00 X V.E.X_WORK_OFFSET Y V.E.Y_WORK_OFFSET
+$ENDIF
+L PROGRAMSTART.NC
+```
+
+**Not yet run on the machine.** Dry run the first program with the laser off.
+
+- The start macro saved the last zero in `V.E.X_WORK_OFFSET` and `V.E.Y_WORK_OFFSET`, in millimeters
+  of machine position. The move copies the control's own programs: rotation off, `G53` for machine
+  coordinates in millimeters, head up, then the rapid. The start macro sets the work offset and the
+  units afterwards.
+- A restart (`V.E.R3` above 0) skips it: the start macro restores the saved zero itself, and the head
+  stays where it stopped.
+- The head goes wherever the last program started. After a program that started somewhere else (a
+  test piece, a remnant), post once with the setting cleared and set the head at the corner by hand.
+- Whether the saved zero survives switching the control off is unconfirmed: check where the head goes
+  on the first program of the day.
+- With the control's edge finding on, the search starts from the last zero.
 
 ## Several sheets
 
