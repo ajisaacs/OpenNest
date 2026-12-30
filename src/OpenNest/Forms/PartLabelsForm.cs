@@ -10,7 +10,7 @@ namespace OpenNest.Forms
     /// <summary>
     /// File &gt; Part Labels: which label sheet, which plates, the barcode, labels per part,
     /// where on a partly used sheet to start, and per drawing whether its parts get their own
-    /// labels or box labels (Auto shows what it decided), the most a box label's parts weigh and
+    /// labels, box labels or none (Auto shows what it decided), the most a box label's parts weigh and
     /// how many box labels that splits each drawing into, with the label and sheet count. The
     /// drawings have a Parts tab of their own, and the dialog resizes, so a long list shows at once.
     /// View Labels closes it; the caller writes and shows the PDF. See docs/part-labels.md.
@@ -41,8 +41,7 @@ namespace OpenNest.Forms
             InitializeComponent();
             OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(drawingsGrid);
             OpenNest.Controls.DataGridViewExtensions.SingleClickDropDown(drawingsGrid);
-            foreach (var choice in Enum.GetValues<PartLabelChoice>())
-                choiceColumn.Items.Add(PartLabelExport.ChoiceText(choice));
+            FillChoices();
 
             updating = true;
             foreach (var layout in LabelSheetLayout.BuiltIn)
@@ -80,8 +79,7 @@ namespace OpenNest.Forms
             Text = "Part Labels: Drawing Library";
             OpenNest.Controls.GridStyle.SizeColumnsOnceToContent(drawingsGrid);
             OpenNest.Controls.DataGridViewExtensions.SingleClickDropDown(drawingsGrid);
-            foreach (var choice in Enum.GetValues<PartLabelChoice>())
-                choiceColumn.Items.Add(PartLabelExport.ChoiceText(choice));
+            FillChoices();
             platesGroup.Visible = false;
             boxesPerPlateBox.Visible = false;
             quantityColumn.ReadOnly = false;
@@ -108,6 +106,19 @@ namespace OpenNest.Forms
         private PartLabelsForm()
         {
             InitializeComponent();
+        }
+
+        /// <summary>
+        /// The Label dropdown's choices, with the column kept wide enough for the longest: the grid
+        /// sizes its columns once, to choices that are mostly Auto when the dialog opens.
+        /// </summary>
+        private void FillChoices()
+        {
+            const int cellPadding = 12;
+            var texts = Enum.GetValues<PartLabelChoice>().Select(PartLabelExport.ChoiceText).ToArray();
+            choiceColumn.Items.AddRange(texts);
+            var longest = texts.Max(text => TextRenderer.MeasureText(text, drawingsGrid.Font).Width);
+            choiceColumn.MinimumWidth = longest + SystemInformation.VerticalScrollBarWidth + cellPadding;
         }
 
         private bool IsLibrary => libraryItems != null;
@@ -147,7 +158,7 @@ namespace OpenNest.Forms
         private LabelSheetLayout SelectedLayout =>
             LabelSheetLayout.BuiltIn[System.Math.Max(0, layoutCombo.SelectedIndex)];
 
-        /// <summary>The choices to remember, other nests' drawing choices kept.</summary>
+        /// <summary>The choices to remember, other nests' drawing choices kept and Skip once left out.</summary>
         internal PartLabelSettings Settings => (saved with
         {
             Layout = SelectedLayout,
@@ -158,10 +169,13 @@ namespace OpenNest.Forms
             MaxBoxWeight = (double)boxWeightBox.Value,
             OffsetX = (double)offsetXBox.Value,
             OffsetY = (double)offsetYBox.Value,
-        }).WithChoices(GridChoices());
+        }).Remember(GridChoices());
+
+        /// <summary>The choices for this print, drawings skipped once included.</summary>
+        private PartLabelSettings PrintSettings => Settings.WithChoices(GridChoices());
 
         /// <summary>The builder options as chosen.</summary>
-        internal PartLabelOptions Options => Settings.ToOptions(ChosenPlates(), (int)copiesBox.Value, fit, catalogDensity);
+        internal PartLabelOptions Options => PrintSettings.ToOptions(ChosenPlates(), (int)copiesBox.Value, fit, catalogDensity);
 
         /// <summary>The count line: "47 labels on 2 sheets", or "112 part labels + 6 box labels on 4 sheets".</summary>
         internal string Summary => summaryLabel.Text;
@@ -261,7 +275,7 @@ namespace OpenNest.Forms
                 for (var row = 0; row < items.Count; row++)
                 {
                     var (item, choice, kind) = decisions[row];
-                    drawingsGrid.Rows[row].Cells[printsColumn.Index].Value = PrintsText(choice, kind);
+                    drawingsGrid.Rows[row].Cells[printsColumn.Index].Value = PartLabelExport.PrintsText(choice, kind);
                     drawingsGrid.Rows[row].Cells[splitColumn.Index].Value = kind == PartLabelKind.Box && item.Quantity > 0
                         ? LibraryLabelBuilder.SplitFor(item, options).Describe(item.Quantity)
                         : "";
@@ -277,14 +291,11 @@ namespace OpenNest.Forms
             foreach (DataGridViewRow row in drawingsGrid.Rows)
             {
                 row.Cells[printsColumn.Index].Value = kinds.TryGetValue((string)row.Tag, out var decision)
-                    ? PrintsText(decision.Choice, decision.Kind)
+                    ? PartLabelExport.PrintsText(decision.Choice, decision.Kind)
                     : "";
                 row.Cells[splitColumn.Index].Value = splits.GetValueOrDefault((string)row.Tag, "");
             }
         }
-
-        private static string PrintsText(PartLabelChoice choice, PartLabelKind kind) =>
-            (kind == PartLabelKind.Box ? "Box label" : "Part labels") + (choice == PartLabelChoice.Auto ? " (auto)" : "");
 
         /// <summary>Each row's drawing name and Label choice.</summary>
         private Dictionary<string, PartLabelChoice> GridChoices()
@@ -321,23 +332,24 @@ namespace OpenNest.Forms
             platesList.Enabled = chosenPlatesRadio.Checked;
             if (IsLibrary)
             {
-                var libraryOptions = Settings.ToOptions(null, (int)copiesBox.Value, fit);
+                var libraryOptions = PrintSettings.ToOptions(null, (int)copiesBox.Value, fit);
                 var items = Items;
                 var labels = LibraryLabelBuilder.Count(items, libraryOptions);
                 var noWeight = labels.Boxes > 0 && LibraryLabelBuilder.BoxSplits(items, libraryOptions).Any(item => item.Split.NoWeight);
                 var tooMany = labels.Total > LibraryLabelBuilder.MaximumLabels;
                 summaryLabel.Text = tooMany
                     ? $"{labels.Total:N0} labels: more than {LibraryLabelBuilder.MaximumLabels:N0}, print fewer at a time."
-                    : PartLabelExport.Summary(labels, SelectedLayout, sheetPicker.StartRow, sheetPicker.StartColumn, noWeight);
+                    : PartLabelExport.Summary(labels, SelectedLayout, sheetPicker.StartRow, sheetPicker.StartColumn, noWeight,
+                        LibraryLabelBuilder.SkippedCount(items, libraryOptions));
                 okButton.Enabled = labels.Total > 0 && !tooMany;
                 return;
             }
             var chosen = usePlates ? plates : ChosenPlates();
-            var options = Settings.ToOptions(chosen, (int)copiesBox.Value, fit, catalogDensity);
+            var options = PrintSettings.ToOptions(chosen, (int)copiesBox.Value, fit, catalogDensity);
             var count = chosen is { Count: 0 } ? default : PartLabelBuilder.Count(nest, options);
             var unweighed = count.Boxes > 0 && PartLabelBuilder.BoxSplits(nest, options).Any(item => item.Split.NoWeight);
             summaryLabel.Text = PartLabelExport.Summary(count, SelectedLayout, sheetPicker.StartRow, sheetPicker.StartColumn,
-                unweighed);
+                unweighed, PartLabelBuilder.Skipped(nest, options).Count);
             okButton.Enabled = count.Total > 0;
         }
 

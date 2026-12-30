@@ -296,7 +296,8 @@ desktop's last choice (`PartLabelSettings` in `user-settings.json`), and `startP
 (`"row,column"`, default `1,1`). Parts with no clear spot for a label get box labels (see
 [part or box labels](part-labels.md#part-or-box-labels)): `boxLabels` and `partLabels` name
 drawings to force either way (naming one in both is refused, and a name in no nest is
-noted), other drawings keep the desktop's remembered choice, else Auto; `boxLabelsPerPlate`
+noted), other drawings keep the desktop's remembered choice, else Auto. Drawings remembered as
+Never get no labels unless named, and the result lists them; `boxLabelsPerPlate`
 puts box labels before each plate's part labels instead of first; `maxBoxWeight` (pounds, 0 to
 10000, 0 no split) overrides the remembered weight limit that splits box labels
 ([weight split](part-labels.md#weight-split)), weighed with the nest's machine catalog density.

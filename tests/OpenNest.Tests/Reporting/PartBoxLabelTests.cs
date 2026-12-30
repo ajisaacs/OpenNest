@@ -173,6 +173,53 @@ public sealed class PartBoxLabelTests : IDisposable
             decisions.Select(d => (d.Drawing.Name, d.Choice, d.Kind)).ToArray());
     }
 
+    [Theory]
+    [InlineData(PartLabelChoice.SkipOnce)]
+    [InlineData(PartLabelChoice.Never)]
+    public void Capture_LeavesOutSkippedDrawings(PartLabelChoice skip)
+    {
+        var skipTab = new PartLabelOptions { Choices = new Dictionary<string, PartLabelChoice> { ["syn-tab"] = skip } };
+
+        // The box-labeled drawing goes; the other keeps its count and its place on the plate.
+        var snapshot = PartLabelBuilder.Capture(CreateNest(), At, skipTab);
+        Assert.Equal(["Part SYN-PLATE 1/1 1 of 3", "Part SYN-PLATE 1/2 2 of 3", "Part SYN-PLATE 2/1 3 of 3"],
+            snapshot.Labels.Select(Describe).ToArray());
+        Assert.Equal([1, 1, 1], snapshot.Labels.Select(label => label.PartIndex).ToArray());
+        Assert.Equal(new PartLabelCount(3, 0), PartLabelBuilder.Count(CreateNest(), skipTab));
+        Assert.Empty(PartLabelBuilder.BoxSplits(CreateNest(), skipTab));
+        Assert.Equal(["SYN-TAB"], PartLabelBuilder.Skipped(CreateNest(), skipTab).Select(drawing => drawing.Name).ToArray());
+
+        // So does a part-labeled one, per plate too.
+        var skipPlate = new PartLabelOptions
+        {
+            BoxLabelsPerPlate = true,
+            Choices = new Dictionary<string, PartLabelChoice> { ["SYN-PLATE"] = skip },
+        };
+        Assert.Equal(["Box SYN-TAB 1 Qty 6", "Box SYN-TAB 2 Qty 1"],
+            PartLabelBuilder.Capture(CreateNest(), At, skipPlate).Labels.Select(Describe).ToArray());
+    }
+
+    [Fact]
+    public void Skipped_CountsOnlyPartsOnThePrintedPlates()
+    {
+        var nest = CreateNest();
+        nest.Drawings.Add(NestReportTestData.Rectangle("SYN-UNPLACED", 4, 2, 1));
+        var extra = NestReportTestData.Rectangle("SYN-EXTRA", 4, 2, 1);
+        nest.Drawings.Add(extra);
+        nest.Plates[0].Parts.Add(new Part(extra, new Vector(1, 10)));
+        var options = new PartLabelOptions
+        {
+            Choices = new Dictionary<string, PartLabelChoice>
+            {
+                ["SYN-UNPLACED"] = PartLabelChoice.Never,
+                ["SYN-EXTRA"] = PartLabelChoice.Never,
+            },
+        };
+
+        Assert.Equal(["SYN-EXTRA"], PartLabelBuilder.Skipped(nest, options).Select(drawing => drawing.Name).ToArray());
+        Assert.Empty(PartLabelBuilder.Skipped(nest, options with { Plates = [2] }));
+    }
+
     [Fact]
     public void Decisions_ShowWhatAutoDecidedForTheLayout()
     {

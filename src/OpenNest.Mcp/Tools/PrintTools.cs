@@ -57,7 +57,7 @@ namespace OpenNest.Mcp.Tools
             [Description("Label sheet for 'labels': '5160' (Avery 5160/5520, 1 x 2-5/8 in, 30 per sheet) or '5163' (Avery 5163, 2 x 4 in, 10 per sheet, with a plate picture); default: the desktop's last choice")] string labelLayout = null,
             [Description("For 'labels': print the part name as a Code 128 barcode; default: the desktop's last choice")] bool? barcode = null,
             [Description("For 'labels': the first unused label on the first sheet as 'row,column' counted from 1 (e.g. '4,2'); default '1,1'")] string startPosition = null,
-            [Description("For 'labels': drawings (exact names, case ignored) whose parts get one box label with their quantity instead of a label each. Drawings not named in boxLabels or partLabels keep the desktop's last choice, else Auto: a label each when one fits on a clear flat spot of the part, else a box label")] string[] boxLabels = null,
+            [Description("For 'labels': drawings (exact names, case ignored) whose parts get one box label with their quantity instead of a label each. Drawings not named in boxLabels or partLabels keep the desktop's last choice (Never gives no labels, and the result names them), else Auto: a label each when one fits on a clear flat spot of the part, else a box label")] string[] boxLabels = null,
             [Description("For 'labels': drawings (exact names, case ignored) that get a label on each part even where it does not fit")] string[] partLabels = null,
             [Description("For 'labels': print box labels per plate, each just before its plate's part labels with that plate's quantity, instead of one per drawing for the whole nest, first; default: the desktop's last choice")] bool? boxLabelsPerPlate = null,
             [Description("For 'labels': the most a box label's parts may weigh, in pounds; a drawing's box label quantity is split over as many labels as that takes ('1 of 3 · Qty 40'), the last taking the remainder. 0 does not split; default: the desktop's last choice (40 lb unless changed)")] double? maxBoxWeight = null,
@@ -175,9 +175,13 @@ namespace OpenNest.Mcp.Tools
                         }
                         if (labels)
                         {
+                            var skipped = PartLabelBuilder.Skipped(current, labelOptions);
+                            if (skipped.Count > 0)
+                                notes.Add($"{title}: no labels for {string.Join(", ", skipped.Select(d => d.Name))} (set to Never in the desktop's Part Labels; name them in boxLabels or partLabels to label them).");
                             if (PartLabelBuilder.Count(current, labelOptions).Total == 0)
                             {
-                                notes.Add($"{title}: no labels (it has no parts on its plates).");
+                                if (skipped.Count == 0)
+                                    notes.Add($"{title}: no labels (it has no parts on its plates).");
                                 continue;
                             }
                             var file = Path.Combine(work, $"{sections.Count}.pdf");

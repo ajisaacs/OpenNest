@@ -105,6 +105,23 @@ public sealed class LibraryLabelTests : IDisposable
         Assert.Equal(new PartLabelCount(100, 2), LibraryLabelBuilder.Count(items, options));
     }
 
+    [Theory]
+    [InlineData(PartLabelChoice.SkipOnce)]
+    [InlineData(PartLabelChoice.Never)]
+    public void Capture_LeavesOutSkippedDrawings(PartLabelChoice skip)
+    {
+        var options = new PartLabelOptions
+        {
+            Choices = new Dictionary<string, PartLabelChoice> { ["SYN-PLATE"] = skip },
+        };
+
+        var snapshot = LibraryLabelBuilder.Capture(Items(), At, options);
+
+        Assert.Equal(["Box SYN-TAB Qty 50"], snapshot.Labels.Select(Describe).ToArray());
+        Assert.Equal(new PartLabelCount(0, 1), LibraryLabelBuilder.Count(Items(), options));
+        Assert.Equal(1, LibraryLabelBuilder.SkippedCount(Items(), options));
+    }
+
     [Fact]
     public void Capture_RefusesARunawayCount()
     {

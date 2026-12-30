@@ -36,7 +36,8 @@ Labels never change the nest, its cut order or what gets posted.
    labels open in the report viewer, where you print them or save the PDF.
 
 The dialog remembers the label sheet, the barcode, the start, the weight per box and each
-part's **Label** choice for next time, in any nest that uses the same part name.
+part's **Label** choice (except **Skip once**) for next time, in any nest that uses the same
+part name.
 
 ## Part or box labels {#box}
 
@@ -51,6 +52,7 @@ many there are. Drag the dialog's edge to make it taller when a nest has a long 
 
 - **Label** is your choice. **Auto** decides from the part's shape. **Per part** puts a
   label on every piece even where it does not fit well. **Box** always gives one box label.
+  **Skip once** and **Never** print none (see [Leave parts out](#skip)).
 - **Prints** shows what each part will get. **(auto)** means Auto decided it. A part can
   change when you change the label sheet: a 2" x 4" label needs a bigger spot than a 1" one.
 - **Box labels** shows how many box labels a part gets and how many pieces go on each, for
@@ -58,6 +60,18 @@ many there are. Drag the dialog's edge to make it taller when a nest has a long 
 
 A box label has a black **BOX** tag beside the part name and **Qty 24** (how many pieces go in
 the box) in place of the piece count. On 2" x 4" labels it shows a picture of the part.
+
+### Leave parts out {#skip}
+
+Two **Label** choices print no labels for a part:
+
+- **Skip once** leaves it out of this print only, for example when its labels are already
+  printed. Next time it is labeled as before.
+- **Never** leaves it out of every print, in any nest with the same part name, for example a
+  test square that goes straight to scrap. Pick another choice to label it again.
+
+**Prints** then says **No labels**, and the count line says how many parts were left out, for
+example **5 box labels on 1 sheet, 2 drawings skipped**.
 
 ### Weight per box {#weight}
 

@@ -15,7 +15,7 @@ namespace OpenNest.Avalonia
 {
     /// <summary>
     /// File &gt; Part Labels, as the WinForms dialog: the label sheet, which plates, the barcode,
-    /// labels per part, the first unused label on the sheet, each drawing's part or box labels and
+    /// labels per part, the first unused label on the sheet, each drawing's part or box labels or none, and
     /// the most a box label's parts weigh, with how many box labels each drawing takes and the
     /// label and sheet count.
     /// The choices are remembered under the setting names both desktops share
@@ -249,7 +249,10 @@ namespace OpenNest.Avalonia
             MaxBoxWeight = (double)(boxWeight.Value ?? 0),
             OffsetX = (double)(offsetX.Value ?? 0),
             OffsetY = (double)(offsetY.Value ?? 0),
-        }).WithChoices(Choices());
+        }).Remember(Choices());
+
+        // The choices for this print, drawings skipped once included.
+        private PartLabelSettings PrintSettings => Settings.WithChoices(Choices());
 
         private Dictionary<string, PartLabelChoice> Choices()
         {
@@ -312,7 +315,7 @@ namespace OpenNest.Avalonia
             ? plates.Where(p => p.Box.IsChecked == true).Select(p => p.Number).ToList()
             : null;
 
-        private PartLabelOptions Options => Settings.ToOptions(ChosenPlates, (int)(copies.Value ?? 1), fit, catalogDensity);
+        private PartLabelOptions Options => PrintSettings.ToOptions(ChosenPlates, (int)(copies.Value ?? 1), fit, catalogDensity);
 
         // One button per label, the chosen start highlighted and the labels before it grayed as used.
         private void BuildSheet()
@@ -371,13 +374,13 @@ namespace OpenNest.Avalonia
             {
                 split.Text = splits.TryGetValue(name, out var item) ? item.Text : "";
                 prints.Text = decisions.TryGetValue(name, out var decision)
-                    ? (decision.Kind == PartLabelKind.Box ? "Box label" : "Part labels")
-                        + (decision.Choice == PartLabelChoice.Auto ? " (auto)" : "")
+                    ? PartLabelExport.PrintsText(decision.Choice, decision.Kind)
                     : "";
             }
             var count = chosen is { Count: 0 } ? default : PartLabelBuilder.Count(nest, options);
             var unweighed = splits.Values.Any(item => item.Split.NoWeight);
-            summary.Text = PartLabelExport.Summary(count, SelectedLayout, startRow, startColumn, unweighed);
+            summary.Text = PartLabelExport.Summary(count, SelectedLayout, startRow, startColumn, unweighed,
+                PartLabelBuilder.Skipped(nest, options).Count);
             view.IsEnabled = count.Total > 0;
         }
     }

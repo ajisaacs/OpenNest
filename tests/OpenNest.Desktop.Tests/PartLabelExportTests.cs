@@ -137,6 +137,52 @@ public sealed class PartLabelExportTests : IDisposable
     }
 
     [Fact]
+    public void Settings_RememberNeverButNotSkipOnce()
+    {
+        var saved = new PartLabelSettings().WithChoices(new Dictionary<string, PartLabelChoice>
+        {
+            ["SYN-BOXED"] = PartLabelChoice.Box,
+            ["SYN-SCRAP"] = PartLabelChoice.Never,
+        });
+
+        var remembered = saved.Remember(new Dictionary<string, PartLabelChoice>
+        {
+            ["SYN-PRINTED"] = PartLabelChoice.SkipOnce,
+            ["SYN-BOXED"] = PartLabelChoice.SkipOnce,
+            ["SYN-SCRAP"] = PartLabelChoice.SkipOnce,
+            ["SYN-SQUARE"] = PartLabelChoice.Never,
+        });
+
+        Assert.Equal(PartLabelChoice.Auto, remembered.ChoiceFor("SYN-PRINTED"));
+        // Skipping once leaves how the part is labeled next time alone, but takes back Never.
+        Assert.Equal(PartLabelChoice.Box, remembered.ChoiceFor("SYN-BOXED"));
+        Assert.Equal(PartLabelChoice.Auto, remembered.ChoiceFor("SYN-SCRAP"));
+
+        var settings = new Dictionary<string, string>();
+        remembered.WithChoices([new KeyValuePair<string, PartLabelChoice>("SYN-PRINTED", PartLabelChoice.SkipOnce)])
+            .WriteTo(settings);
+        var read = PartLabelSettings.Read(settings);
+        Assert.Equal(PartLabelChoice.Never, read.ChoiceFor("syn-square"));
+        Assert.Equal(PartLabelChoice.Auto, read.ChoiceFor("SYN-PRINTED"));
+    }
+
+    [Theory]
+    [InlineData(3, 0, 1, "3 labels on 1 sheet, 1 drawing skipped")]
+    [InlineData(0, 5, 2, "5 box labels on 1 sheet, 2 drawings skipped")]
+    [InlineData(0, 0, 2, "No parts to label, 2 drawings skipped.")]
+    public void Summary_SaysHowManyDrawingsAreSkipped(int parts, int boxes, int skipped, string expected) =>
+        Assert.Equal(expected, PartLabelExport.Summary(new PartLabelCount(parts, boxes), LabelSheetLayout.Avery5160, 1, 1,
+            skipped: skipped));
+
+    [Theory]
+    [InlineData(PartLabelChoice.Auto, PartLabelKind.Box, "Box label (auto)")]
+    [InlineData(PartLabelChoice.PerPart, PartLabelKind.Part, "Part labels")]
+    [InlineData(PartLabelChoice.SkipOnce, PartLabelKind.None, "No labels")]
+    [InlineData(PartLabelChoice.Never, PartLabelKind.None, "No labels")]
+    public void PrintsText_SaysWhatADrawingGets(PartLabelChoice choice, PartLabelKind kind, string expected) =>
+        Assert.Equal(expected, PartLabelExport.PrintsText(choice, kind));
+
+    [Fact]
     public void Settings_KeepOnlyTheMostRecentChoices()
     {
         var many = Enumerable.Range(0, PartLabelSettings.MaximumChoices + 5)

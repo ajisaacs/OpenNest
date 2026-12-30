@@ -153,6 +153,36 @@ public sealed class McpPrintNestTests : IDisposable
     }
 
     [Fact]
+    public async Task Labels_LeaveOutDrawingsSetToNever_UnlessNamed()
+    {
+        await SaveAsync("N26-0017", null, Rectangle("1001 A17 PT01", 4), Rectangle("SYN-SQUARE", 1));
+        UserSettingsFile.Update(userSettings, new PartLabelSettings()
+            .WithChoices([new KeyValuePair<string, PartLabelChoice>("SYN-SQUARE", PartLabelChoice.Never)]).WriteTo);
+
+        var result = await tools.PrintNest(new[] { "N26-0017" }, "labels", labelLayout: "5160");
+        Assert.Contains("- N26-0017 part labels: 1 label(s) on 1 sheet(s)", result);
+        Assert.Contains("N26-0017: no labels for SYN-SQUARE (set to Never", result);
+
+        var named = await tools.PrintNest(new[] { "N26-0017" }, "labels", labelLayout: "5160", boxLabels: new[] { "SYN-SQUARE" });
+        Assert.Contains("- N26-0017 part labels: 1 part label(s) + 1 box label(s) on 1 sheet(s)", named);
+        Assert.DoesNotContain("no labels for", named);
+    }
+
+    [Fact]
+    public async Task Labels_SayWhyWhenEveryDrawingIsSetToNever()
+    {
+        await SaveAsync("N26-0018", null, Rectangle("SYN-SQUARE", 1));
+        UserSettingsFile.Update(userSettings, new PartLabelSettings()
+            .WithChoices([new KeyValuePair<string, PartLabelChoice>("SYN-SQUARE", PartLabelChoice.Never)]).WriteTo);
+
+        var result = await tools.PrintNest(new[] { "N26-0018" }, "labels");
+
+        Assert.Contains("no labels for SYN-SQUARE", result);
+        Assert.DoesNotContain("no parts on its plates", result);
+        Assert.Empty(Directory.GetFiles(desktop));
+    }
+
+    [Fact]
     public async Task Labels_SplitBoxLabelsByWeight()
     {
         // 1" x 2" x 1/4" steel tabs weigh 0.14 lb: 2 to a 0.3 lb label, so 3 take two labels.

@@ -16,6 +16,12 @@ public enum PartLabelChoice
 
     /// <summary>One label for the box (tote) the parts go in.</summary>
     Box,
+
+    /// <summary>No labels in this print, such as parts labeled already; the desktops do not remember it.</summary>
+    SkipOnce,
+
+    /// <summary>No labels in any print, such as test cuts that go to scrap; remembered.</summary>
+    Never,
 }
 
 /// <summary>What a printed label is for.</summary>
@@ -26,6 +32,9 @@ public enum PartLabelKind
 
     /// <summary>Stuck on the box its drawing's parts go in.</summary>
     Box,
+
+    /// <summary>The drawing gets no labels; never the kind of a printed label.</summary>
+    None,
 }
 
 /// <summary>What to print on a label sheet; see docs/part-labels.md.</summary>
@@ -426,6 +435,26 @@ public static class PartLabelBuilder
     }
 
     /// <summary>
+    /// The drawings with parts on the printed plates that get no labels because their choice is
+    /// <see cref="PartLabelChoice.SkipOnce"/> or <see cref="PartLabelChoice.Never"/>. Nest order.
+    /// </summary>
+    public static IReadOnlyList<Drawing> Skipped(Nest nest, PartLabelOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(nest);
+        ArgumentNullException.ThrowIfNull(options);
+        var chosen = options.Plates is { Count: > 0 } plates ? plates.ToHashSet() : null;
+        var printed = nest.Plates
+            .Where((plate, index) => plate != null && (chosen == null || chosen.Contains(index + 1)))
+            .SelectMany(Parts)
+            .Select(part => part.BaseDrawing)
+            .ToHashSet(ReferenceEqualityComparer.Instance);
+        return Decisions(nest, options)
+            .Where(item => item.Kind == PartLabelKind.None && printed.Contains(item.Drawing))
+            .Select(item => item.Drawing)
+            .ToList();
+    }
+
+    /// <summary>
     /// Each box-labeled part drawing of the nest with its nest-wide quantity (every plate and
     /// plate copy) and how its box labels split by weight with these options: for the dialogs.
     /// Nest order.
@@ -484,6 +513,7 @@ public static class PartLabelBuilder
         {
             PartLabelChoice.Box => PartLabelKind.Box,
             PartLabelChoice.PerPart => PartLabelKind.Part,
+            PartLabelChoice.SkipOnce or PartLabelChoice.Never => PartLabelKind.None,
             _ => fit.Fits(drawing, layout, units) ? PartLabelKind.Part : PartLabelKind.Box,
         };
 
@@ -587,7 +617,7 @@ public static class PartLabelBuilder
                 for (var index = 0; index < parts.Count; index++)
                 {
                     var drawing = parts[index].BaseDrawing;
-                    if (Kind(drawing) == PartLabelKind.Box)
+                    if (Kind(drawing) != PartLabelKind.Part)
                         continue;
                     counters.TryGetValue(drawing, out var count);
                     counters[drawing] = ++count;

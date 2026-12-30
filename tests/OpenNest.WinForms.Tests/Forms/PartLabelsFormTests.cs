@@ -83,6 +83,50 @@ public class PartLabelsFormTests
     });
 
     [Fact]
+    public void DrawingsCanBeSkippedOnceOrNeverLabeled() => RunSta(() =>
+    {
+        var nest = CreateJob("label job");
+        var tab = new Drawing("SYN-TAB", TestPrograms.Rectangle(1, 0.75));
+        nest.Drawings.Add(tab);
+        nest.Plates[0].Parts.Add(new Part(tab, new Vector(10, 2)));
+        using var dialog = new PartLabelsForm(nest, new PartLabelSettings());
+
+        dialog.SetChoice("SYN-TAB", PartLabelChoice.Never);
+        Assert.Equal("No labels", dialog.PrintsFor("SYN-TAB"));
+        Assert.Equal("", dialog.BoxLabelsFor("SYN-TAB"));
+        Assert.Equal("3 labels on 1 sheet, 1 drawing skipped", dialog.Summary);
+
+        dialog.SetChoice("1001 A01 PT01", PartLabelChoice.SkipOnce);
+        Assert.Equal("No parts to label, 2 drawings skipped.", dialog.Summary);
+        Assert.False(dialog.CanView);
+
+        // Both are left out of this print; only Never is remembered for the next.
+        Assert.Equal(PartLabelChoice.SkipOnce, dialog.Options.ChoiceFor("1001 A01 PT01"));
+        Assert.Equal(PartLabelChoice.Never, dialog.Options.ChoiceFor("SYN-TAB"));
+        Assert.Equal(PartLabelChoice.Auto, dialog.Settings.ChoiceFor("1001 A01 PT01"));
+        Assert.Equal(PartLabelChoice.Never, dialog.Settings.ChoiceFor("SYN-TAB"));
+    });
+
+    [Fact]
+    public void TheLabelColumnFitsEveryChoice() => RunSta(() =>
+    {
+        // Every drawing starts on Auto, the shortest choice, when the grid sizes its columns.
+        using var dialog = new PartLabelsForm(CreateJob("label job"), new PartLabelSettings());
+        dialog.Show();
+        dialog.Tabs.SelectedTab = dialog.PartsTab;
+        Application.DoEvents();
+        var column = dialog.DrawingsGrid.Columns["choiceColumn"]!;
+
+        foreach (var choice in Enum.GetValues<PartLabelChoice>())
+        {
+            dialog.SetChoice("1001 A01 PT01", choice);
+            var needed = column.GetPreferredWidth(DataGridViewAutoSizeColumnMode.AllCells, true);
+            Assert.True(column.Width >= needed, $"{choice}: {column.Width} px wide, needs {needed}.");
+        }
+        dialog.Close();
+    });
+
+    [Fact]
     public void TheDrawingsHaveATabOfTheirOwnThatGrowsWithTheDialog() => RunSta(() =>
     {
         var nest = CreateJob("label job");
@@ -323,6 +367,11 @@ public class PartLabelsFormTests
         dialog.BoxWeightBox.Value = 1;
         Assert.Equal("3 (18 each)", dialog.BoxLabelsFor("SYN-TAB"));
         Assert.Equal("12 part labels + 3 box labels on 1 sheet", dialog.Summary);
+
+        dialog.SetChoice("SYN-TAB", PartLabelChoice.SkipOnce);
+        Assert.Equal("No labels", dialog.PrintsFor("SYN-TAB"));
+        Assert.Equal("12 labels on 1 sheet, 1 drawing skipped", dialog.Summary);
+        Assert.Equal(PartLabelChoice.SkipOnce, dialog.Options.ChoiceFor("SYN-TAB"));
 
         dialog.SetQuantity(0, 0);
         dialog.SetQuantity(1, 0);

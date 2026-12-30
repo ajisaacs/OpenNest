@@ -89,22 +89,25 @@ public static class PartLabelExport
     /// What the dialog says the options print: "47 labels on 2 sheets", or with box labels
     /// "112 part labels + 6 box labels on 4 sheets", counting the partly used first sheet and
     /// every box label a weight split adds. With <paramref name="unweighed"/> (box labels whose
-    /// parts have no weight, so a weight limit could not split them) it says so.
+    /// parts have no weight, so a weight limit could not split them) it says so, and with
+    /// <paramref name="skipped"/> drawings set to Skip once or Never it counts them, so a
+    /// remembered Never does not go unnoticed.
     /// </summary>
     public static string Summary(PartLabelCount count, LabelSheetLayout layout, int startRow, int startColumn,
-        bool unweighed = false)
+        bool unweighed = false, int skipped = 0)
     {
         ArgumentNullException.ThrowIfNull(layout);
         var labels = count.Total;
+        var skips = skipped > 0 ? $", {Plural(skipped, "drawing")} skipped" : "";
         if (labels <= 0)
-            return "No parts to label.";
+            return $"No parts to label{skips}.";
         var start = (System.Math.Clamp(startRow, 1, layout.Rows) - 1) * layout.Columns
             + System.Math.Clamp(startColumn, 1, layout.Columns) - 1;
         var sheets = (start + labels + layout.LabelsPerSheet - 1) / layout.LabelsPerSheet;
         var what = count.Boxes <= 0 ? Plural(labels, "label")
             : count.Parts <= 0 ? Plural(count.Boxes, "box label")
             : $"{Plural(count.Parts, "part label")} + {Plural(count.Boxes, "box label")}";
-        var summary = $"{what} on {Plural(sheets, "sheet")}";
+        var summary = $"{what} on {Plural(sheets, "sheet")}{skips}";
         return unweighed && count.Boxes > 0 ? summary + NoWeightNote : summary;
     }
 
@@ -113,8 +116,25 @@ public static class PartLabelExport
     {
         PartLabelChoice.PerPart => "Per part",
         PartLabelChoice.Box => "Box",
+        PartLabelChoice.SkipOnce => "Skip once",
+        PartLabelChoice.Never => "Never",
         _ => "Auto",
     };
+
+    /// <summary>
+    /// What the dialogs' Prints column says a drawing gets: "Part labels", "Box label" (with
+    /// "(auto)" when Auto decided) or "No labels".
+    /// </summary>
+    public static string PrintsText(PartLabelChoice choice, PartLabelKind kind)
+    {
+        var text = kind switch
+        {
+            PartLabelKind.Box => "Box label",
+            PartLabelKind.None => "No labels",
+            _ => "Part labels",
+        };
+        return choice == PartLabelChoice.Auto ? text + " (auto)" : text;
+    }
 
     /// <summary>What Auto decided, as the dialogs show it: "Auto (per part)" or "Auto (box)".</summary>
     public static string DecisionText(PartLabelChoice choice, PartLabelKind kind) => choice == PartLabelChoice.Auto
@@ -133,8 +153,8 @@ public static class PartLabelExport
 
 /// <summary>
 /// The Part Labels choices each desktop remembers in its user settings: the layout, the barcode,
-/// the start position, whether box labels go per plate, and each drawing's Per part or Box
-/// choice by drawing name (Auto is not stored). A missing or unreadable value is its default.
+/// the start position, whether box labels go per plate, and each drawing's Per part, Box or
+/// Never choice by drawing name (Auto and Skip once are not stored). A missing or unreadable value is its default.
 /// </summary>
 public sealed record PartLabelSettings
 {
@@ -182,7 +202,7 @@ public sealed record PartLabelSettings
     /// <summary>The printer's correction, in inches: everything printed moves this far down (negative: up).</summary>
     public double OffsetY { get; init; }
 
-    /// <summary>Per part or Box choices by drawing name (case ignored), oldest first; Auto is never stored.</summary>
+    /// <summary>Choices other than Auto by drawing name (case ignored), oldest first; Skip once is never stored.</summary>
     public IReadOnlyDictionary<string, PartLabelChoice> Choices { get; init; } =
         new Dictionary<string, PartLabelChoice>(StringComparer.OrdinalIgnoreCase);
 
@@ -239,6 +259,24 @@ public sealed record PartLabelSettings
         return this with { Choices = Ordered(merged.Skip(System.Math.Max(0, merged.Count - MaximumChoices))) };
     }
 
+    /// <summary>
+    /// As <see cref="WithChoices"/>, for the next print: Skip once is left out, keeping the
+    /// drawing's Per part or Box choice; it takes back a Never.
+    /// </summary>
+    public PartLabelSettings Remember(IEnumerable<KeyValuePair<string, PartLabelChoice>> choices)
+    {
+        ArgumentNullException.ThrowIfNull(choices);
+        return WithChoices(choices.Select(item => item.Value == PartLabelChoice.SkipOnce
+            ? new KeyValuePair<string, PartLabelChoice>(item.Key, AfterSkip(ChoiceFor(item.Key)))
+            : item));
+    }
+
+    private static PartLabelChoice AfterSkip(PartLabelChoice saved) =>
+        saved == PartLabelChoice.Never ? PartLabelChoice.Auto : saved;
+
+    private static bool IsStored(PartLabelChoice choice) =>
+        choice is not (PartLabelChoice.Auto or PartLabelChoice.SkipOnce);
+
     private static Dictionary<string, PartLabelChoice> Ordered(IEnumerable<KeyValuePair<string, PartLabelChoice>> items)
     {
         var result = new Dictionary<string, PartLabelChoice>(StringComparer.OrdinalIgnoreCase);
@@ -262,7 +300,7 @@ public sealed record PartLabelSettings
                 .Where(item => !string.IsNullOrWhiteSpace(item.Key))
                 .Select(item => (item.Key.Trim(), Choice: Enum.TryParse<PartLabelChoice>(item.Value, true, out var choice)
                     && Enum.IsDefined(choice) ? choice : PartLabelChoice.Auto))
-                .Where(item => item.Choice != PartLabelChoice.Auto)
+                .Where(item => IsStored(item.Choice))
                 .Select(item => new KeyValuePair<string, PartLabelChoice>(item.Item1, item.Choice)));
         }
         catch (JsonException)
@@ -314,7 +352,7 @@ public sealed record PartLabelSettings
         settings[OffsetXName] = OffsetX.ToString("R", CultureInfo.InvariantCulture);
         settings[OffsetYName] = OffsetY.ToString("R", CultureInfo.InvariantCulture);
         var choices = (Choices ?? new Dictionary<string, PartLabelChoice>())
-            .Where(item => item.Value != PartLabelChoice.Auto)
+            .Where(item => IsStored(item.Value))
             .ToDictionary(item => item.Key, item => item.Value.ToString());
         settings[ChoicesName] = JsonSerializer.Serialize(choices);
     }

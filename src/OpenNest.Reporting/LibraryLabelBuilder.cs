@@ -57,6 +57,10 @@ public static class LibraryLabelBuilder
         }).ToList();
     }
 
+    /// <summary>How many items with parts to label get no labels because their choice skips them.</summary>
+    public static int SkippedCount(IReadOnlyList<LibraryLabelItem> items, PartLabelOptions options) =>
+        Decisions(items, options).Count(decision => decision.Kind == PartLabelKind.None && decision.Item.Quantity > 0);
+
     /// <summary>Each box-labeled item with its quantity and how its box labels split by weight; items in order.</summary>
     public static IReadOnlyList<PartBoxSplit> BoxSplits(IReadOnlyList<LibraryLabelItem> items, PartLabelOptions options) =>
         Decisions(items, options)
@@ -85,7 +89,7 @@ public static class LibraryLabelBuilder
         long boxes = 0;
         foreach (var (item, _, kind) in Decisions(items, options))
         {
-            if (item.Quantity <= 0)
+            if (item.Quantity <= 0 || kind == PartLabelKind.None)
                 continue;
             if (kind == PartLabelKind.Box)
                 boxes += SplitFor(item, options).Split(item.Quantity).Count;
@@ -117,7 +121,7 @@ public static class LibraryLabelBuilder
         foreach (var (item, _, kind) in Decisions(items, options))
         {
             index++;
-            if (item.Quantity <= 0)
+            if (item.Quantity <= 0 || kind == PartLabelKind.None)
                 continue;
             var drawing = item.Drawing;
             var name = drawing.Name ?? "";

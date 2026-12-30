@@ -38,9 +38,14 @@ label** instead: one label for the box (tote) its parts go in, with their quanti
   deterministic, so each drawing is checked once per layout and cached by drawing reference;
   the dialogs share one cache across count updates.
 - **Per-drawing choice** (`PartLabelChoice`): Auto (the default) follows the fit rule;
-  Per part labels every part even where it does not fit; Box always gives a box label. The
-  choice is kept by drawing name (case ignored) in the remembered settings, never in the
-  `.nest` file.
+  Per part labels every part even where it does not fit; Box always gives a box label. Skip
+  once and Never give no labels (`PartLabelKind.None`): Skip once for this print only (parts
+  labeled already), Never for every print (test cuts that go to scrap). The choice is kept by
+  drawing name (case ignored) in the remembered settings, never in the `.nest` file.
+- **Skipped drawings** are always counted, so a remembered Never does not go unnoticed: the
+  dialogs' count adds `, 2 drawings skipped` (those with parts on the printed plates,
+  `PartLabelBuilder.Skipped`), and MCP names them. Other drawings' labels, `n of N` included,
+  do not change.
 - **Grouping**: by default one box label per drawing for the whole nest, all printed first,
   in the order the drawings first appear. With **Box labels per plate**
   (`BoxLabelsPerPlate`), each printed plate's box labels print just before that plate's part
@@ -142,8 +147,10 @@ weight limit and the drawings' choices in `user-settings.json` (`PartLabelLayout
 `PartLabelMaxBoxWeight` (pounds; missing, unreadable, negative or over 10000 reads as 40, 0 is
 no split), `PartLabelOffsetX`/`PartLabelOffsetY` (inches; missing, unreadable or past 0.5 reads
 as 0), and
-`PartLabelChoices`, a JSON object of drawing name to `PerPart` or `Box`). Auto is not stored;
-setting a drawing back to Auto forgets it. Choices for drawings of other nests are kept, up to
+`PartLabelChoices`, a JSON object of drawing name to `PerPart`, `Box` or `Never`). Auto is not
+stored; setting a drawing back to Auto forgets it. Skip once is not stored either
+(`PartLabelSettings.Remember`): the drawing's Per part or Box choice stays for the next print,
+and a Never is forgotten. Choices for drawings of other nests are kept, up to
 `MaximumChoices` (2000), the longest unchanged dropped first. Unreadable values, or a start off
 the saved layout's sheet, fall back to the defaults (5160, no barcode, row 1 column 1, box
 labels for the whole nest, 40 lb per box label, every drawing Auto). MCP takes the layout,
@@ -153,7 +160,7 @@ override a drawing's choice, and naming one drawing in both is refused); its sta
 to row 1, column 1. The dialogs put the drawings on a Parts tab of their own (sheet, plates,
 barcode, copies and start on the Sheet tab; the label sheet and count above and below both),
 and resize, so a nest with 20+ drawings shows them at once. They list each part drawing with its nest-wide quantity, its
-choice and what it prints (`Part labels` or `Box label`, with `(auto)` when Auto decided),
+choice and what it prints (`Part labels` or `Box label`, with `(auto)` when Auto decided, or `No labels`),
 the box labels it takes (`3 (40 each)`), and the count reads
 `112 part labels + 6 box labels on 4 sheets`, box labels counted after the weight split.
 
