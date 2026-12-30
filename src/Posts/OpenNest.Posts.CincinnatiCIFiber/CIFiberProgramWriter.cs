@@ -34,7 +34,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     ///     N&lt;n&gt;: /L "L0" V.E.R3=&lt;n&gt; G0X..Y..   (pierce)
     ///          /L "L4" (large) | /L "L3" (medium) | /L "L2" (small), by contour size,
     ///          then G41 | G42   (whichever puts the kerf in the scrap)
-    ///          G1X..Y..          (linear lead-in)
+    ///          G1X..Y..          (lead-in, or G2/G3)
     ///          /L "L6"           (cool point)
     ///          G1/G2/G3 ...
     ///          /L "ZHSOFF"       (laser off, height sensing off)
@@ -48,9 +48,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     /// </code>
     ///
     /// Coordinates are spaceless (G1X1.234Y5.678); arcs post I/J incremental
-    /// from the arc start (TF5200 G162 default). The first motion block after
-    /// the G41/G42 selection is always LINEAR (TF5200 §13.2.4.1): contours
-    /// without a lead-in move are rejected with a clear error.
+    /// from the arc start (TF5200 G162 default). The beam moves over by the kerf
+    /// radius during the first move after G41/G42, a line or an arc (TF5200 G139),
+    /// so contours without a lead-in move are rejected with a clear error.
     /// </summary>
     public sealed class CIFiberProgramWriter
     {
@@ -656,16 +656,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             if (contour.LeadIn == null)
                 throw new InvalidOperationException(
-                    $"Contour {contourNumber} has no lead-in move. TF5200 13.2.4.1 "
-                        + "requires a LINEAR motion block immediately after G41/G42 "
-                        + "selection; assign lead-ins before posting."
-                );
-
-            if (contour.LeadIn is not LinearMove)
-                throw new InvalidOperationException(
-                    $"Contour {contourNumber} has an arc lead-in. TF5200 13.2.4.1 "
-                        + "requires the first motion block after G41/G42 selection "
-                        + "to be LINEAR."
+                    $"Contour {contourNumber} has no lead-in move. The control moves the beam over by the "
+                        + "kerf radius during the first move after G41/G42, which would then be part of the "
+                        + "cut; assign lead-ins before posting."
                 );
 
             CIFiberFormatter.Line(w, SkippableLine(ConditionFor(contour, inchesPerUnit)));
@@ -674,10 +667,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(w, contour.Kerf == KerfType.Right ? "G42" : "G41");
 
             var prev = contour.LeadIn.EndPoint;
-            CIFiberFormatter.Line(
-                w,
-                $"G1X{Fmt(contour.LeadIn.EndPoint.X)}Y{Fmt(contour.LeadIn.EndPoint.Y)}"
-            );
+            CIFiberFormatter.Line(w, FormatMotion(contour.LeadIn, contour.Pierce));
 
             // Additional lead-layer moves (e.g. CleanHole arc) still run
             // before the cool point (L6) is called.
@@ -702,7 +692,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// Cut-offs are open straight lines with no lead-in: the line is the
         /// beam centerline (CutOffSettings clearance already allows for kerf)
         /// and an open line has no inside/outside, so no G41/G42 is selected
-        /// and the §13.2.4.1 linear-lead-in rule does not apply. The large
+        /// and no lead-in is needed. The large
         /// condition still runs, so the pierce sequence matches a large contour.
         /// </summary>
         private void WriteCutOffContour(PostContour contour, int contourNumber, TextWriter w)

@@ -134,20 +134,6 @@ public class MachineLibraryTests
         }
     }
 
-    // The CI Fiber post refuses a contour whose lead-in is missing or starts with an arc.
-    [Fact]
-    public void CIFiberMachine_HasOnlyLeadInsItsPostAccepts()
-    {
-        var machine = Read("cincinnati-ci-fiber-8kw.json");
-
-        Assert.Equal(typeof(CIFiberPostProcessor).FullName, machine.PostProcessor);
-        Assert.All(machine.Materials.SelectMany(m => m.Thicknesses), thickness =>
-        {
-            Assert.Equal("Line", thickness.LeadIn.Type);
-            Assert.True(thickness.InsideLeadIn is null or { Type: "Line" });
-        });
-    }
-
     // The Phoenix post refuses a thickness its table lacks, and cuts with the table's own kerf.
     [Fact]
     public void PhoenixMachine_MatchesThePostsFirstProcessForEachThickness()

@@ -305,11 +305,10 @@ public class CIFiberPostProcessorTests
     }
 
     [Fact]
-    public void Post_RejectsArcLeadIn_PerTf5200LinearFirstRule()
+    public void Post_RejectsAContourWithoutALeadIn()
     {
-        // A contour whose first move after the comp selection is an arc must
-        // be rejected (TF5200 13.2.4.1: first motion block after selection
-        // must be LINEAR).
+        // The beam moves over by the kerf radius during the first move after G41/G42, so without a
+        // lead-in it would do that along the part's edge.
         var pgm = new Program(Mode.Absolute);
         pgm.Codes.Add(new RapidMove(new Vector(0, 0)));
         pgm.Codes.Add(new ArcMove(0, 0, 0, 0.5, RotationType.CCW) { Layer = LayerType.Cut });
@@ -321,7 +320,34 @@ public class CIFiberPostProcessorTests
         nest.Plates.Add(plate);
 
         var ex = Assert.Throws<InvalidOperationException>(() => Post(nest));
-        Assert.Contains("13.2.4.1", ex.Message);
+        Assert.Contains("no lead-in", ex.Message);
+    }
+
+    // TF5200 G139, the control's default way into G41/G42, takes an arc as the first move.
+    [Theory]
+    [InlineData(180)]
+    [InlineData(90)]
+    public void Post_ArcLeadIn_FollowsTheKerfSelection_AndReadsBack(double sweep)
+    {
+        var pgm = new Program(Mode.Absolute);
+        pgm.Codes.AddRange(new ArcLeadIn { Radius = 0.1, SweepAngle = sweep }
+            .Generate(new Vector(4, 2), System.Math.PI, RotationType.CCW));
+        pgm.Codes.Add(new ArcMove(new Vector(4, 2), new Vector(3, 2), RotationType.CCW) { Layer = LayerType.Cut });
+        var plate = new Plate(60, 120);
+        plate.Parts.Add(new Part(new Drawing("arc", pgm), Vector.Zero));
+        var nest = new Nest("arc") { Thickness = 0.12, Material = new Material("Mild Steel") };
+        nest.Plates.Add(plate);
+
+        var output = Post(nest);
+
+        var lines = Lines(output);
+        var selection = lines.FindIndex(l => l is "G41" or "G42");
+        Assert.Equal(sweep == 180 ? "G0X3.8Y2" : "G0X3.9Y1.9", lines[selection - 2]);
+        Assert.Equal(sweep == 180 ? "G3X4Y2I0.1J0" : "G3X4Y2I0J0.1", lines[selection + 1]);
+        Assert.Equal("/L \"L6\"", lines[selection + 2]);
+
+        var cut = Assert.Single(new CIFiberProgramReader(new CIFiberPostConfig()).Read(new StringReader(output), "arc").Sheets[0].Cuts);
+        Assert.IsType<ArcMove>(cut.Moves[0]);
     }
 
     [Fact]

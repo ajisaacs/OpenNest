@@ -26,7 +26,7 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   lookup (they restart at 1 in each per-sheet program).
 - Each contour: `/L "L0"` (pierce setup), restart number, rapid to pierce, the cutting condition for the
   contour's size (`/L "L4"`, `"L3"` or `"L2"`, see [cutting conditions](#cutting-conditions)),
-  `G41` or `G42`, linear lead-in, `/L "L6"` (cool point), cutting moves, and `/L "ZHSOFF"`
+  `G41` or `G42`, lead-in, `/L "L6"` (cool point), cutting moves, and `/L "ZHSOFF"`
   (laser off, compensation canceled, head lifted). See [macro meanings](#macro-meanings). A lead's Feed % is not
   written: the machine's lead macros set lead feeds. The cut-time estimate still uses it.
 - Etch marks are left out by default; see [etch marks](#etch-marks).
@@ -356,10 +356,10 @@ the gas rows below from being missed for the other name, where the plain row wou
 quietly give nitrogen's code. Saved settings keep their own table, so a PC or nest server
 that already has settings needs rows added or removed there.
 
-- Assign linear lead-ins before posting, including circular holes. The writer
-  rejects missing or arc-first lead-ins. Its conservative rule cites the G238
-  compensation-selection restriction in TF5200 §13.2.4.1; do not generalize it
-  to every controller compensation mode.
+- Assign lead-ins before posting, including circular holes; the writer rejects a contour without one.
+  The control moves the beam over by the kerf radius during the first move after `G41`/`G42`. That move
+  may be a line or an arc in the control's default selection mode, `G139`, which no macro or program
+  seen changes. No program with an arc lead-in has been run yet.
 - `/L` calls are skippable; `L PROGRAMSTART.NC` and `L PROGRAMEND.NC` are not.
   Macro bodies, process settings, restart handling, and compensation cancellation
   belong to the machine configuration. The post does not emit an explicit G40.

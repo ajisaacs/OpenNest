@@ -33,8 +33,8 @@ times include cooling and the dwell before the cut.
   for nitrogen, except 5/16" and 1/2" and up, which use oxygen. From 3/16" to 3/8", oxygen is a second
   profile. The control lists metric thicknesses, and each gauge has its nearest one (20 ga has 1 mm).
   Where the library leaves the cutting kerf at 0, the file has its general kerf. Acceleration and rapid
-  speed are the control's axis limits, so real times will be somewhat longer. Leads are straight, since
-  the post refuses arc lead-ins.
+  speed are the control's axis limits, so real times will be somewhat longer. Leads are straight, like
+  those in the vendor's own programs.
 - **CI Fiber material codes:** before you post mild steel cut with oxygen, add a row `Mild Steel, O2`
   with code `MS` to the post's material codes. Without it the program names the nitrogen library. For
   aluminum, add `Aluminum` with code `AL`; the post refuses it until then.
