@@ -26,6 +26,24 @@ public static class NestNameConflicts
         {
             if (!await IsNameTakenAsync(repository, name, cancellationToken: cancellationToken))
                 return null;
+        }
+        catch (Exception ex) when (IsCheckFailure(ex))
+        {
+            return null;
+        }
+        return await TryAllocateAsync(repository, year, cancellationToken);
+    }
+
+    /// <summary>
+    /// The server's next name for <paramref name="year"/>, or null when it could not give one
+    /// (offline, too slow, or an older server).
+    /// </summary>
+    public static async Task<NestNameAllocation?> TryAllocateAsync(
+        INestRepository repository, int year, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        try
+        {
             var number = await repository.AllocateNestNumberAsync(year, cancellationToken);
             return new NestNameAllocation { Year = year, Number = number, Name = NestNames.Format(year, number) };
         }

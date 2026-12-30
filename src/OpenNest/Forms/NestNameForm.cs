@@ -7,13 +7,14 @@ namespace OpenNest.Forms;
 /// <summary>
 /// Database-mode Save As: asks for the name of the new nest copy, since there is no
 /// file dialog to supply one. Save also uses it to rename a first upload whose name
-/// another server nest already has.
+/// another server nest already has, and Open Nest's Duplicate to name the copy.
 /// </summary>
 public sealed class NestNameForm : Form
 {
     private readonly TextBox nameBox;
 
-    public NestNameForm(string currentName, string title = "Save As", string prompt = "New nest name:")
+    public NestNameForm(string currentName, string title = "Save As",
+        string prompt = "New nest name:", string accept = "Save")
     {
         Text = title;
         StartPosition = FormStartPosition.CenterParent;
@@ -45,7 +46,7 @@ public sealed class NestNameForm : Form
             Padding = new Padding(6),
         };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
-        var ok = new Button { Text = "Save", AutoSize = true };
+        var ok = new Button { Text = accept, AutoSize = true };
         ok.Click += Ok_Click;
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);

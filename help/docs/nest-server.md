@@ -165,6 +165,26 @@ Double-click a nest, or press ++enter++, to open it. ++esc++ closes the window.
 
 Right-click a nest for **Delete...**. Deleting hides the nest but keeps every version.
 
+### Duplicate a nest {#duplicate-nest}
+
+To run a job again or try another layout, right-click the nest and choose
+**Duplicate...**. OpenNest suggests the next nest number as the name; keep it or type
+your own, then click **Duplicate**. The copy is saved on the server as a new nest and
+highlighted, so ++enter++ opens it. If your search or sorting keeps it out of the list, the
+line under the list says so; clear the **Find** and **Part** boxes to see it.
+
+The copy has the same plates, parts, cutting plans, customer, job number and notes. These
+start over:
+
+- **Status** is **Quote**, whatever the original's is, so you can edit a copy of a nest
+  that has been cut.
+- **Made by** and the created date are yours and today's.
+- The plates count as not posted yet, so post the copy to get its own program.
+- MaterialLedger item codes stay with the original, which uses those sheets.
+- A note saying the original was merged into another nest is left out.
+
+The original doesn't change.
+
 ### Find the nests that hold a part {#find-by-part}
 
 Type all or some of a part's name in the **Part** box, beside **Find**. The list shows

@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace OpenNest
 {
     /// <summary>
@@ -65,7 +67,17 @@ namespace OpenNest
         public static string MergedIntoNote(string nestName)
         {
             System.ArgumentException.ThrowIfNullOrWhiteSpace(nestName);
-            return "Superseded: merged into " + nestName.Trim();
+            return MergedIntoPrefix + nestName.Trim();
         }
+
+        /// <summary>
+        /// <paramref name="notes"/> without its <see cref="MergedIntoNote"/> lines, for a copy of
+        /// a superseded nest: no other nest took over the copy's parts.
+        /// </summary>
+        public static string WithoutMergedIntoNotes(string notes) =>
+            string.Join('\n', (notes ?? "").Split('\n').Where(line =>
+                !line.StartsWith(MergedIntoPrefix, System.StringComparison.Ordinal)));
+
+        private const string MergedIntoPrefix = "Superseded: merged into ";
     }
 }

@@ -34,6 +34,17 @@ namespace OpenNest.Forms
         /// <summary>See <see cref="Desktop.NewNestSource.DefaultMadeBy"/>.</summary>
         public static string DefaultMadeBy => Desktop.NewNestSource.MadeByOrUserName(Settings.Default.MadeBy);
 
+        /// <summary>
+        /// Keeps this PC's own nest counter, used while the server cannot be reached, above a
+        /// number the server gave out.
+        /// </summary>
+        public static void KeepCounterAbove(NestNameAllocation allocated)
+        {
+            var settings = Settings.Default;
+            if (allocated.Year == settings.LastNestCreatedDate.Year)
+                settings.NestNumber = System.Math.Max(settings.NestNumber, allocated.Number + 1);
+        }
+
         /// <summary>The app settings the shared rules read and save.</summary>
         private sealed class AppUserSettings : INewNestUserSettings
         {

@@ -400,6 +400,7 @@ public class SavedNestsFormTests
                 Application.DoEvents();
                 Assert.Equal(2, nests.SelectedRows.Count);
                 Assert.False(Field<Button>(form, "infoButton").Enabled);
+                Assert.False(Field<ToolStripMenuItem>(form, "duplicateMenuItem").Enabled);
                 Assert.Equal("Get Materials for 2 Nests...", Field<ToolStripMenuItem>(form, "materialsMenuItem").Text);
 
                 var records = nests.SelectedRows.Cast<DataGridViewRow>().Select(row => (NestRecord)row.Tag).ToList();
@@ -415,6 +416,139 @@ public class SavedNestsFormTests
             },
             TestTimeout,
             "The materials test did not complete.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Duplicate_SavesACopyUnderTheConfirmedName_AndHighlightsIt(bool accept)
+    {
+        StaTestThread.Run(() =>
+        {
+            var source = SavedRecord("Cut job", out var file);
+            source.Status = NestStatus.HasBeenCut;
+            var repository = new FakeRepository(source) { NextNumber = 17 };
+            repository.Files[source.Id] = file;
+            using var form = new SavedNestsForm(repository, "http://nest-server:5000");
+            form.Show();
+            var nests = Field<DataGridView>(form, "nestGrid");
+            PumpUntil(() => nests.Rows.Count == 1, "the nest page");
+            nests.CurrentCell = nests.Rows[0].Cells[0];
+            var shown = false;
+            form.ShowDuplicateNameDialog = dialog =>
+            {
+                shown = true;
+                var box = All<TextBox>(dialog).Single();
+                Assert.Equal(NestNames.Format(DateTime.Now.Year, 17), box.Text);
+                Assert.Equal("Duplicate Nest", dialog.Text);
+                box.Text = "Second run";
+                return accept ? DialogResult.OK : DialogResult.Cancel;
+            };
+
+            var item = nests.ContextMenuStrip!.Items.Cast<ToolStripItem>().Single(i => i.Text == "Duplicate...");
+            Assert.True(item.Enabled);
+            item.PerformClick();
+            PumpUntil(() => shown && form.Enabled, "the copy");
+
+            Assert.Equal(DialogResult.None, form.DialogResult);
+            Assert.Equal(file, repository.Files[source.Id]);
+            Assert.Equal((NestStatus.HasBeenCut, "Cut job"), (source.Status, source.Name));
+            var summary = Field<Label>(form, "summaryLabel").Text;
+            if (!accept)
+            {
+                Assert.Empty(repository.Uploads);
+                Assert.Equal("Showing 1-1 of 1 nests", summary);
+                return;
+            }
+
+            var copy = Assert.Single(repository.Uploads);
+            Assert.Equal(("Second run", NestStatus.Quote), (copy.Name, copy.Status));
+            Assert.Equal("Duplicated Cut job as Second run.", summary);
+            Assert.Equal(2, nests.Rows.Count);
+            Assert.Equal(copy.Id, Assert.Single(nests.SelectedRows.Cast<DataGridViewRow>()).Cells["Id"].Value);
+        }, TestTimeout, "The duplicate did not complete.");
+    }
+
+    [Fact]
+    public void Duplicate_WithoutAServerNumber_SuggestsTheOldName_AndReportsARefusedSave()
+    {
+        StaTestThread.Run(() =>
+        {
+            var source = SavedRecord("Job", out var file);
+            var repository = new FakeRepository(source) { RefuseUpload = true };
+            repository.Files[source.Id] = file;
+            using var form = new SavedNestsForm(repository, "http://nest-server:5000");
+            form.Show();
+            var nests = Field<DataGridView>(form, "nestGrid");
+            PumpUntil(() => nests.Rows.Count == 1, "the nest page");
+            nests.CurrentCell = nests.Rows[0].Cells[0];
+            var suggested = "";
+            form.ShowDuplicateNameDialog = dialog =>
+            {
+                suggested = dialog.NestName;
+                return DialogResult.OK;
+            };
+
+            var operation = form.DuplicateSelectedAsync();
+            // The window waits for the copy: no second command and no closing meanwhile.
+            Assert.False(form.Enabled);
+            Assert.True(form.DuplicateSelectedAsync().IsCompletedSuccessfully);
+            form.Close();
+            Assert.False(form.IsDisposed);
+            PumpUntil(() => operation.IsCompleted, "the refused copy");
+
+            Assert.Null(operation.Exception);
+            Assert.Equal("Job - Copy", suggested);
+            Assert.True(form.Enabled);
+            Assert.Contains("Nothing was saved", Field<Label>(form, "summaryLabel").Text);
+            Assert.True(Field<ToolStripMenuItem>(form, "duplicateMenuItem").Enabled);
+        }, TestTimeout, "The refused duplicate did not complete.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Duplicate_TheListDoesNotShow_LeavesNothingForEnterToOpen(bool listFails)
+    {
+        StaTestThread.Run(() =>
+        {
+            var source = SavedRecord("Job", out var file);
+            var repository = new FakeRepository(source)
+            {
+                HideUploads = true,
+                FailQueriesAfterUpload = listFails,
+            };
+            repository.Files[source.Id] = file;
+            using var form = new SavedNestsForm(repository, "http://nest-server:5000");
+            form.Show();
+            var nests = Field<DataGridView>(form, "nestGrid");
+            PumpUntil(() => nests.Rows.Count == 1, "the nest page");
+            nests.CurrentCell = nests.Rows[0].Cells[0];
+            form.ShowDuplicateNameDialog = _ => DialogResult.OK;
+
+            var operation = form.DuplicateSelectedAsync();
+            PumpUntil(() => operation.IsCompleted, "the copy");
+
+            Assert.Null(operation.Exception);
+            Assert.Single(repository.Uploads);
+            Application.DoEvents();
+            Assert.Empty(nests.SelectedRows);
+            ProcessKey(form, Keys.Enter);
+            Assert.Equal((DialogResult.None, Guid.Empty), (form.DialogResult, form.SelectedId));
+            var summary = Field<Label>(form, "summaryLabel").Text;
+            Assert.StartsWith("Duplicated Job as Job - Copy.", summary);
+            Assert.Contains(listFails ? "Could not load nests" : "does not show it", summary);
+        }, TestTimeout, "The unlisted duplicate did not complete.");
+    }
+
+    private static NestRecord SavedRecord(string name, out byte[] file)
+    {
+        var record = Record(name);
+        record.Revision = 1;
+        record.DateCreated = new DateTime(2026, 1, 1);
+        file = NestFile((Quantity: 2, Parts: 3));
+        record.FileSize = file.Length;
+        return record;
     }
 
     private static NestRecord Record(string name) =>
@@ -456,9 +590,9 @@ public class SavedNestsFormTests
     /// <summary>Serves one page of the given records and archives by id.</summary>
     private sealed class FakeRepository : INestRepository
     {
-        private readonly NestRecord[] _records;
+        private readonly List<NestRecord> _records;
 
-        public FakeRepository(params NestRecord[] records) => _records = records;
+        public FakeRepository(params NestRecord[] records) => _records = records.ToList();
 
         public TaskCompletionSource<bool>? ReadGate { get; set; }
         public TaskCompletionSource<bool>? SaveGate { get; set; }
@@ -509,10 +643,12 @@ public class SavedNestsFormTests
         public Task<NestPage> QueryAsync(NestQuery query, CancellationToken cancellationToken = default)
         {
             Queries.Add(query);
+            if (FailQueriesAfterUpload && Uploads.Count > 0)
+                throw new IOException("offline");
             return Task.FromResult(new NestPage
             {
-                Items = _records,
-                Total = _records.Length,
+                Items = _records.ToArray(),
+                Total = _records.Count,
                 Offset = query.Offset,
                 Limit = query.Limit,
                 PartMatches = query.NormalizedPart.Length == 0 ? null : _records.Select(record => new NestPartMatch
@@ -535,8 +671,29 @@ public class SavedNestsFormTests
             return _records.SingleOrDefault(r => r.Id == id);
         }
 
-        public Task<NestRecord> UploadAsync(byte[] nestFile, NestRecord record, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        /// <summary>The number the server gives the next nest; 0 for a server that gives none.</summary>
+        public int NextNumber { get; set; }
+        public bool RefuseUpload { get; set; }
+
+        /// <summary>Leaves uploads out of the list, as a search they do not match does.</summary>
+        public bool HideUploads { get; set; }
+        public bool FailQueriesAfterUpload { get; set; }
+        public List<NestRecord> Uploads { get; } = new();
+
+        public Task<int> AllocateNestNumberAsync(int year, CancellationToken cancellationToken = default) =>
+            NextNumber > 0 ? Task.FromResult(NextNumber) : throw new NotSupportedException();
+
+        public Task<NestRecord> UploadAsync(byte[] nestFile, NestRecord record, CancellationToken cancellationToken = default)
+        {
+            if (RefuseUpload)
+                throw new IOException("507: the disk is full");
+            record.Revision = 1;
+            Uploads.Add(record);
+            if (!HideUploads)
+                _records.Add(record);
+            Files[record.Id] = nestFile;
+            return Task.FromResult(record);
+        }
 
         public Task<NestRecord> UpdateFileAsync(
             Guid id, byte[] nestFile, NestRecord record, CancellationToken cancellationToken = default) =>

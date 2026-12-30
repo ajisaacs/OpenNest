@@ -100,6 +100,18 @@ public class NestNameConflictsTests
         Assert.Null(await NestNameConflicts.FindReplacementAsync(repository, "Job", 2026, canceled.Token));
     }
 
+    [Fact]
+    public async Task TryAllocate_GivesTheServersNextName_OrNullWhenItCannot()
+    {
+        var repository = new NamedRepository { NextNumber = 17 };
+
+        var next = await NestNameConflicts.TryAllocateAsync(repository, 2026);
+
+        Assert.Equal((2026, 17, NestNames.Format(2026, 17)), (next!.Year, next.Number, next.Name));
+        repository.AllocationFailure = new HttpRequestException("offline");
+        Assert.Null(await NestNameConflicts.TryAllocateAsync(repository, 2026));
+    }
+
     private sealed class NamedRepository : INestRepository
     {
         public NamedRepository(params string[] names) =>

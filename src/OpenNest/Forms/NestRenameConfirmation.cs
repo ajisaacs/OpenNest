@@ -7,8 +7,8 @@ using OpenNest.Data;
 namespace OpenNest.Forms
 {
     /// <summary>
-    /// Nest Info renames in Database mode: warns before taking a name another active server
-    /// nest already has. A check that fails or takes over 3 seconds lets the rename through.
+    /// Nest Info renames and Open Nest copies in Database mode: warns before taking a name
+    /// another active server nest already has. A check that fails or takes over 3 seconds lets the rename through.
     /// </summary>
     internal static class NestRenameConfirmation
     {
@@ -18,7 +18,9 @@ namespace OpenNest.Forms
         /// Null when no other nest is known to have <paramref name="name"/>; otherwise whether
         /// the user chose to use the duplicate anyway.
         /// </summary>
-        public static async Task<bool?> ConfirmAsync(Control owner, INestRepository repository, string name, Guid ownId)
+        public static async Task<bool?> ConfirmAsync(
+            Control owner, INestRepository repository, string name, Guid ownId,
+            string title = "Nest Info")
         {
             bool? taken;
             owner.UseWaitCursor = true;
@@ -36,7 +38,7 @@ namespace OpenNest.Forms
 
             return MessageBox.Show(owner,
                 $"A nest named \"{name}\" is already on the server. Use this name anyway?",
-                "Nest Info", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
     }

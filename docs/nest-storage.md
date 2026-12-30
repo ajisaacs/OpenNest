@@ -39,6 +39,17 @@ The desktop app can save nests two ways:
   error, refresh and reopen the information dialog before trying again; a lost
   reply can mean the save already reached the server. An already-open editor is
   not modified; reload it before saving further changes to that same nest.
+  **Duplicate...** on the row's right-click menu saves a copy of one nest's current
+  version as a new record (`SavedNestCopy`), without opening it. The name starts as the
+  server's next nest number, or the old name with " - Copy" when it gives none, and a
+  name another nest has is asked about. The copy keeps the layout, cutting plans and
+  nest information but starts as a Quote (a cut nest's copy would be read-only, and set
+  releases merge into Draft nests), made now by this user, not posted, without
+  MaterialLedger item codes, which name sheets the original uses, and without the note a
+  superseded nest carries. Parts of the archive that could not be read are listed first. A
+  lost reply is looked up on the server before it counts as a failure; when the server has
+  no record of it, the message still says it may have been saved, since the upload can
+  arrive after the lookup.
   A separate confirmed **Restore selected version...** creates a new current
   revision of the same ID and keeps all intervening versions. **Delete...** hides
   the record from ordinary browsing but retains every archive; **Deleted nests...**

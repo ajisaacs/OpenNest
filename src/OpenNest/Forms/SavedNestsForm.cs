@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenNest.Controls;
 using OpenNest.Data;
+using OpenNest.Desktop;
 using OpenNest.Engine.BestFit;
 using OpenNest.IO;
 using Timer = System.Windows.Forms.Timer;
@@ -20,7 +21,8 @@ namespace OpenNest.Forms;
 /// server one bounded page at a time; filtering, sorting and paging run on the server
 /// through <see cref="NestBrowseSession"/>. The lower tabs show plates and drawings
 /// from <see cref="NestDetailsSession"/> and on-demand version history beside a plate
-/// preview. Nest Information edits a detached snapshot through guarded database saves.
+/// preview. Nest Information edits a detached snapshot through guarded database saves, and
+/// Duplicate saves a copy as a new nest (<see cref="SavedNestCopy"/>).
 /// </summary>
 public sealed class SavedNestsForm : Form
 {
@@ -35,6 +37,9 @@ public sealed class SavedNestsForm : Form
     private const string AreaColumn = "Area";
     private const string LoadingDetailsText = "Loading details...";
     private const string WindowTitle = "Open Nest — Database";
+    private const string DuplicateTitle = "Duplicate Nest";
+
+    private static readonly TimeSpan NameTimeout = TimeSpan.FromSeconds(3);
 
     private static readonly Font SectionFont = new(SystemFonts.MessageBoxFont.FontFamily, 14f);
 
@@ -75,15 +80,19 @@ public sealed class SavedNestsForm : Form
     private readonly Button nextButton;
     private readonly Label summaryLabel;
     private readonly ToolStripMenuItem openMenuItem;
+    private readonly ToolStripMenuItem duplicateMenuItem;
     private readonly ToolStripMenuItem deleteMenuItem;
     private bool deleting;
-    private bool editingInfo;
+    // Nest Information or Duplicate is reading or saving: the window waits and cannot close.
+    private bool busy;
     private readonly Button infoButton;
     private readonly ToolStripMenuItem infoMenuItem;
     private readonly ToolStripMenuItem materialsMenuItem;
     private readonly Button materialsButton;
 
     internal Func<EditNestInfoForm, DialogResult> ShowNestInfoDialog { get; set; }
+    internal Func<NestNameForm, DialogResult> ShowDuplicateNameDialog { get; set; }
+    internal Func<string, bool> ConfirmIncompleteCopy { get; set; }
     private IReadOnlyList<Plate> previewPlates = Array.Empty<Plate>();
     private int previewIndex = -1;
 
@@ -183,6 +192,8 @@ public sealed class SavedNestsForm : Form
 
         var menu = new ContextMenuStrip();
         openMenuItem = new ToolStripMenuItem("Open", null, (_, _) => OpenSelected()) { ShortcutKeyDisplayString = "Enter" };
+        duplicateMenuItem = new ToolStripMenuItem(
+            "Duplicate...", null, async (_, _) => await DuplicateSelectedAsync());
         deleteMenuItem = new ToolStripMenuItem("Delete...", null, async (_, _) => await DeleteSelectedAsync());
         var refreshMenuItem = new ToolStripMenuItem("Refresh", null, async (_, _) => await RunAsync(session.RefreshAsync));
         infoMenuItem = new ToolStripMenuItem("Nest Information...", null, async (_, _) => await EditSelectedInfoAsync());
@@ -190,7 +201,7 @@ public sealed class SavedNestsForm : Form
         var allMaterialsMenuItem = new ToolStripMenuItem("Get Materials for All Matching Nests...", null, (_, _) => ShowAllMatchingMaterials());
         menu.Items.AddRange(new ToolStripItem[]
         {
-            openMenuItem, infoMenuItem, deleteMenuItem, new ToolStripSeparator(),
+            openMenuItem, infoMenuItem, duplicateMenuItem, deleteMenuItem, new ToolStripSeparator(),
             materialsMenuItem, allMaterialsMenuItem, new ToolStripSeparator(), refreshMenuItem,
         });
         nestGrid.ContextMenuStrip = menu;
@@ -305,7 +316,11 @@ public sealed class SavedNestsForm : Form
             choices.Show(materialsButton, new Point(0, materialsButton.Height));
         };
         ShowNestInfoDialog = dialog => dialog.ShowDialog(this);
-        FormClosing += (_, e) => e.Cancel = editingInfo;
+        ShowDuplicateNameDialog = dialog => dialog.ShowDialog(this);
+        ConfirmIncompleteCopy = message => MessageBox.Show(
+            this, message, DuplicateTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        FormClosing += (_, e) => e.Cancel = busy;
         split.Panel2.Controls.Add(detailsSplit);
         split.Panel2.Controls.Add(detailsHeader);
 
@@ -463,7 +478,7 @@ public sealed class SavedNestsForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (editingInfo)
+        if (busy)
             return true;
         switch (keyData)
         {
@@ -540,13 +555,14 @@ public sealed class SavedNestsForm : Form
 
     private void UpdateCommands()
     {
-        // Open, information and delete act on one nest; Get Materials on every selected nest.
-        var hasSelection = SelectedNestId() != null && nestGrid.SelectedRows.Count == 1 && !editingInfo && !deleting;
+        // Get Materials acts on every selected nest; the other commands on one.
+        var hasSelection = SelectedNestId() != null && nestGrid.SelectedRows.Count == 1 && !busy && !deleting;
         openMenuItem.Enabled = hasSelection;
         infoButton.Enabled = hasSelection;
         infoMenuItem.Enabled = hasSelection;
+        duplicateMenuItem.Enabled = hasSelection;
         deleteMenuItem.Enabled = hasSelection;
-        materialsMenuItem.Enabled = nestGrid.SelectedRows.Count > 0 && !editingInfo;
+        materialsMenuItem.Enabled = nestGrid.SelectedRows.Count > 0 && !busy;
         materialsMenuItem.Text = nestGrid.SelectedRows.Count > 1
             ? $"Get Materials for {nestGrid.SelectedRows.Count:N0} Nests..."
             : "Get Materials...";
@@ -881,7 +897,7 @@ public sealed class SavedNestsForm : Form
 
     private void OpenSelected()
     {
-        if (editingInfo || nestGrid.SelectedRows.Count != 1 || SelectedNestId() is not Guid id)
+        if (busy || nestGrid.SelectedRows.Count != 1 || SelectedNestId() is not Guid id)
             return;
         SelectedId = id;
         DialogResult = DialogResult.OK;
@@ -1000,10 +1016,10 @@ public sealed class SavedNestsForm : Form
     /// <summary>Edits a detached current snapshot without opening an MDI document.</summary>
     internal async Task EditSelectedInfoAsync()
     {
-        if (editingInfo || deleting || SelectedNestId() is not Guid id)
+        if (busy || deleting || SelectedNestId() is not Guid id)
             return;
         summaryLabel.Text = "Loading nest information...";
-        editingInfo = true;
+        busy = true;
         Enabled = false;
         UpdateCommands();
         try
@@ -1063,9 +1079,7 @@ public sealed class SavedNestsForm : Form
             DropHistoryView();
             ShowDetailsMessage("");
             await RunAsync(session.RefreshAsync);
-            foreach (DataGridViewRow row in nestGrid.Rows)
-                if (row.Cells[IdColumn].Value is Guid rowId && rowId == id)
-                    nestGrid.CurrentCell = row.Cells[0];
+            HighlightNest(id);
         }
         catch (Exception ex)
         {
@@ -1074,7 +1088,7 @@ public sealed class SavedNestsForm : Form
         }
         finally
         {
-            editingInfo = false;
+            busy = false;
             if (!IsDisposed)
             {
                 Enabled = true;
@@ -1083,6 +1097,112 @@ public sealed class SavedNestsForm : Form
                 UpdateCommands();
             }
         }
+    }
+
+    /// <summary>Highlights a listed nest; false when the page does not hold it.</summary>
+    private bool HighlightNest(Guid id)
+    {
+        foreach (DataGridViewRow row in nestGrid.Rows)
+        {
+            if (row.Cells[IdColumn].Value is Guid rowId && rowId == id)
+            {
+                nestGrid.CurrentCell = row.Cells[0];
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Saves a copy of the highlighted nest as a new nest, under a name the user confirms, and
+    /// highlights it. The original is only read.
+    /// </summary>
+    internal async Task DuplicateSelectedAsync()
+    {
+        if (busy || deleting || nestGrid.SelectedRows.Count != 1 || SelectedNestId() is not Guid id)
+            return;
+        summaryLabel.Text = "Reading the nest...";
+        busy = true;
+        Enabled = false;
+        UpdateCommands();
+        var result = "";
+        var unlisted = false;
+        try
+        {
+            var copy = await SavedNestCopy.ReadAsync(repository, id, serverUrl);
+            if (IsDisposed || !ConfirmReadWarnings(copy)
+                || await AskCopyNameAsync(copy) is not string name)
+                return;
+            summaryLabel.Text = $"Saving {name}...";
+            var saved = await copy.SaveAsync(
+                repository, name, NewNestFactory.DefaultMadeBy, DateTime.Now);
+            result = $"Duplicated {copy.SourceName} as {saved.Name}.";
+            if (IsDisposed)
+                return;
+            await RunAsync(session.RefreshAsync);
+            if (session.Page == null)
+                result += " " + summaryLabel.Text; // why the list could not be read again
+            else if (!HighlightNest(saved.Id))
+            {
+                unlisted = true;
+                result += " The list does not show it with the current search, sort and page.";
+            }
+        }
+        catch (Exception ex)
+        {
+            result = $"Could not duplicate the nest: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+            if (!IsDisposed)
+            {
+                Enabled = true;
+                // So Enter opens the copy, and never another nest in its place. Taking the focus
+                // can highlight the first row, so the highlight is cleared after it.
+                nestGrid.Focus();
+                if (unlisted)
+                {
+                    nestGrid.CurrentCell = null;
+                    nestGrid.ClearSelection();
+                }
+                summaryLabel.Text = result.Length > 0 ? result : session.Summary;
+                UpdateCommands();
+            }
+        }
+    }
+
+    // The copy is saved without whatever could not be read, and opening it later would not say so.
+    private bool ConfirmReadWarnings(SavedNestCopy copy) =>
+        copy.Warnings.Count == 0 || ConfirmIncompleteCopy(
+            $"Some of \"{copy.SourceName}\" could not be read, so the copy will not have it:\n\n"
+            + string.Join("\n", copy.Warnings) + "\n\nDuplicate it anyway?");
+
+    /// <summary>
+    /// The name for the copy, starting from the server's next nest name; null when the user
+    /// cancels. Declining a name another nest has asks again.
+    /// </summary>
+    private async Task<string> AskCopyNameAsync(SavedNestCopy copy)
+    {
+        NestNameAllocation next;
+        using (var timeout = new CancellationTokenSource(NameTimeout))
+            next = await NestNameConflicts.TryAllocateAsync(
+                repository, DateTime.Now.Year, timeout.Token);
+        if (next != null)
+            NewNestFactory.KeepCounterAbove(next);
+
+        using var dialog = new NestNameForm(
+            next?.Name ?? copy.SourceName + " - Copy", DuplicateTitle,
+            $"Copy \"{copy.SourceName}\" to a new nest named:", "Duplicate");
+        while (ShowDuplicateNameDialog(dialog) == DialogResult.OK)
+        {
+            if (await NestRenameConfirmation.ConfirmAsync(
+                this, repository, dialog.NestName, Guid.Empty, DuplicateTitle) != false)
+                return dialog.NestName;
+        }
+
+        return null;
     }
 
     private async Task DeleteSelectedAsync()

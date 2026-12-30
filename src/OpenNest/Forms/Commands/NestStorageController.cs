@@ -6,7 +6,6 @@ using System.Windows.Forms;
 using OpenNest.Data;
 using OpenNest.Engine.BestFit;
 using OpenNest.IO;
-using OpenNest.Properties;
 
 namespace OpenNest.Forms.Commands
 {
@@ -184,8 +183,7 @@ namespace OpenNest.Forms.Commands
             if (replacement is null)
                 return name;
 
-            if (year == Settings.Default.LastNestCreatedDate.Year)
-                Settings.Default.NestNumber = System.Math.Max(Settings.Default.NestNumber, replacement.Number + 1);
+            NewNestFactory.KeepCounterAbove(replacement);
             using var dlg = new NestNameForm(replacement.Name, "Save",
                 $"A nest named \"{name}\" is already on the server. Save this nest as:");
             return dlg.ShowDialog(owner) == DialogResult.OK ? dlg.NestName : null;
