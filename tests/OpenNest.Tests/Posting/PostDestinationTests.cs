@@ -91,6 +91,46 @@ public sealed class PostDestinationTests : IDisposable
         Assert.NotNull(destination.Problem());
     }
 
+    [Theory]
+    [InlineData(".nc", "N26-0001.nc")]
+    [InlineData("nc", "N26-0001.nc")]
+    [InlineData("", "N26-0001.cnc")]
+    [InlineData(null, "N26-0001.cnc")]
+    public void APostNamingItsExtensionGetsIt(string extension, string expected)
+    {
+        var nest = new Nest("N26-0001") { Machine = laser };
+        var destination = new PostDestination(nest, new ExtensionPost(extension), folders, true);
+        destination.ChangeFolder(directory);
+
+        Assert.Equal(expected, destination.FileName);
+        Assert.Equal(Path.Combine(directory, expected), destination.FilePath);
+    }
+
+    [Theory]
+    [InlineData("JOB", "JOB.nc")]
+    [InlineData("JOB.NC", "JOB.NC")]
+    [InlineData("JOB.cnc", "JOB.cnc.nc")]
+    public void ATypedNameGetsThePostsExtension(string typed, string expected)
+    {
+        var nest = new Nest("N26-0001") { Machine = laser };
+        var destination = new PostDestination(nest, new ExtensionPost(".nc"), folders, true);
+        destination.ChangeFolder(directory);
+        destination.FileName = typed;
+
+        Assert.Null(destination.Problem());
+        Assert.Equal(Path.Combine(directory, expected), destination.FilePath);
+    }
+
+    private sealed class ExtensionPost(string extension) : IPostProcessor, IPostFileExtension
+    {
+        public string Name => "Extension";
+        public string Author => "";
+        public string Description => "";
+        public string ProgramFileExtension => extension;
+        public void Post(Nest nest, Stream outputStream) => throw new NotSupportedException();
+        public void Post(Nest nest, string outputFile) => throw new NotSupportedException();
+    }
+
     [Fact]
     public void ExistingFilesAreTheProgramsThatWouldBeReplaced()
     {

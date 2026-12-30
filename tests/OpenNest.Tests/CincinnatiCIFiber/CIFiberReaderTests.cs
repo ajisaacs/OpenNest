@@ -866,6 +866,15 @@ public class CIFiberReaderTests
     }
 
     [Fact]
+    public void ProgramsAreSavedAsNc_WhichTheReaderOpens()
+    {
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+
+        Assert.Equal(".nc", PostFileExtension.Of(post));
+        Assert.Contains(PostFileExtension.Of(post), post.ReadableExtensions);
+    }
+
+    [Fact]
     public void Recognize_GivesNoScoreToAStartItCannotScoreInTime()
     {
         // No real file start: a start macro under so many blank lines that looking for the

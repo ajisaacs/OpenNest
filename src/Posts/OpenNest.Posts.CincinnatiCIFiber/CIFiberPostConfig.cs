@@ -126,7 +126,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public double MaxTableY { get; set; } = 81.25;
 
         /// <summary>
-        /// Write each layout as its own program (NAME-1.cnc, NAME-2.cnc, ...), run once per
+        /// Write each layout as its own program (NAME-1.nc, NAME-2.nc, ...), run once per
         /// plate quantity by the operator. When false (the default), every sheet, repeats
         /// included, goes into one program with a pallet change between sheets. A nest with a
         /// single layout always posts to the chosen file name.
@@ -134,7 +134,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         [DisplayName("One program per sheet")]
         [Description(
             "Off: one program cuts every sheet, repeats included, with a pallet change between sheets. "
-                + "On: each layout is saved as its own program (JOB.cnc becomes JOB-1.cnc, JOB-2.cnc, ...) "
+                + "On: each layout is saved as its own program (JOB.nc becomes JOB-1.nc, JOB-2.nc, ...) "
                 + "and the operator runs it once per sheet."
         )]
         [PostSetting(SheetsSection, 0)]

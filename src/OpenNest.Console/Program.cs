@@ -1098,7 +1098,7 @@ static partial class NestConsole
             // A program input keeps its own name: the posted copy never takes it.
             outputFile = Path.Combine(
                 Path.GetDirectoryName(firstInput),
-                $"{Path.GetFileNameWithoutExtension(firstInput)}{(options.ProgramInput ? "-opennest" : "")}.cnc"
+                $"{Path.GetFileNameWithoutExtension(firstInput)}{(options.ProgramInput ? "-opennest" : "")}{PostFileExtension.Of(post)}"
             );
         }
 
@@ -1189,7 +1189,7 @@ static partial class NestConsole
               --post [name]          Run a post processor after nesting: the one named, or with no name the
                                      one set on the nest's machine (put input files before a bare --post);
                                      in Database mode with the nest server's settings for that post
-              --post-output <path>   Output file for post processor (default: <input>.cnc)
+              --post-output <path>   Output file for post processor (default: <input>.cnc, or the extension the post asks for)
               --acknowledge-post-risks  Explicitly accept displayed verification risks for this invocation
               --posts-dir <path>     Directory containing post processor DLLs (default: Posts/)
               --list-posts           List available post processors and exit

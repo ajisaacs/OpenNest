@@ -124,7 +124,7 @@ unmatched contour.
 - **Console:** a `.cnc`/`.nc` input that a loaded post reads is rebuilt as the nest and never
   filled (fill options are refused); `--plan-cutting` plans every sheet of it, and `--post`,
   `--output` and `--no-save` work on it as on a loaded nest. Its posted copy defaults to
-  `<input>-opennest.cnc`, and a CNC output that would replace the program input or the
+  `<input>-opennest` with the post's extension, and a CNC output that would replace the program input or the
   `--compare-program` file is refused. `--read-with <post>` names the reader.
   `--compare-program <file>` compares the program the run posts (with no `--post`, the program
   input) with that file; `--compare-csv <file>` also writes the CSV. Both are checked before

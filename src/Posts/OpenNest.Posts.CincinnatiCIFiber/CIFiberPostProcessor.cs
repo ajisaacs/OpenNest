@@ -25,7 +25,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             ICommonLinePostProcessor,
             IPostProcessorMachineAware,
             IPostProcessorSourceAware,
-            IPostedProgramReader
+            IPostedProgramReader,
+            IPostFileExtension
     {
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -135,7 +136,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>
         /// Writes the program(s) for the nest. With "One program per sheet" and more
-        /// than one sheet, <c>JOB.cnc</c> becomes <c>JOB-1.cnc</c>, <c>JOB-2.cnc</c>, ...;
+        /// than one sheet, <c>JOB.nc</c> becomes <c>JOB-1.nc</c>, <c>JOB-2.nc</c>, ...;
         /// otherwise the single program goes to <paramref name="outputFile"/>. All
         /// programs are generated before any file is written, so a validation
         /// failure leaves no partial output.
@@ -194,6 +195,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         private bool SplitsSheets(Nest nest) =>
             Config.OneProgramPerSheet && PostedPlates.Of(nest).Count > 1;
+
+        /// <summary>The control's program list shows <c>.nc</c> files only.</summary>
+        public string ProgramFileExtension => ".nc";
 
         public IReadOnlyList<string> ReadableExtensions => CIFiberProgramReader.Extensions;
 

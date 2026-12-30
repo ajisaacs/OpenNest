@@ -239,6 +239,10 @@ never in the shared machine settings: a path may not exist on another workstatio
 for a machine asks for its folder; later ones write there without a save dialog. **Change Folder**
 remembers another one, and **Save Elsewhere** picks a place for one post only.
 
+The file name is the nest's name with `.cnc`, or the extension the post asks for through
+`IPostFileExtension` (CI Fiber: `.nc`, the only one its control lists). The console's default
+output name uses the same extension; MCP `post_nest` writes the path it is given.
+
 A nest with no machine, or one posted with a post other than its machine's, has no remembered
 folder and always asks, so its program is never put where another machine would pick it up.
 

@@ -136,7 +136,7 @@ public partial class PostedProgramFrontEndTests : IDisposable
             "--acknowledge-post-risks", "--no-save"));
 
         Assert.True(code == 0, output);
-        Assert.True(File.Exists(Path.Combine(directory, "posted-opennest.cnc")), output);
+        Assert.True(File.Exists(Path.Combine(directory, "posted-opennest.nc")), output);
         Assert.Equal(original, File.ReadAllText(posted));
 
         // An explicit output over the program input, or over the program compared with, is refused.

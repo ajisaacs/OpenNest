@@ -20,6 +20,8 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
 - Header: nest/configuration/date/[posted by](post-source.md)/material comments; `V.E.MATERIAL`, `V.E.THICKNESS`,
   `V.E.X_SIZE`, `V.E.Y_SIZE`, `V.E.SHEET_WEIGHT` and `V.E.UNIT`. The weight is left out when the
   material's density is not known (see [sheet weight](#sheet-weight)).
+- File: programs are saved as `.nc`, the only extension the control's program list shows (see
+  [where the programs go](post-verification.md#where-the-programs-go)).
 - Startup: `G90`, `L PROGRAMSTART.NC`, then `P3=V.E.R3`, `$GOTO NP3:`, and `N0:`.
 - Parts follow plate order. `V.E.R4` identifies the part within its sheet;
   numbered contour labels and `V.E.R3` count up through the program for restart
@@ -305,8 +307,8 @@ Restart:
   anything is written, with the number it needs. Turn on **One program per sheet**, or split the
   sheets between nests.
 
-With **One program per sheet** on, each layout is a complete program: `JOB.cnc` becomes `JOB-1.cnc`,
-`JOB-2.cnc`, ... when there is more than one. A repeated layout is written once, and its header says
+With **One program per sheet** on, each layout is a complete program: `JOB.nc` becomes `JOB-1.nc`,
+`JOB-2.nc`, ... when there is more than one. A repeated layout is written once, and its header says
 how often to run it (`( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )`). This is the form that has cut a good
 part on the machine, and the fallback until the sheet change has been proven. Each program takes the
 head's position as its zero when it starts, so put the head at the sheet's corner first. The pallets

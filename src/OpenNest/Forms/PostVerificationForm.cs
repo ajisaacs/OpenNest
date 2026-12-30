@@ -459,6 +459,9 @@ public partial class PostVerificationForm : Form
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.SelectedPath : null;
     }
 
+    /// <summary>The save dialog's filter: the extension the post's programs are saved with.</summary>
+    internal string FileFilter => $"CNC File (*{destination.Extension})|*{destination.Extension}";
+
     /// <summary>
     /// Asks where to save this one post; null when canceled. It never asks about replacing a file,
     /// because a post may write other names: <see cref="ConfirmReplace"/> covers them all.
@@ -467,7 +470,7 @@ public partial class PostVerificationForm : Form
     {
         using var dialog = new SaveFileDialog
         {
-            Filter = "CNC File (*.cnc)|*.cnc",
+            Filter = FileFilter,
             FileName = fileName,
             OverwritePrompt = false,
         };

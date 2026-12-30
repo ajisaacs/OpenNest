@@ -14,8 +14,6 @@ namespace OpenNest.Desktop;
 /// </summary>
 public sealed class PostDestination
 {
-    private const string Extension = ".cnc";
-
     // Windows' list, also refused elsewhere: programs usually end up on a Windows PC or machine.
     private static readonly char[] InvalidNameCharacters =
         Enumerable.Range(0, 32).Select(code => (char)code).Concat("\"<>|:*?\\/").ToArray();
@@ -35,6 +33,7 @@ public sealed class PostDestination
         this.folders = folders ?? throw new ArgumentNullException(nameof(folders));
         Machine = isMachinesPost ? nest.Machine : null;
         Folder = Machine == null ? null : folders.Find(Machine.Id);
+        Extension = PostFileExtension.Of(post);
         FileName = SafeName(nest.Name) + Extension;
     }
 
@@ -42,6 +41,9 @@ public sealed class PostDestination
     /// The machine whose folder is remembered; null when this post remembers none.
     /// </summary>
     public NestMachine Machine { get; }
+
+    /// <summary>The extension the post's programs are saved with, with the dot.</summary>
+    public string Extension { get; }
 
     /// <summary>The machine's remembered folder, or null when it has none yet.</summary>
     public string Folder { get; private set; }
@@ -83,7 +85,7 @@ public sealed class PostDestination
     public IReadOnlyList<string> ExistingFiles(string path) =>
         PostFileWriter.OutputFiles(post, nest, path).Where(File.Exists).ToList();
 
-    private static string NameProblem(string name)
+    private string NameProblem(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Trim('.').Length == 0
             || string.Equals(name.Trim(), Extension, StringComparison.OrdinalIgnoreCase))
@@ -94,7 +96,7 @@ public sealed class PostDestination
     }
 
     // Appended rather than replaced: a nest name may hold a dot of its own.
-    private static string WithExtension(string name)
+    private string WithExtension(string name)
     {
         var trimmed = name.Trim();
         return trimmed.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)
