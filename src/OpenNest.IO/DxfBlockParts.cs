@@ -90,7 +90,7 @@ namespace OpenNest.IO
         private static bool ClosesAnOutline(List<Entity> entities)
         {
             var cuts = entities.Where(EntityRoles.CanOutline).ToList();
-            GeometryOptimizer.RemoveRepeatedArcs(cuts);
+            CadImporter.RemoveNeedlessCuts(cuts);
             return DrawingViews.ClosesAnOutline(cuts);
         }
     }

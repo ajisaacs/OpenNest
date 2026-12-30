@@ -94,6 +94,7 @@ the block inserts not yet brought in, one list an insert.
   (`GeometryOptimizer.RemoveRepeatedArcs`), after ids are given so the rest keep theirs: with both
   in it, an outline did not close and the part could not be picked. The chamfer's inner line is
   inside the view and is kept, so it has to be excluded by hand.
+  A circle of no size, left where a sketch had a point, is dropped too: it would only pierce.
 - **Views.** Every other closed outline that no outline from the same source (the drawing,
   or one insert) holds is a candidate view, largest first. That includes title-block cells,
   tables, logos and edge views: the finder does not know what a view shows. A block's
