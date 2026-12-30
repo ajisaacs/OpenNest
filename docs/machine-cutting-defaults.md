@@ -216,6 +216,6 @@ and the Auto Nest dialog do not read them.
 ## Cut-offs
 
 The plate view's part clearance, overtravel, minimum segment length and direction come from
-the machine's cut-off settings when a nest opens, when Nest > Machine changes the machine and
-after Nest > Edit saves. The head-locked overcut choice is kept. Existing cut-offs are not
+the machine's cut-off settings when a nest opens, when Nest > Machine changes the machine,
+after Nest > Edit saves and, for every open nest, when Machine Configuration closes. The head-locked overcut choice is kept. Existing cut-offs are not
 regenerated at that moment; they follow the settings the next time they regenerate.

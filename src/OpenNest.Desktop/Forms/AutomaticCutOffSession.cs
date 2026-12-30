@@ -264,7 +264,7 @@ public sealed class AutomaticCutOffSession
     /// (Plan Cutting's settings), the options may be chosen even when blocked or empty.
     /// </summary>
     public AutomaticCutOffSummary Summarize(Plate[] plates, IReadOnlyList<AutomaticCutOffPlan> plans,
-        bool settingsOnly = false)
+        CutOffSettings settings, bool settingsOnly = false)
     {
         var currentIndex = Array.IndexOf(plates, Plate);
         var plan = plans[currentIndex];
@@ -285,6 +285,9 @@ public sealed class AutomaticCutOffSession
                 continue;
             issues.Add(AllPlates ? $"Plate {index + 1}: {lines}" : lines);
         }
+
+        if (definitionCount > 0 && OvertravelNote(settings) is { } overtravel)
+            issues.Add(overtravel);
 
         string status;
         AutomaticCutOffTone tone;
@@ -329,6 +332,17 @@ public sealed class AutomaticCutOffSession
                 : null,
             AllPlates ? Rows(plans, currentIndex) : Array.Empty<AutomaticCutOffPlateRow>());
     }
+
+    /// <summary>
+    /// Why new cut-offs run past the sheet edge by the machine's overtravel, which the dialog has no
+    /// box for, and where to change it; null when they do not. The head-locked overcut replaces the
+    /// overtravel only at a far edge, and only in quadrant 1 are both the top and right edges far ones.
+    /// </summary>
+    private string OvertravelNote(CutOffSettings settings) =>
+        settings.LockHeadHeight && Plate.Quadrant == 1 || !(settings.Overtravel > 0)
+            ? null
+            : $"Cut-offs that reach the top or right sheet edge can run {Measure(settings.Overtravel)} past it: the "
+                + "Overtravel in Machine Configuration's cut-off settings for this material and thickness.";
 
     private IReadOnlyList<AutomaticCutOffPlateRow> Rows(IReadOnlyList<AutomaticCutOffPlan> plans, int activeIndex)
     {

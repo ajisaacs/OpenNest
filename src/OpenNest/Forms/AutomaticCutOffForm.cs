@@ -146,7 +146,7 @@ public partial class AutomaticCutOffForm : Form
 
     private void DisplayPlans(Plate[] plates, IReadOnlyList<AutomaticCutOffPlan> plans)
     {
-        var summary = session.Summarize(plates, plans, settingsOnly);
+        var summary = session.Summarize(plates, plans, WithHeadLock(plateView.CutOffSettings), settingsOnly);
         occupiedLabel.Text = summary.Occupied;
         usedLabel.Text = summary.Used;
         separatorLabel.Text = summary.Separator;

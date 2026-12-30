@@ -322,10 +322,16 @@ of the sheet. Plan Cutting may then start such a cut at the far edge when that's
 quicker. Cut-offs you already have keep their old setting; delete and add one again to
 change it.
 
+With the box clear, a cut-off can still run past the top or right edge: that is the
+machine's **Overtravel** for the material and thickness, and the dialog's details say
+how much. To change it, use the cut-off settings in [Machine Configuration](machines.md),
+then delete the cut-offs and add them again.
+
 The post needs head-lock codes set up. Without them, a cut-off that ends past the far
 edge stops at the sheet's nominal edge instead (the posting review lists it under
-**Cut-off overcuts skipped**), and a nest with a cut-off that starts at the far edge
-can't be posted. Try it on the machine before production.
+**Cut-off overcuts skipped**). One planned to start at the far edge is cut the other way
+by the Cincinnati CI Fiber post, and other posts can't post it. Try it on the machine
+before production.
 
 ## When a plate isn't ready {#not-ready}
 

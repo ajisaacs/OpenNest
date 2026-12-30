@@ -39,6 +39,34 @@ public class AutomaticCutOffSessionTests
         Assert.Equal(AutomaticCutOffSession.Title, inches.DialogTitle);
     }
 
+    [Theory]
+    [InlineData(0.75, false, true)]
+    [InlineData(0, false, false)]
+    [InlineData(0.75, true, false)] // The head-locked overcut replaces it.
+    public void The_details_say_when_the_machine_s_overtravel_runs_past_the_edge(double overtravel, bool locked, bool noted)
+    {
+        var session = new AutomaticCutOffSession(Plate(), Units.Inches);
+        var settings = session.WithHeadLock(new CutOffSettings { Overtravel = overtravel }, locked, "1.5");
+        var (plates, plans) = session.Calculate(Options(session), settings, apply: false);
+
+        var details = session.Summarize(plates, plans, settings).Details;
+
+        Assert.Equal(noted, details.Contains("0.75 in past it"));
+        Assert.Equal(noted, details.Contains("Machine Configuration"));
+    }
+
+    [Fact]
+    public void The_overtravel_is_noted_with_the_head_lock_on_when_an_edge_it_applies_to_is_not_far()
+    {
+        var plate = new Plate(new Size(120, 60)) { Quadrant = 3 };
+        plate.Parts.Add(new Part(new Drawing("square", InteractionFixtures.Rect(20, 20)), new Vector(-20, -20)));
+        var session = new AutomaticCutOffSession(plate, Units.Inches);
+        var settings = session.WithHeadLock(new CutOffSettings { Overtravel = 0.75 }, true, "1.5");
+        var (plates, plans) = session.Calculate(Options(session), settings, apply: false);
+
+        Assert.Contains("0.75 in past it", session.Summarize(plates, plans, settings).Details);
+    }
+
     [Fact]
     public void Bad_settings_are_refused_with_the_dialog_message()
     {
@@ -68,7 +96,7 @@ public class AutomaticCutOffSessionTests
 
         var (plates, plans) = session.Calculate(Options(session), settings, apply: false);
         Assert.Empty(plate.CutOffs);
-        var summary = session.Summarize(plates, plans);
+        var summary = session.Summarize(plates, plans, new CutOffSettings());
         Assert.True(summary.CanApply);
         Assert.Equal(AutomaticCutOffTone.Ready, summary.StatusTone);
         Assert.StartsWith("Ready — ", summary.Status);
@@ -128,13 +156,13 @@ public class AutomaticCutOffSessionTests
         plate.RegenerateCutOffs(new CutOffSettings());
 
         var (plates, plans) = session.Calculate(Options(session), new CutOffSettings(), apply: false);
-        var summary = session.Summarize(plates, plans);
+        var summary = session.Summarize(plates, plans, new CutOffSettings());
 
         Assert.False(summary.CanApply);
         Assert.Equal(AutomaticCutOffTone.Blocked, summary.StatusTone);
         Assert.Contains("BLOCKING", summary.Details);
         Assert.Empty(session.PreviewParts(plates, plans));
-        Assert.True(session.Summarize(plates, plans, settingsOnly: true).CanApply);
+        Assert.True(session.Summarize(plates, plans, new CutOffSettings(), settingsOnly: true).CanApply);
     }
 
     [Fact]
@@ -148,7 +176,7 @@ public class AutomaticCutOffSessionTests
         var session = new AutomaticCutOffSession(active, Units.Inches, nest);
 
         var (plates, plans) = session.Calculate(Options(session), new CutOffSettings(), apply: false);
-        var summary = session.Summarize(plates, plans);
+        var summary = session.Summarize(plates, plans, new CutOffSettings());
 
         Assert.Equal(AutomaticCutOffSession.AllPlatesTitle, session.DialogTitle);
         Assert.Equal(2, summary.Rows.Count);

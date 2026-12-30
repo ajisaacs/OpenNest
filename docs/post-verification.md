@@ -194,7 +194,8 @@ shows the first three check categories, even when there are no findings:
 - **Cut-off overcuts skipped:** a post with no head-height lock codes leaves each head-locked
   cut-off's overcut out (`IPostVerificationSupport.WritesHeadHeightLock`), so it stops at the
   nominal far edge and stock wider than nominal keeps its oversize attached. One warning per
-  cut-off; a segment started at the far edge cannot be shortened and is refused when posting. See
+  cut-off; a segment started at the far edge cannot be shortened, so the CI Fiber post cuts it
+  toward the far edge instead (`ReversesFarEdgeStarts`) and other posts refuse it. See
   [head-locked overcut](automatic-scrap-cutoffs.md#head-locked-overcut-at-the-far-edge). This line
   appears in the summary only when there is such a finding.
 - **Long rapids:** a rapid that a post leaving etch marks out makes longer than the plan's safety

@@ -294,6 +294,9 @@ namespace OpenNest.Forms
                     form.SelectNestMaterial(nest, showCutProfile);
                 form.ShowDialog(this);
             }
+            // New cut-offs in nests already open follow the machine's changed settings too.
+            foreach (var open in MdiChildren.OfType<EditNestForm>())
+                MachineSettings.ApplyCutOffDefaults(open.PlateView, open.Nest);
             // The machine may now have, or have lost, the nest's material and thickness.
             statusBar.UpdatePlate();
         }

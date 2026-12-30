@@ -5,6 +5,7 @@ using System.Linq;
 using OpenNest.CNC;
 using OpenNest.CNC.Posting;
 using OpenNest.CNC.Reading;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.Labels;
 
@@ -148,8 +149,18 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             // A raise planned for a mark that is left out moves to the next cut.
             var raise = false;
+            // The rapid away from a reversed cut-off starts at the far edge, which was not planned.
+            var leavesFarEdge = false;
             foreach (var part in plate.CutParts)
             {
+                if (IsCutTowardFarEdge(part))
+                {
+                    cuts.Add(CutTowardFarEdge(part));
+                    raise = false;
+                    leavesFarEdge = true;
+                    continue;
+                }
+
                 var marks = new List<Cut>();
                 var through = new List<Cut>();
                 foreach (var contour in PostContours.Extract(part))
@@ -160,10 +171,36 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     (contour.IsMark ? marks : through).Add(ExpectedCut(part, contour, raise));
                     raise = false;
                 }
-                cuts.AddRange(marks);
-                cuts.AddRange(through);
+                var written = marks.Concat(through).ToList();
+                if (leavesFarEdge && written.Count > 0)
+                {
+                    written[0] = written[0] with { Raised = true };
+                    leavesFarEdge = false;
+                }
+                cuts.AddRange(written);
             }
             return WithMotion(cuts);
+        }
+
+        /// <summary>
+        /// Whether a cut-off segment planned from the far sheet edge must be cut toward it: without
+        /// head-height lock codes nothing may start at that edge.
+        /// </summary>
+        private bool IsCutTowardFarEdge(Part part) =>
+            !_config.HasHeadHeightLockCodes() && part.BaseDrawing?.IsCutOff == true
+                && CutOff.StartsAtFarEdge(part.Program);
+
+        /// <summary>
+        /// The planned segment's unlocked line, from the far edge to its near end, cut backward. Its
+        /// arrival is not the planned one, so the head must be raised for it.
+        /// </summary>
+        private static Cut CutTowardFarEdge(Part part)
+        {
+            var planned = PostContours.Extract(part).Single(contour => contour.UnlockedCuts().Any());
+            var farEdge = planned.Pierce;
+            var nearEnd = planned.UnlockedCuts().Single().EndPoint;
+            return new Cut(part.BaseDrawing.Name ?? "", nearEnd, PostedCompensation.None, true,
+                Moves(nearEnd, [new LinearMove(farEdge)]));
         }
 
         private Cut ExpectedCut(Part part, PostContour contour, bool raised)

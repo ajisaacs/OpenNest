@@ -5,6 +5,7 @@ using System.Threading;
 using OpenNest.Clamps;
 using OpenNest.CNC;
 using OpenNest.CNC.CuttingPlanning;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.Labels;
 
@@ -31,7 +32,8 @@ public static class PostVerificationAnalyzer
             ? support.PlacedProgramOrderChange(nest)
             : "does not declare that it preserves placed part/contour order and pierce positions";
         var skipped = postProcessor is IPostVerificationSupport { WritesHeadHeightLock: false }
-            ? SkippedHeadLocks(nest, postProcessor.Name, cancellationToken)
+            ? SkippedHeadLocks(nest, postProcessor.Name,
+                postProcessor is IPostVerificationSupport { ReversesFarEdgeStarts: true }, cancellationToken)
             : [];
         var otherLeads = OtherProcessLeads(machineValues);
         if (change == null && skipped.Count == 0 && otherLeads.Count == 0)
@@ -56,10 +58,11 @@ public static class PostVerificationAnalyzer
     /// <summary>
     /// One finding per head-locked cut-off a post with no lock codes will post without its overcut:
     /// the cut stops at the nominal far edge, so oversize stock leaves a bridge to break off.
-    /// A segment started at the far edge cannot be shortened and is refused when posting.
+    /// A segment started at the far edge cannot be shortened: the post cuts it the other way
+    /// (<paramref name="reversesFarEdgeStarts"/>) or refuses it.
     /// </summary>
     private static List<PostVerificationFinding> SkippedHeadLocks(Nest nest, string postName,
-        CancellationToken cancellationToken)
+        bool reversesFarEdgeStarts, CancellationToken cancellationToken)
     {
         var findings = new List<PostVerificationFinding>();
         for (var plateIndex = 0; plateIndex < (nest.Plates?.Count ?? 0); plateIndex++)
@@ -76,6 +79,11 @@ public static class PostVerificationAnalyzer
                         ? $"The {postName} post has no head-height lock and unlock codes, so this cut-off "
                             + "stops at the nominal far sheet edge instead of overcutting past it. Stock "
                             + "wider than nominal leaves its oversize attached there to break off by hand."
+                        : reversesFarEdgeStarts && CutOff.CanCutTowardFarEdge(program)
+                        ? $"This cut-off was planned from the far sheet edge with the head height locked. The "
+                            + $"{postName} post has no lock codes, so it cuts it toward the far edge and stops "
+                            + "at the nominal edge. The head's moves to and from this cut are not the planned "
+                            + "ones; check them. Stock wider than nominal leaves its oversize attached."
                         : $"This cut-off starts at the far sheet edge with the head height locked, but the "
                             + $"{postName} post has no lock codes; it cannot be posted. Enter the codes or "
                             + "plan the cut-off again."));

@@ -6,6 +6,7 @@ using System.Linq;
 using OpenNest;
 using OpenNest.CNC;
 using OpenNest.CNC.Posting;
+using OpenNest.CutOffs;
 using OpenNest.Geometry;
 using OpenNest.Labels;
 
@@ -111,7 +112,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             if (nest == null)
                 throw new ArgumentNullException(nameof(nest));
 
-            HeadHeightLock.EnsurePostable(nest, _config.HasHeadHeightLockCodes(), "Cincinnati CI Fiber");
+            HeadHeightLock.EnsurePostable(nest, _config.HasHeadHeightLockCodes(), "Cincinnati CI Fiber",
+                reversesFarEdgeStarts: true);
             // The cut end macro lifts the head after every cut, so a marked rapid needs no code of its own.
             HeadRaise.EnsurePostable(nest, true, "Cincinnati CI Fiber");
             EnsureMaterialMapped(nest);
@@ -207,7 +209,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             if (sheet == null)
                 throw new ArgumentNullException(nameof(sheet));
 
-            HeadHeightLock.EnsurePostable(nest, _config.HasHeadHeightLockCodes(), "Cincinnati CI Fiber");
+            HeadHeightLock.EnsurePostable(nest, _config.HasHeadHeightLockCodes(), "Cincinnati CI Fiber",
+                reversesFarEdgeStarts: true);
             HeadRaise.EnsurePostable(nest, true, "Cincinnati CI Fiber");
             EnsureMaterialMapped(nest);
             Write(nest, new[] { new SheetRun(sheet, sheetNumber, 1, Copies(sheet)) }, sheetNumber, w);
@@ -508,11 +511,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         {
             var parts = new List<PartCut>();
             var raise = false;
+            var leavesFarEdge = false;
             foreach (var part in plate.CutParts)
             {
                 var marks = new List<PostContour>();
                 var cuts = new List<PostContour>();
-                foreach (var contour in PostContours.Extract(part))
+                var reversed = IsReversed(part);
+                raise |= reversed;
+                foreach (var contour in reversed ? [ReversedCutOff(part)] : PostContours.Extract(part))
                 {
                     if (!contour.IsMark && contour.Cuts.Any(PostContours.IsScribe))
                         throw new InvalidOperationException(
@@ -530,7 +536,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     raise = false;
                     (contour.IsMark ? marks : cuts).Add(contour);
                 }
-                parts.Add(new PartCut(part, marks.Concat(cuts).ToList()));
+                var written = marks.Concat(cuts).ToList();
+                parts.Add(new PartCut(part, written));
+                if (leavesFarEdge && written.Count > 0)
+                {
+                    written[0].Raised = true;
+                    leavesFarEdge = false;
+                }
+                leavesFarEdge |= reversed;
             }
 
             // The grain marks (the drops' and any placed by hand) are etched before anything is cut
@@ -548,6 +561,22 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             }
             return parts;
         }
+
+        /// <summary>
+        /// Whether <paramref name="part"/> is a cut-off segment planned from the far sheet edge that
+        /// is cut toward that edge instead, since there are no codes to lock the head height there.
+        /// </summary>
+        private bool IsReversed(Part part) =>
+            !_config.HasHeadHeightLockCodes() && part.BaseDrawing?.IsCutOff == true
+                && CutOff.CanCutTowardFarEdge(part.Program);
+
+        /// <summary>
+        /// The segment cut the other way: from its near end to the nominal far edge, whose locked
+        /// overcut <see cref="WriteCutOffContour"/> leaves out. The rapids to and from it are not the
+        /// planned ones, so <see cref="PartCuts"/> marks both to raise the head.
+        /// </summary>
+        private static PostContour ReversedCutOff(Part part) =>
+            PostContours.Flatten(CutOff.ReverseAtFarEdge(part.Program), part.Location).Single();
 
         /// <summary>
         /// The first part whose etch marks are written ahead of cuts placed before them, described for
@@ -717,7 +746,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             // The overcut past the far sheet edge runs with the head height locked.
             // Without lock codes that stretch is left out instead: the cut stops at the nominal far
-            // edge (HeadHeightLock.EnsurePostable has refused a segment this cannot shorten).
+            // edge (PostedContours has turned round a segment started there, which this cannot shorten).
             var hasLockCodes = _config.HasHeadHeightLockCodes();
             var skippingLockedLeg = false;
             for (var i = 0; i <= contour.Cuts.Count; i++)

@@ -11,7 +11,9 @@ namespace OpenNest.CNC
     /// <see cref="Unlock"/> comment; a rapid between them keeps the head locked and is not a head
     /// raise. Posts write each marker as their machine's lock or unlock code. A post with no code
     /// configured leaves the locked overcut out instead, so the cut stops at the nominal far edge
-    /// (never past it unlocked), and refuses a segment it cannot shorten that way.
+    /// (never past it unlocked). A segment started at the far edge cannot be shortened that way: a
+    /// post that <see cref="IPostVerificationSupport.ReversesFarEdgeStarts"/> cuts it toward that
+    /// edge where it can, and any other post refuses it.
     /// See docs/automatic-scrap-cutoffs.md.
     /// </summary>
     public static class HeadHeightLock
@@ -99,14 +101,17 @@ namespace OpenNest.CNC
         /// Refuses a nest a post cannot write, before any output is created: a cut-off's lock markers
         /// must be well formed. With lock codes the post writes them. Without, it leaves the locked
         /// overcut out (the cut stops at the nominal far edge; pre-post verification warns), which a
-        /// segment started at the far edge does not allow.
+        /// segment started at the far edge does not allow. A post that cuts such a segment the other way
+        /// (<see cref="IPostVerificationSupport.ReversesFarEdgeStarts"/>) passes
+        /// <paramref name="reversesFarEdgeStarts"/>, and only what it cannot reverse is refused.
         /// </summary>
-        public static void EnsurePostable(Nest nest, bool hasCodes, string postName) =>
+        public static void EnsurePostable(Nest nest, bool hasCodes, string postName,
+            bool reversesFarEdgeStarts = false) =>
             PostMarkers.EnsurePostable(nest, true, IsMarked,
                 program =>
                 {
                     var mask = LockedMask(program.Codes);
-                    if (hasCodes)
+                    if (hasCodes || reversesFarEdgeStarts && CutOffs.CutOff.CanCutTowardFarEdge(program))
                         return;
                     for (var i = 0; i < mask.Length; i++)
                         if (mask[i] && program.Codes[i] is RapidMove)

@@ -326,7 +326,7 @@ namespace OpenNest.Avalonia
 
         private void Display(Plate[] planned, IReadOnlyList<CutOffs.AutomaticCutOffPlan> plans)
         {
-            var summary = session.Summarize(planned, plans);
+            var summary = session.Summarize(planned, plans, WithHeadLock());
             occupied.Text = summary.Occupied;
             used.Text = summary.Used;
             separator.Text = summary.Separator;

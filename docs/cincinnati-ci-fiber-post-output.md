@@ -63,8 +63,9 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   `G1` toward the origin. Both blocks are blank by default. While either is
   blank the post leaves the locked overcut out, so the cut stops at the nominal
   far edge (oversize stock stays attached there) and pre-post verification warns;
-  a segment started at the far edge cannot be shortened that way and is refused
-  (`HeadHeightLock.EnsurePostable`). `ZHSOFF` lifts the head, so a
+  a segment planned from the far edge is cut the other way instead, from its near end to
+  the nominal far edge, with the rapids to and from it marked to raise the head and its own
+  warning (`IPostVerificationSupport.ReversesFarEdgeStarts`). `ZHSOFF` lifts the head, so a
   locked head does not stay down for the rapid back.
 - A rapid Plan Cutting marked to raise the head, over parts already cut (see
   [the cutting planner](cutting-planner.md#safest-route-fallback-when-the-search-runs-out))

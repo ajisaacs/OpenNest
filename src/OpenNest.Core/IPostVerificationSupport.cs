@@ -41,4 +41,11 @@ public interface IPostVerificationSupport
     /// overcut out and the cut stops at the nominal far edge. Pre-post verification then warns.
     /// </summary>
     bool WritesHeadHeightLock => true;
+
+    /// <summary>
+    /// True when the post, having no lock codes, cuts a cut-off segment planned from the far sheet edge
+    /// the other way, toward that edge, instead of refusing it. Only for a machine that lifts the head
+    /// after every cut, since the rapids to and from the segment are then not the planned ones.
+    /// </summary>
+    bool ReversesFarEdgeStarts => false;
 }

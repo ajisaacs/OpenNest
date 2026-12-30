@@ -46,6 +46,10 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public bool WritesGrainMarks => !Config.SkipScribe;
 
         public bool WritesHeadHeightLock => Config.HasHeadHeightLockCodes();
+
+        /// <summary>The cut end macro lifts the head after every cut, so the changed rapids are made head up.</summary>
+        public bool ReversesFarEdgeStarts => !Config.HasHeadHeightLockCodes();
+
         public string Author => "OpenNest";
         public string Description =>
             "CI Fiber family laser (TF5200 / nLight CLX), e.g. CI Fiber 4020 8kW";

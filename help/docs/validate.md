@@ -132,8 +132,9 @@ The extra checks, listed only when they find something:
   on the machine, changed after the plate was planned. Plan the cutting again.
 - **Cut-off overcuts skipped:** the post has no head-height lock codes. A cut-off set
   to overcut the far edge stops at the sheet's nominal edge instead, so an oversize sheet
-  keeps its extra strip attached. A cut-off that starts at the far edge can't be posted at
-  all: enter the post's lock codes, or plan the cut-off again. See
+  keeps its extra strip attached. A cut-off planned from the far edge is cut the other
+  way by the Cincinnati CI Fiber post, so check the head's moves to and from it. Other
+  posts can't post it: enter the post's lock codes, or plan the cut-off again. See
   [Overcut the far edge](cutting-planner.md#head-locked-overcut).
 - **Long rapids:** the Cincinnati CI Fiber post leaves etch marks out unless you turn them
   on, so the head goes straight past them. This is a move that gets longer than the

@@ -9,7 +9,8 @@ namespace OpenNest.Tests.Cincinnati;
 
 /// <summary>
 /// Both Cincinnati posts write the configured head-height lock and unlock blocks around a
-/// cut-off's overcut past the far sheet edge, and refuse the nest when the blocks are not set.
+/// cut-off's overcut past the far sheet edge. Without the blocks both leave the overcut out; for a
+/// cut-off started at that edge the CL post refuses the nest and the CI Fiber post cuts it the other way.
 /// </summary>
 public class HeadLockedCutOffPostTests
 {
@@ -96,11 +97,75 @@ public class HeadLockedCutOffPostTests
     }
 
     [Fact]
-    public void CiFiberPost_FromTheFarEdgeWithoutLockCodes_Refuses()
+    public void CiFiberPost_FromTheFarEdgeWithoutLockCodes_CutsTowardTheFarEdgeInstead()
     {
-        var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig { HeadRaiseCode = "M212" });
+        using var stream = new MemoryStream();
 
-        Assert.Throws<InvalidOperationException>(() => post.Post(Nest(farEdgeFirst: true), new MemoryStream()));
+        post.Post(Nest(farEdgeFirst: true), stream);
+        var lines = Lines(stream);
+
+        var rapid = lines.IndexOf("G0X40Y0");
+        Assert.True(rapid > 0, string.Join("\n", lines));
+        Assert.Equal("M212", lines[rapid - 1]); // Not the planned rapid, so the head is raised.
+        Assert.Contains("G1X40Y60", lines);
+        Assert.DoesNotContain(lines, line => line.Contains("Y61.5"));
+        Assert.Single(lines, line => line.StartsWith("G0X"));
+    }
+
+    [Fact]
+    public void CiFiberPost_WithoutLockCodes_RefusesToReverseTowardALowFarEdge()
+    {
+        // Overtravel ends the planned cut past the origin-side edge, where a reversed one would pierce.
+        var nest = Nest(farEdgeFirst: true);
+        var plate = nest.Plates[0];
+        plate.Quadrant = 3;
+        plate.CutOffs[0].Position = new Vector(-40, 0);
+        plate.RegenerateCutOffs(new CutOffSettings { Overtravel = 0.75 });
+
+        Assert.Throws<InvalidOperationException>(() =>
+            new CIFiberPostProcessor(new CIFiberPostConfig()).Post(nest, new MemoryStream()));
+    }
+
+    [Fact]
+    public void CiFiberPost_RaisesTheHeadLeavingAReversedCutOff()
+    {
+        var nest = Nest(farEdgeFirst: true);
+        var plate = nest.Plates[0];
+        plate.CutOffs.Add(new CutOff(new Vector(80, 0), CutOffAxis.Vertical));
+        plate.RegenerateCutOffs(new CutOffSettings());
+        using var stream = new MemoryStream();
+
+        new CIFiberPostProcessor(new CIFiberPostConfig { HeadRaiseCode = "M212" }).Post(nest, stream);
+        var lines = Lines(stream);
+
+        Assert.Equal("M212", lines[lines.IndexOf("G0X40Y0") - 1]);
+        Assert.Equal("M212", lines[lines.IndexOf("G0X80Y0") - 1]);
+    }
+
+    [Fact]
+    public void CiFiberReadBack_RefusesAFarEdgeStartWithoutLockCodes()
+    {
+        var nest = Nest(farEdgeFirst: true);
+        var toward = new StringWriter();
+        new CIFiberProgramWriter(new CIFiberPostConfig()).Write(nest, toward);
+        var check = new CIFiberReadBackCheck(new CIFiberPostConfig());
+        check.EnsureMatches(nest, [nest.Plates[0]], toward.ToString());
+
+        var fromFar = toward.ToString().Replace("G0X40Y0", "G0X40Y60").Replace("G1X40Y60", "G1X40Y0");
+
+        Assert.Throws<InvalidOperationException>(() => check.EnsureMatches(nest, [nest.Plates[0]], fromFar));
+    }
+
+    [Fact]
+    public void Verification_WarnsThatTheCiFiberPostReversesAFarEdgeStart()
+    {
+        var report = PostVerificationAnalyzer.AnalyzeForPost(
+            Nest(farEdgeFirst: true), new CIFiberPostProcessor(new CIFiberPostConfig()));
+
+        var finding = Assert.Single(report.Findings, f => f.Kind == PostVerificationKind.HeadLockSkipped);
+        Assert.Contains("cuts it toward the far edge", finding.Message);
+        Assert.False(report.CanPost(false));
     }
 
     [Theory]

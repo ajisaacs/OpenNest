@@ -289,6 +289,19 @@ namespace OpenNest.CutOffs
             segment?.Codes != null && HeadRaise.Unmarked(segment).Codes is { Count: 6 } codes
                 && codes[0] is RapidMove && HeadHeightLock.IsLock(codes[1]);
 
+        /// <summary>
+        /// Whether <paramref name="segment"/>, planned from the far edge, can be cut toward it instead.
+        /// Only when that edge is the high coordinate: overtravel is added at the high edge, so with a
+        /// low far edge the reversed cut could pierce past the origin-side edge, off the sheet.
+        /// </summary>
+        public static bool CanCutTowardFarEdge(Program segment)
+        {
+            if (!StartsAtFarEdge(segment) || ReverseAtFarEdge(segment) is not { } reversed)
+                return false;
+            var stroke = CutStrokes(reversed).First();
+            return stroke.EndPoint.X + stroke.EndPoint.Y > stroke.StartPoint.X + stroke.StartPoint.Y;
+        }
+
         /// <summary>Measures the same trimmed, filtered segments as regeneration without building a program.</summary>
         internal (double Length, int SegmentCount) MeasureSegments(
             Plate plate,
