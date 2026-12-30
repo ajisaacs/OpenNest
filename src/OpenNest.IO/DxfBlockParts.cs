@@ -85,7 +85,13 @@ namespace OpenNest.IO
         // An insert placed nowhere, or grown past what a number holds, closes none either.
         private static bool HasClosedOutline(BlockPart part) => ClosesAnOutline(part.Entities);
 
-        private static bool ClosesAnOutline(List<Entity> entities) =>
-            DrawingViews.ClosesAnOutline(entities.Where(EntityRoles.CanOutline));
+        // Import has not cleaned these up yet, and an outline with an arc drawn twice in it can
+        // fail to close.
+        private static bool ClosesAnOutline(List<Entity> entities)
+        {
+            var cuts = entities.Where(EntityRoles.CanOutline).ToList();
+            GeometryOptimizer.RemoveRepeatedArcs(cuts);
+            return DrawingViews.ClosesAnOutline(cuts);
+        }
     }
 }

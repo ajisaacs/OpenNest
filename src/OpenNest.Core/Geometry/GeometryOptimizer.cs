@@ -61,6 +61,45 @@ namespace OpenNest.Geometry
         }
 
         /// <summary>
+        /// Removes every arc that repeats another of its layer and color from end to end, whichever
+        /// way each runs. CAD draws a chamfered corner once for each face. Cut as well, the second
+        /// one would cut the corner twice and leave the outline unable to close.
+        /// </summary>
+        public static void RemoveRepeatedArcs(List<Entity> entities)
+        {
+            // In order of their centers, an arc's repeats are among the few right after it.
+            var arcs = entities
+                .OfType<Arc>()
+                .Where(arc => SpecialLayers.IsMaterial(arc.Layer))
+                .OrderBy(arc => arc.Center.X)
+                .ToList();
+            var repeats = new HashSet<Entity>(ReferenceEqualityComparer.Instance);
+
+            for (var i = 0; i < arcs.Count; i++)
+            {
+                if (repeats.Contains(arcs[i]))
+                    continue;
+
+                for (var j = i + 1; j < arcs.Count && IsNearInX(arcs[i], arcs[j]); j++)
+                    if (IsSameStyle(arcs[i], arcs[j]) && IsSameArc(arcs[i], arcs[j]))
+                        repeats.Add(arcs[j]);
+            }
+
+            entities.RemoveAll(repeats.Contains);
+        }
+
+        private static bool IsNearInX(Arc a, Arc b) =>
+            System.Math.Abs(a.Center.X - b.Center.X) <= Tolerance.Epsilon;
+
+        // Two arcs of one circle can share both ends and still be its two halves, so their
+        // middles are compared, and how far each reaches from there. One center and one middle
+        // leave one radius.
+        private static bool IsSameArc(Arc a, Arc b) =>
+            a.Center.DistanceTo(b.Center) <= Tolerance.Epsilon
+            && a.MidPoint().DistanceTo(b.MidPoint()) <= Tolerance.Epsilon
+            && (a.SweepAngle() * a.Radius).IsEqualTo(b.SweepAngle() * b.Radius);
+
+        /// <summary>
         /// Replaces arcs of one center, radius, layer and color that together cover the whole circle with
         /// a <see cref="Circle"/>. CAM exports often overshoot the seam of a hole and return along
         /// a short chord; such a line, lying wholly on the overlap, goes with the arcs. Arcs that

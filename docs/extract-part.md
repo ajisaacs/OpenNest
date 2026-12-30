@@ -89,6 +89,11 @@ the block inserts not yet brought in, one list an insert.
   left beside the sheet does not make its border look small. Without dimensions nothing is a
   frame. A double border is two frames. A sheet with neither a title block nor such a view keeps
   its border as one large view, so nothing is offered; text inside a block insert is not read.
+- **Repeated arcs.** CAD draws the rounded corners of a chamfered edge once for each face. Import
+  keeps one of the arcs of a layer and color that are the same from end to end
+  (`GeometryOptimizer.RemoveRepeatedArcs`), after ids are given so the rest keep theirs: with both
+  in it, an outline did not close and the part could not be picked. The chamfer's inner line is
+  inside the view and is kept, so it has to be excluded by hand.
 - **Views.** Every other closed outline that no outline from the same source (the drawing,
   or one insert) holds is a candidate view, largest first. That includes title-block cells,
   tables, logos and edge views: the finder does not know what a view shows. A block's

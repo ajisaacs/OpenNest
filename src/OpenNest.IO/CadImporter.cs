@@ -111,6 +111,11 @@ namespace OpenNest.IO
             AssignFileIds(
                 path, dxf.Entities.Concat(dxf.BlockParts.SelectMany(p => p.Entities)).ToList());
 
+            // Only now, so the entities kept have the ids they had when imports kept these.
+            GeometryOptimizer.RemoveRepeatedArcs(dxf.Entities);
+            foreach (var part in dxf.BlockParts)
+                GeometryOptimizer.RemoveRepeatedArcs(part.Entities);
+
             return new CadImportResult
             {
                 Entities = dxf.Entities,
