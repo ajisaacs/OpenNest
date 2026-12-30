@@ -303,6 +303,7 @@ namespace OpenNest.Forms
             lblDimensions.Text = bounds != null ? $"{bounds.Width:0.#} x {bounds.Length:0.#}" : "";
             lblEntityCount.Text = $"{item.EntityCount} entities";
             lblScaleNote.Text = DrawingScale.AppliedNote(item.AppliedScale, item.DrawnAt);
+            ShowLeftOut(item);
 
             entityView1.ZoomToFit();
             CheckSimplifiable(item);
@@ -366,6 +367,7 @@ namespace OpenNest.Forms
             lblDimensions.Text = "";
             lblEntityCount.Text = "";
             lblScaleNote.Text = "";
+            lblLeftOut.Text = "";
             ClearSimplifiable();
             entityView1.Entities.Clear();
             entityView1.DimensionLayouts = Array.Empty<DimensionLayout>();
@@ -387,6 +389,7 @@ namespace OpenNest.Forms
             ReHideExcludedEntities(item);
             ReHidePromotedEntities(item.Bends);
             SyncSuppressedState(item);
+            ShowLeftOut(item);
             RefreshBreakoffs(item);
             RefreshTabbedCutouts(item);
             RefreshHoleTable();
@@ -1702,11 +1705,16 @@ namespace OpenNest.Forms
             }
 
             // If all entities on a layer are suppressed, uncheck the layer too. Layers go by name,
-            // since a DXF gives every entity a layer object of its own.
+            // since a DXF gives every entity a layer object of its own. One with excluded entities
+            // and nothing else but bend lines stays, or they could not be seen and included again.
+            var bendLines = (item.Bends ?? []).Select(bend => bend.SourceEntity).ToHashSet();
+            bool IsExcluded(Entity e) => item.ExcludedEntityIds.Contains(e.Id);
             var layerGroups =
                 item.Entities.Where(e => e.Layer != null).GroupBy(e => e.Layer.Name);
 
-            foreach (var group in layerGroups.Where(group => group.All(e => !e.IsVisible)))
+            foreach (var group in layerGroups.Where(group => group.All(e => !e.IsVisible)
+                && !(group.Any(IsExcluded)
+                    && group.All(e => IsExcluded(e) || bendLines.Contains(e)))))
             {
                 foreach (var entity in group)
                     entity.Layer.IsVisible = false;

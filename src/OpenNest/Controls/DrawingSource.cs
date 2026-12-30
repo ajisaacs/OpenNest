@@ -142,13 +142,15 @@ namespace OpenNest.Controls
 
         /// <summary>
         /// Makes <paramref name="view"/> the part <paramref name="item"/> holds, at the size it is
-        /// drawn, in place of whatever it held. Its name, quantity and customer stay.
+        /// drawn, in place of whatever it held. Its name, quantity and customer stay. The lines
+        /// inside that close nothing are on it, but excluded.
         /// </summary>
         public void MakePart(FileListItem item, DrawingView view)
         {
             var copies = new EntityCopies();
             var bends = BendsOn(view);
-            var held = GeometryOf(view).Entities;
+            var geometry = GeometryOf(view);
+            var held = geometry.Entities;
 
             item.PickedView = view;
             item.Entities = copies.Of(held).ToList();
@@ -183,7 +185,10 @@ namespace OpenNest.Controls
             item.HidesBendEtch = false;
             item.ExcludesBendEtch = false;
             item.SuppressedEntityIds = null;
-            item.ExcludedEntityIds = new();
+            item.LeftOutIds = geometry.OpenLines.Select(line => line.Id).ToHashSet();
+            item.ExcludedEntityIds = item.LeftOutIds.ToHashSet();
+            foreach (var entity in item.Entities.Where(e => item.LeftOutIds.Contains(e.Id)))
+                entity.IsVisible = false;
             item.EntityRoles = new();
             item.Labels = Labels?.ToList();
             item.AppliedScale = 1;

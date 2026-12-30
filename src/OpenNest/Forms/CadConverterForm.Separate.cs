@@ -297,6 +297,7 @@ namespace OpenNest.Forms
                 ExcludedEntityIds = item.ExcludedEntityIds
                     .Where(id => ids.Contains(id) || etch.Contains(id))
                     .ToHashSet(),
+                LeftOutIds = item.LeftOutIds.Where(ids.Contains).ToHashSet(),
                 EntityRoles = item.EntityRoles.Where(r => ids.Contains(r.Key)).ToDictionary(r => r.Key, r => r.Value),
                 Bounds = entities.GetBoundingBox(),
                 EntityCount = entities.Count,

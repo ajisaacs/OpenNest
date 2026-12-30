@@ -570,6 +570,63 @@ public class PickedGeometryTests
         Assert.False(PickedGeometry.IsRepeated(new Circle(6, 4, 1), [Arc(0, 2), Arc(2.1, 0)]));
     }
 
+    [Fact]
+    public void LinesThatCloseNothing_AreHeld_AndListed()
+    {
+        var fold = new Line(3, 0, 3, 8);
+        var fromBlock = new Line(9, 2, 10, 3);
+        var mark = On("ETCH", new Line(4, 1, 5, 1));
+        List<Entity> drawn = [.. Rect(0, 0, 12, 8), Hole(), fold, mark];
+
+        var part = Part(drawn, [fromBlock]);
+
+        AssertSame([.. drawn, fromBlock], part);
+        Assert.Equal([fold, fromBlock], part.OpenLines);
+    }
+
+    // A break cut is open on purpose.
+    [Fact]
+    public void ABreakCut_IsNotListed()
+    {
+        List<Entity> drawn = [.. Rect(0, 0, 12, 8), On("Break", new Line(3, 0, 3, 8))];
+
+        Assert.Empty(Part(drawn).OpenLines);
+    }
+
+    // The converter does not cut a bend's line, so there is nothing to leave out.
+    [Fact]
+    public void ABendsLine_IsNotListed()
+    {
+        var bend = new Line(3, 0, 3, 8);
+        List<Entity> drawn = [.. Rect(0, 0, 12, 8), bend];
+        var view = DrawingViews.Find(drawn, [], null, []).Views[0];
+
+        Assert.Empty(PickedGeometry.Of(view, drawn, [], [bend]).OpenLines);
+    }
+
+    // The block closes the part, and its copy of a loose side takes the place of the drawing's.
+    [Fact]
+    public void ACopyOfTheOutline_IsNotListed()
+    {
+        var sides = Rect(0, 0, 12, 8);
+        List<Entity> drawn = [new Line(0, 0, 12, 0), new Line(3, 3, 4, 4)];
+        var view = DrawingViews.Find(drawn, [], null, [sides]).Views[0];
+
+        Assert.Equal([drawn[1]], PickedGeometry.Of(view, drawn, [sides], []).OpenLines);
+    }
+
+    // The view is the block's, but the drawing's own copy of its outline is the one cut.
+    [Fact]
+    public void TheOutlineCutInPlaceOfABlocks_IsNotInsideIt()
+    {
+        var fold = new Line(3, 0, 3, 8);
+        List<Entity> drawn = [.. Rect(0, 0, 12, 8), fold];
+        var block = Rect(0, 0, 12, 8);
+        var view = DrawingViews.Find([], [], null, [block]).Views[0];
+
+        Assert.Equal([fold], PickedGeometry.Of(view, drawn, [block], []).OpenLines);
+    }
+
     private static Arc Arc(double start, double end, bool reversed = false) =>
         new(Middle, 1, start, end, reversed);
 }

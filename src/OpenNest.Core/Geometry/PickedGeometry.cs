@@ -22,10 +22,25 @@ namespace OpenNest.Geometry
         // a small circle is more likely an opening with its center marked.
         private const double LargestSymbol = 5;
 
-        private PickedGeometry(List<Entity> entities, List<Entity> symbols)
+        private PickedGeometry(
+            DrawingView view,
+            List<Entity> entities,
+            List<Entity> symbols,
+            IReadOnlyCollection<Entity> notCut)
         {
             Entities = entities;
             Symbols = symbols;
+
+            // A block's copy of the edge can stand in for the drawing's own.
+            var edge = view.Outline.Entities.ToHashSet();
+            var isStoodInFor = !edge.IsSubsetOf(entities);
+            OpenLines = Geometry.OpenLines.Find(
+                view.Outline,
+                entities.Where(e => IsCut(e)
+                    && !IsBreak(e)
+                    && !notCut.Contains(e)
+                    && !edge.Contains(e)
+                    && !(isStoodInFor && IsRepeated(e, edge))));
         }
 
         /// <summary>The part's entities, the drawing's own first.</summary>
@@ -36,6 +51,12 @@ namespace OpenNest.Geometry
         /// cut. Copies of what is cut are not listed.
         /// </summary>
         public IReadOnlyList<Entity> Symbols { get; }
+
+        /// <summary>
+        /// Those of <see cref="Entities"/> that are inside the part and close nothing, such as
+        /// fold lines and a chamfer's inner line: cut as well, they would leave its outline open.
+        /// </summary>
+        public IReadOnlyList<Entity> OpenLines { get; }
 
         /// <summary>
         /// The geometry of <paramref name="view"/> from <paramref name="drawn"/>, the drawing's
@@ -57,7 +78,7 @@ namespace OpenNest.Geometry
                 .Where(insert => insert.Count > 0)
                 .ToList();
             if (added.Count == 0)
-                return new PickedGeometry(own, []);
+                return new PickedGeometry(view, own, [], always);
 
             // Only a closed outline of the drawing's settles that a block's is a copy. Loose
             // lines may leave the part open, and a bend's line is not cut.
@@ -112,8 +133,14 @@ namespace OpenNest.Geometry
                 loose.AddRange(Chains(kept.Skip(before).Where(IsCut)));
             }
 
-            return new PickedGeometry(kept, symbols);
+            return new PickedGeometry(view, kept, symbols, always);
         }
+
+        // Cut open on purpose. A file gives its entities a layer of its own by that name.
+        private static bool IsBreak(Entity entity) => string.Equals(
+            entity.Layer?.Name,
+            SpecialLayers.Break.Name,
+            System.StringComparison.OrdinalIgnoreCase);
 
         // A mark and a cut of the same shape are two things: without the cut, the hole is lost.
         private static bool IsCut(Entity entity) => !SpecialLayers.IsMark(entity.Layer);

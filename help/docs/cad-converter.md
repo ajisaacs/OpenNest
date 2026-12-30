@@ -358,8 +358,16 @@ Check the part before accepting:
 
 - OpenNest suggests the largest outline that the drawing's dimensions measure. It is a
   starting point, and on formed parts it can pick an edge view or a detail.
-- Everything inside the view's outline is kept, including centerlines. Exclude those as
-  you would any other line (see [Choose what's cut](#entities)).
+- Lines inside the part that close nothing, such as fold lines, centerlines and the inner line
+  of a chamfer, are left out of the cut. They turn gray, and **open lines left out** under the
+  drawing list says how many. If one is a real cut, such as a slit, right-click it and choose
+  **Include**.
+- Closed shapes inside the part are always kept, and so is anything that looks like a notch
+  or like a hole with a gap in it.
+- When a closed shape inside takes up more than a third of the part both ways, nothing is left out:
+  it may be a chamfer or fold lines and not a hole. Exclude the lines that don't belong yourself
+  (see [Choose what's cut](#entities)). Do the same with the outer circle of a countersink, which
+  is cut like any other closed shape.
 - If you don't pick a part, the **Part** tab holds the whole drawing, border and all, and
   **Accept** adds it that way. Untick layers and exclude lines there when the part can't be
   picked: a view shortened with break lines, or one whose outline doesn't close.

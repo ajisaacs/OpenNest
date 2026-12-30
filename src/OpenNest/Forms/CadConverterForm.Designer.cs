@@ -31,6 +31,7 @@ namespace OpenNest.Forms
             lblDimensions = new System.Windows.Forms.Label();
             lblEntityCount = new System.Windows.Forms.Label();
             lblScaleNote = new System.Windows.Forms.Label();
+            lblLeftOut = new System.Windows.Forms.Label();
             drawingPanel = new System.Windows.Forms.TableLayoutPanel();
             sizePanel = new System.Windows.Forms.FlowLayoutPanel();
             btnSimplify = new System.Windows.Forms.Button();
@@ -240,6 +241,7 @@ namespace OpenNest.Forms
             sizePanel.Controls.Add(lblDimensions);
             sizePanel.Controls.Add(lblEntityCount);
             sizePanel.Controls.Add(lblScaleNote);
+            sizePanel.Controls.Add(lblLeftOut);
             sizePanel.Margin = new System.Windows.Forms.Padding(0);
             sizePanel.Name = "sizePanel";
             sizePanel.TabIndex = 4;
@@ -295,6 +297,12 @@ namespace OpenNest.Forms
             lblScaleNote.AutoSize = true;
             lblScaleNote.Margin = new System.Windows.Forms.Padding(4, 3, 0, 3);
             lblScaleNote.Name = "lblScaleNote";
+            // 
+            // lblLeftOut
+            // 
+            lblLeftOut.AutoSize = true;
+            lblLeftOut.Margin = new System.Windows.Forms.Padding(4, 3, 0, 3);
+            lblLeftOut.Name = "lblLeftOut";
             // 
             // lblEntityCount
             // 
@@ -643,6 +651,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.Label lblDimensions;
         private System.Windows.Forms.Label lblEntityCount;
         private System.Windows.Forms.Label lblScaleNote;
+        private System.Windows.Forms.Label lblLeftOut;
         private System.Windows.Forms.NumericUpDown numQuantity;
         private System.Windows.Forms.TextBox txtCustomer;
         private System.Windows.Forms.TableLayoutPanel drawingPanel;

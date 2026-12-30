@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows.Forms;
 using ACadSharp;
 using ACadSharp.Entities;
@@ -504,6 +505,105 @@ public class CadConverterDrawingTabTests
         internal override void ReportImportWarnings(string file, IReadOnlyList<string> warnings) =>
             Warnings.AddRange(warnings);
     }
+
+    // The sheet with a fold line across the plate, one inside it that touches nothing, and a slot.
+    private static void WithInsideLines(Action<QuietForm, FileListItem, Entity[]> test)
+    {
+        var lines = OnLayer(new Line(13, 10, 13, 18), new Line(6, 12, 7, 13));
+        foreach (var line in lines)
+            line.Layer = new Layer("HIDDEN") { IsVisible = true };
+        WithFile(
+            [
+                .. Rectangle(new Box(0, 0, 34, 22)), .. Rectangle(new Box(24, 1, 9, 2)),
+                .. Rectangle(Plate), .. Rectangle(new Box(5, 15, 2, 1)), .. lines,
+                .. Rectangle(Edge),
+            ],
+            [Across(Plate), Up(Plate, 1)],
+            [],
+            (form, item) => test(form, item, [.. lines]));
+    }
+
+    [Fact]
+    public void OpenLinesInside_AreGray_AndNotCut() => WithInsideLines((form, item, lines) =>
+    {
+        var colors = SourceView(form).PartPreview!.Colors;
+        Assert.All(lines, line => Assert.Equal(System.Drawing.Color.LightGray, colors[line.Id]));
+        Assert.StartsWith(
+            "2 open lines inside are gray and won't be cut. ",
+            Field<Label>(form, "lblPickHint").Text);
+
+        Assert.True(form.UsePart());
+        Application.DoEvents();
+
+        Assert.Equal(10, item.Entities.Count);
+        Assert.Equal(lines.Select(line => line.Id).ToHashSet(), item.ExcludedEntityIds);
+        Assert.Equal("2 open lines left out", Field<Label>(form, "lblLeftOut").Text);
+        Assert.False(item.IsPartEdited);
+        var drawing = Assert.Single(form.GetDrawings());
+        Assert.Equal(item.ExcludedEntityIds, drawing.SuppressedEntityIds);
+        Assert.Empty(OutlineGaps.Find(drawing, Units.Inches));
+        Assert.Equal(94, drawing.Area, 6);
+    });
+
+    [Fact]
+    public void ALineLeftOut_CanBeIncluded() => WithInsideLines((form, item, lines) =>
+    {
+        Assert.True(form.UsePart());
+        Application.DoEvents();
+        var line = item.Entities.Single(entity => entity.Id == lines[1].Id);
+
+        typeof(CadConverterForm)
+            .GetMethod("OnEntityActionRequested", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(form, [form, new EntityActionEventArgs(EntityAction.Include, [line])]);
+
+        Assert.True(line.IsVisible);
+        Assert.Equal("1 open line left out", Field<Label>(form, "lblLeftOut").Text);
+        Assert.True(item.IsPartEdited);
+        Assert.Single(OutlineGaps.Find(Assert.Single(form.GetDrawings()), Units.Inches));
+    });
+
+    // All that is on their layer is left out, which must not hide the layer and them with it.
+    [Fact]
+    public void LinesLeftOut_StayInSight() => WithInsideLines((form, item, _) =>
+    {
+        Assert.True(form.UsePart());
+        Application.DoEvents();
+        var entities = Rectangle(Plate);
+        var other = new CadImportResult { Entities = entities, Name = "zz" };
+        form.LoadDrawings([CadImporter.BuildDrawing(other, entities, [], 1, null, null)]);
+        var list = Field<FileListControl>(form, "fileList");
+        list.ProcessArrowKey(Keys.Down);
+        WaitForViews(form);
+        Assert.Equal("", Field<Label>(form, "lblLeftOut").Text);
+        list.ProcessArrowKey(Keys.Up);
+        WaitForViews(form);
+
+        Assert.All(
+            item.Entities.Where(entity => item.LeftOutIds.Contains(entity.Id)),
+            entity => Assert.Equal((true, false), (entity.Layer.IsVisible, entity.IsVisible)));
+        Assert.Equal("2 open lines left out", Field<Label>(form, "lblLeftOut").Text);
+        Assert.False(item.IsPartEdited);
+    });
+
+    // The bend's own line is hidden, but not excluded.
+    [Fact]
+    public void LinesLeftOut_StayInSight_BesideABendLine() => WithInsideLines((form, item, _) =>
+    {
+        Assert.True(form.UsePart());
+        var bendLine = OnLayer(new Line(8, 10, 8, 18))[0];
+        bendLine.Layer = new Layer("HIDDEN") { IsVisible = true };
+        item.Entities.Add(bendLine);
+        item.Bends[0].SourceEntity = bendLine;
+        item.SuppressedEntityIds = item.ExcludedEntityIds.ToHashSet();
+
+        typeof(CadConverterForm)
+            .GetMethod("LoadItem", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(form, [item]);
+
+        Assert.All(
+            item.Entities.Where(entity => entity.Layer.Name == "HIDDEN"),
+            entity => Assert.Equal((true, false), (entity.Layer.IsVisible, entity.IsVisible)));
+    });
 
     private static void WithSheet(Action<QuietForm, FileListItem> test) => WithSheet(1, 1, test);
 

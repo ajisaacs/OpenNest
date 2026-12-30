@@ -88,8 +88,12 @@ namespace OpenNest.Forms
             // The tab leaves the window for a drawing with no file, so the form would not dispose it.
             components ??= new System.ComponentModel.Container();
             components.Add(tabDrawing);
-            new ToolTip(components).SetToolTip(
-                btnUsePart, "Put only the colored view on the Part tab");
+            var tips = new ToolTip(components);
+            tips.SetToolTip(btnUsePart, "Put only the colored view on the Part tab");
+            tips.SetToolTip(
+                lblLeftOut,
+                "Lines inside the part that close nothing are gray and aren't cut. To cut one, "
+                    + "right-click it and choose Include.");
         }
 
         // Shows the item's file and looks for its views off the UI thread. A file with a part to
@@ -181,19 +185,34 @@ namespace OpenNest.Forms
 
         private void ShowPickable(bool differs)
         {
+            var geometry = pickedView == null ? null : CurrentItem.Source.GeometryOf(pickedView);
             btnUsePart.Enabled = pickedView != null;
             lblPickHint.Text =
                 currentViews == null ? ""
                 : currentViews.Views.Count == 0
                     ? "No separate part was found. The Part tab holds the whole drawing."
                 : pickedView == null ? "Click a line of the view that is the part"
-                : (CurrentItem.Source.GeometryOf(pickedView).Symbols.Count > 0
+                : (geometry.Symbols.Count > 0
                     ? "Hardware on its holes is gray and won't be cut. "
                     : "")
+                    + geometry.OpenLines.Count switch
+                    {
+                        0 => "",
+                        1 => "1 open line inside is gray and won't be cut. ",
+                        var count => $"{count} open lines inside are gray and won't be cut. ",
+                    }
                     + (differs
                         ? "Click a line of another view to pick it instead"
                         : "The whole drawing is the part.");
         }
+
+        private void ShowLeftOut(FileListItem item) =>
+            lblLeftOut.Text = item.LeftOutCount switch
+            {
+                0 => "",
+                1 => "1 open line left out",
+                var count => $"{count} open lines left out",
+            };
 
         /// <summary>
         /// Makes the view holding <paramref name="clicked"/> the one to use. Returns false when no
@@ -283,12 +302,13 @@ namespace OpenNest.Forms
         internal static PartPreview BuildPickPreview(DrawingSource source, DrawingView view)
         {
             var partColor = HoleTableForm.ColorFor(0);
-            var symbols = source.GeometryOf(view).Symbols.ToHashSet();
+            var geometry = source.GeometryOf(view);
+            var notCut = geometry.Symbols.Concat(geometry.OpenLines).ToHashSet();
             var colors = new Dictionary<Guid, Color>();
             foreach (var entity in source.Entities)
                 colors.TryAdd(
                     entity.Id,
-                    DrawingViews.Holds(view, entity) && !symbols.Contains(entity)
+                    DrawingViews.Holds(view, entity) && !notCut.Contains(entity)
                         ? partColor
                         : OutsidePartColor);
 

@@ -66,6 +66,16 @@ namespace OpenNest.Controls
         /// <summary>Entities the user excluded one by one; they stay excluded whatever the filters show.</summary>
         public HashSet<Guid> ExcludedEntityIds { get; set; } = new();
 
+        /// <summary>
+        /// The lines inside a picked part that close nothing, which were excluded when it was made.
+        /// </summary>
+        public HashSet<Guid> LeftOutIds { get; set; } = new();
+
+        /// <summary>How many of <see cref="LeftOutIds"/> are still excluded.</summary>
+        public int LeftOutCount =>
+            Entities.Count(entity =>
+                LeftOutIds.Contains(entity.Id) && ExcludedEntityIds.Contains(entity.Id));
+
         /// <summary>Role overrides by entity ID; entities not listed keep their layer's role.</summary>
         public Dictionary<Guid, Converters.EntityRole> EntityRoles { get; set; } = new();
         public Box Bounds { get; set; }
@@ -108,6 +118,7 @@ namespace OpenNest.Controls
         public DimensionCheckResult DimensionFindings { get; set; } = DimensionCheckResult.None;
 
         private HashSet<Guid> startIds;
+        private HashSet<Guid> startExcluded = new();
         private List<(Vector, Vector, BendDirection, double?, double?)> startBends;
         private double startFactor = 1;
 
@@ -115,6 +126,7 @@ namespace OpenNest.Controls
         public void StartPart()
         {
             startIds = Entities.Select(entity => entity.Id).ToHashSet();
+            startExcluded = ExcludedEntityIds.ToHashSet();
             startBends = BendSettings();
             startFactor = TotalFactor;
         }
@@ -129,8 +141,9 @@ namespace OpenNest.Controls
             || System.Math.Abs(TotalFactor / startFactor - 1) > 1e-9
             || LabelBox != null
             || Breakoffs.Count + TabbedCutouts.Count + Dimensions.Count > 0
-            || EntityRoles.Count + ExcludedEntityIds.Count > 0
-            || SuppressedEntityIds is { Count: > 0 }
+            || EntityRoles.Count > 0
+            || !startExcluded.SetEquals(ExcludedEntityIds)
+            || SuppressedEntityIds?.IsSubsetOf(startExcluded) == false
             || !startIds.SetEquals(Entities.Select(entity => entity.Id))
             || !startBends.SequenceEqual(BendSettings());
 

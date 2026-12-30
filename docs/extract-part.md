@@ -93,7 +93,7 @@ the block inserts not yet brought in, one list an insert.
   keeps one of the arcs of a layer and color that are the same from end to end
   (`GeometryOptimizer.RemoveRepeatedArcs`), after ids are given so the rest keep theirs: with both
   in it, an outline did not close and the part could not be picked. The chamfer's inner line is
-  inside the view and is kept, so it has to be excluded by hand.
+  inside the view, and is [left out](#lines-inside-that-close-nothing) unless it closes.
   A circle of no size, left where a sketch had a point, is dropped too: it would only pierce.
 - **Where an outline runs.** Lines are joined end to end in the order of the file. Where others
   are joined to an outline, such as the inner line of a chamfer and its miters, that can end up on
@@ -175,6 +175,59 @@ made again.
   and entities all count; edits on the **Program** tab do too.
 - The parts **Separate** makes share their source and open on **Part**. Split pieces and drawings
   opened from a nest have no source and no **Drawing** tab.
+
+### Lines inside that close nothing
+
+Fold lines, hidden edges, crosses and a chamfer's inner line are inside the view, on layers that
+cut. Cut with the part they leave its outline open, and Plan Cutting refuses it. `OpenLines` (Core)
+finds them (`PickedGeometry.OpenLines`), and **Use This Part** puts them on the part excluded:
+gray, with how many under the drawing list, and **Include** brings one back. They are gray on
+**Drawing** too, and the hint there counts them. The item remembers them in `LeftOutIds`; leaving
+them out does not count as a change to the part.
+
+A hole lost is worse than a line too many, which only leaves the part refused as before. So lines
+that are joined to each other are left out together or not at all, and all stay when some of them:
+
+- close, also where one ends along another, or where lines that stay clear of the outline cross,
+  and on the outline too;
+- go from the outline and back to it some way around, straight across being less than 0.95 of
+  the way: a notch whose edge is drawn on through it;
+- nearly close: ends within 2% of the shorter line of each other count as joined, and what is left
+  of an opening without one side comes back to nearer its start than 0.68 of the way it went. A
+  right angle does not.
+
+Nothing at all is left out when something that closes takes up more than a third of the part both
+ways. It can be a real opening, but also a chamfer's inner line or the fold lines around a pan's
+base, which would be cut as a hole the size of the part. Any other open line shows that by leaving
+the part refused. Nor is anything left out of more than 3,000 lines, or when those clear of the
+outline have more than 20,000 crossings, which would take from seconds to minutes.
+
+These tell a line from an opening:
+
+- Fold lines run from edge to edge and can cross into a rectangle. What closes only by such
+  crossings with lines that end on the outline is no opening. Neither is a loop of lines with every
+  corner on the outline, which would cut the part in pieces: a pan's fold lines meet at its corner
+  notches.
+- A chamfer's inner line with a gap runs beside the outline: along 80% of the part both ways, as
+  far from it all along (within a tenth) and no further than 3% of the part's smaller side. All
+  arcs, it is the bore of a thin ring.
+- Part of a circle around the middle of a hole, up to 1.4 times its size or down to that much
+  smaller, is its thread.
+
+Lines a bend was read from are not cut anyway and are not counted, and break cuts are open on
+purpose.
+
+Known limits:
+
+- A real slit, cut in from an edge or alone, is left out until it is included, and so are the cuts
+  between parts on a drawing of a sheet to shear.
+- So is an opening drawn with larger defects, such as every corner missing or both ends of a slot,
+  a notch so long and shallow that it looks like a chamfer's line, one with a fold line joined to
+  its corner, and the opening of a thin frame of straight sides when it has a gap.
+- A closed inner line is cut as an opening when no other line inside is open, as is one that takes
+  up less than a third of the part, such as the outer circle of a countersink.
+- A drawing whose view is the whole file opens on **Part** with all its lines, unless **Use This
+  Part** is clicked.
 
 ### Block inserts drawn over the part
 
