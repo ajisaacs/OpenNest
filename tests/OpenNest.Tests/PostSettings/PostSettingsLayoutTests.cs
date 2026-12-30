@@ -71,6 +71,24 @@ public class PostSettingsLayoutTests
     }
 
     [Fact]
+    public void CIFiberConfig_DescribesWhatTheMachinesMacrosDo()
+    {
+        var fields = PostSettingsLayout.TryBuild(typeof(CIFiberPostConfig))
+            .SelectMany(s => s.Fields)
+            .ToDictionary(f => f.Name);
+
+        // L0 readies the next cut; the pierce is in the condition macros.
+        Assert.Equal("Cut setup (L0)", fields["LayerCancel"].Label);
+        // A blank head raise leaves the rapid to the lift at the end of the cut before it.
+        Assert.Contains("lifts the head", fields["HeadRaiseCode"].Description);
+        Assert.DoesNotContain("refused", fields["HeadRaiseCode"].Description);
+        Assert.Contains("0 as metric", fields["MetricUnitCode"].Description);
+        Assert.Contains("swaps the pallets", fields["ProgramEndMacro"].Description);
+        Assert.All(new[] { "MSN", "MS ", "SSN", "AL " },
+            code => Assert.Contains(code, fields["MaterialCodes"].Description));
+    }
+
+    [Fact]
     public void CincinnatiConfig_BuildsOrderedSections_CoveringEveryEditableProperty()
     {
         var sections = PostSettingsLayout.TryBuild(typeof(CincinnatiPostConfig));

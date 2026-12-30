@@ -75,11 +75,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public int InchUnitCode { get; set; } = 1;
 
         /// <summary>
-        /// Value for V.E.UNIT when the nest is in millimeters. The TF5200
-        /// metric unit code is unconfirmed; adjust if the controller rejects 0.
+        /// Value for V.E.UNIT when the nest is in millimeters. The machine's macros read 0 as
+        /// metric (G71) and 1 as inches.
         /// </summary>
         [DisplayName("Unit code (millimeters)")]
-        [Description("V.E.UNIT value written for millimeter nests. Unconfirmed on the controller.")]
+        [Description(
+            "V.E.UNIT value written for millimeter nests. The machine's macros read 0 as metric. "
+                + "No metric program has been run yet."
+        )]
         [PostSetting(OutputSection, 2, Minimum = 0, Maximum = 99)]
         public int MetricUnitCode { get; set; } = 0;
 
@@ -249,10 +252,10 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// called before the rapid to it and once more before the end macro. The pierce itself is in
         /// the condition macro.
         /// </summary>
-        [DisplayName("Pierce (L0)")]
+        [DisplayName("Cut setup (L0)")]
         [Description(
-            "Gets the next pierce ready (heights, focus, head lift). The pierce itself is in the condition macro. Called before "
-                + "the rapid to each through-cut and before the end macro."
+            "Gets the next cut ready (pierce heights, focus, head lift). The pierce itself is in L2, L3 "
+                + "and L4. Called before the rapid to each through-cut and before the end macro."
         )]
         [PostSetting(MacrosSection, 0)]
         public string LayerCancel { get; set; } = "L0";
@@ -306,7 +309,10 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>External program called after the last sheet.</summary>
         [DisplayName("End macro")]
-        [Description("Program called after the last sheet (L name).")]
+        [Description(
+            "Program called after the last sheet (L name). It raises the head, and swaps the pallets "
+                + "when the control's pallet swap option is on and the waiting pallet is marked ready."
+        )]
         [PostSetting(MacrosSection, 6)]
         public string ProgramEndMacro { get; set; } = "PROGRAMEND.NC";
 
@@ -359,9 +365,10 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         [DisplayName("Material codes")]
         [Description(
             "Material name (not case-sensitive) and the code written to V.E.MATERIAL. For a material cut with more than one "
-                + "assist gas, add a row per gas with the gas after a comma (\"Mild Steel, Air\"); the gas comes from the "
+                + "assist gas, add a row per gas with the gas after a comma (\"Mild Steel, O2\"); the gas comes from the "
                 + "nest, else from the thickness in Machine Configuration. A row without a gas is used for any gas that has "
-                + "no row of its own."
+                + "no row of its own. The control's library has MSN (mild steel, nitrogen), MS (mild steel, oxygen), "
+                + "SSN (stainless, nitrogen) and AL (aluminum, nitrogen)."
         )]
         [PostSetting(MaterialSection, 0, KeyHeader = "Material name", ValueHeader = "Machine code")]
         public Dictionary<string, string> MaterialCodes
