@@ -64,7 +64,7 @@ public static class ReportPdf
     /// A card ends with its "Plates" line, or its last weight line in a report with one plate or
     /// none; header, footer and the weight note are excluded.
     /// </summary>
-    /// <param name="cardsPerRow">Two with up to six drawings that fit the first page.</param>
+    /// <param name="cardsPerRow">Two with up to six drawings, where that adds no page.</param>
     public static List<string> PartCards(string path, int cardsPerRow = 4)
     {
         var cardWidth = CardWidth(cardsPerRow);

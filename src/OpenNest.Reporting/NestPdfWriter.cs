@@ -264,8 +264,9 @@ public static class NestPdfWriter
     }
 
     /// <summary>
-    /// The summary's card size: larger for a few drawings, whose first page would be mostly
-    /// blank, with the tallest pictures that keep the whole summary on that page.
+    /// The summary's card size: larger for a few drawings, whose page would be mostly blank,
+    /// with the tallest pictures that need no more pages than the standard cards. A long plates
+    /// table can push the cards to a later page; they then fill the room there.
     /// </summary>
     private static CardLayout CardsFor(NestReportSnapshot snapshot)
     {
@@ -277,23 +278,24 @@ public static class NestPdfWriter
         foreach (var drawing in snapshot.Drawings)
             CardName(drawing, CardLayout.Standard);
 
+        var pages = SummaryPages(snapshot, CardLayout.Standard);
         var tallest = snapshot.Drawings.Length <= 2 ? 200 : 120;
         for (double height = tallest; height >= leastHeight; height -= step)
         {
             var larger = new CardLayout(2, height);
-            if (SummaryFitsOnePage(snapshot, larger))
+            if (SummaryPages(snapshot, larger) <= pages)
                 return larger;
         }
         return CardLayout.Standard;
     }
 
-    private static bool SummaryFitsOnePage(NestReportSnapshot snapshot, CardLayout cards)
+    private static int SummaryPages(NestReportSnapshot snapshot, CardLayout cards)
     {
         var document = CreateDocument(snapshot);
         AddSummary(document, snapshot, cards);
         var renderer = new DocumentRenderer(document);
         renderer.PrepareDocument();
-        return renderer.FormattedDocument.PageCount == 1;
+        return renderer.FormattedDocument.PageCount;
     }
 
     /// <summary>

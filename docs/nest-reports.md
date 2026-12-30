@@ -214,9 +214,11 @@ under the last row on a page.
 A report with up to six drawings has larger cards, two to a row, so small
 differences between parts show: thumbnails up to 200 pt tall for one or two
 drawings and up to 120 pt for three to six. A row's thumbnails are only as tall
-as its parts need at the card's width, never under 50 pt. Where the summary would
-run past its first page, that limit drops in 10 pt steps to 60 pt; if it still does
-not fit, the report keeps the standard cards.
+as its parts need at the card's width, never under 50 pt. The larger cards never
+add a page: where the summary would run longer than with the standard cards, that
+limit drops in 10 pt steps to 60 pt, and if that is not enough the report keeps the
+standard cards. A plates table long enough to push the cards to a later page gives
+them that page's room, so they are large there again.
 
 The summary and every plate page open with a bordered, shaded band holding the
 material and thickness in larger bold type, so neither is mistaken for another

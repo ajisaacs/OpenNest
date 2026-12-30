@@ -163,14 +163,19 @@ public sealed class NestPdfLayoutTests : IDisposable
         Assert.Equal(265, Height(80));
     }
 
-    [SkippableFact]
-    public void Write_LongNamesAndNotesWrapWithoutLosingTextOrOverflowingColumns()
+    [SkippableTheory]
+    [InlineData(0, 2)]
+    [InlineData(3, 4)] // Seven drawings have the standard, narrower cards.
+    public void Write_LongNamesAndNotesWrapWithoutLosingTextOrOverflowingColumns(int moreDrawings,
+        int cardsPerRow)
     {
         var nest = NestReportTestData.CreateMultiPlateNest();
         var longName = "PN-" + string.Concat(Enumerable.Repeat("ABCDEFGHIJ", 7)) + " revision C with long description";
         nest.Plates[0].Parts[2].BaseDrawing.Name = longName;
         nest.Notes = string.Join(" ", Enumerable.Range(0, 900).Select(i => $"note{i}"));
         nest.Customer = "Customer " + string.Concat(Enumerable.Repeat("X", 120));
+        for (var i = 0; i < moreDrawings; i++)
+            nest.Drawings.Add(NestReportTestData.Rectangle($"More{i}", 2, 2));
         var path = Write(nest);
         var pages = ReportPdf.Pages(path);
 
@@ -180,14 +185,15 @@ public sealed class NestPdfLayoutTests : IDisposable
         Assert.Contains(string.Concat(Enumerable.Repeat("X", 120)), Regex.Replace(all, @"\s+", ""));
         // The long drawing name wraps inside its card (words past the card edge are not
         // collected) and inside its plate-table column.
-        var card = ReportPdf.PartCards(path)[1].Split('\n');
+        var card = ReportPdf.PartCards(path, cardsPerRow)[1].Split('\n');
         var nested = Array.IndexOf(card, "Nested 3 / 1");
         Assert.True(nested > 1, "the long name should need several card lines");
         Assert.Equal("2" + longName.Replace(" ", ""), string.Concat(card[..nested]).Replace(" ", ""));
         // The other cards in the row leave the same room, so their details stay level.
         var labels = ReportPdf.Words(path, Array.FindIndex(pages, page => page.Contains("EXTRA 2")) + 1)
-            .Where(word => word.Text == "Nested").ToList();
-        Assert.Equal(4, labels.Count);
+            .Where(word => word.Text == "Nested")
+            .OrderBy(word => word.Top).Take(cardsPerRow).ToList();
+        Assert.Equal(cardsPerRow, labels.Count);
         Assert.All(labels, label => Assert.Equal(labels[0].Top, label.Top, 1));
         var platePage = Array.FindIndex(pages, page => page.Contains("Plate 1 of 4"));
         Assert.Equal(longName.Replace(" ", ""), ColumnText(path, platePage + 1, "Drawing", "Parts", "2"));
@@ -262,6 +268,24 @@ public sealed class NestPdfLayoutTests : IDisposable
         AssertCards(path, 2, 2, 90);
     }
 
+    [SkippableTheory]
+    [InlineData(2, 20, 1, 200)] // Room for the tallest pictures below the plates table.
+    [InlineData(2, 28, 1, 80)] // Less room: shorter pictures, still on the first page.
+    [InlineData(2, 50, 2, 200)] // No room: the cards move to the next page and fill it.
+    [InlineData(6, 40, 2, 120)]
+    public void Write_CardsUseTheRoomALongPlatesTableLeaves(int drawings, int plates, int page,
+        double pictureHeight)
+    {
+        var nest = CardNest(drawings, 10, 10);
+        while (nest.Plates.Count < plates)
+            nest.Plates.Add(CopyOf(nest.Plates[0]));
+        var path = Write(nest);
+
+        Assert.Equal(page + plates, ReportPdf.Pages(path).Length);
+        Assert.Equal(drawings, ReportPdf.PartCards(path, 2).Count);
+        AssertCards(path, 2, 2, pictureHeight, page);
+    }
+
     private static Plate CopyOf(Plate source)
     {
         var plate = new Plate(source.Size) { Quantity = 1 };
@@ -305,9 +329,9 @@ public sealed class NestPdfLayoutTests : IDisposable
 
     /// <summary>The first row's cards sit on their grid, picture between name and counts.</summary>
     private static void AssertCards(string path, int inFirstRow, int cardsPerRow,
-        double pictureHeight)
+        double pictureHeight, int page = 1)
     {
-        var words = ReportPdf.Words(path, 1);
+        var words = ReportPdf.Words(path, page);
         for (var column = 0; column < inFirstRow; column++)
         {
             var pitch = ReportPdf.CardWidth(cardsPerRow) + ReportPdf.CardGap;
