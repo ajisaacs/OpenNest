@@ -162,17 +162,39 @@ namespace OpenNest.Geometry
         private const double Straight = 0.01;
 
         // Where a chamfer's inner line ends on the sides and the edge beyond it is open or gone,
-        // both sides lead on past that line, the same way.
+        // both sides lead on past that line, the same way. Miters inside do too, at a corner that
+        // goes in and the next that goes out, but they halve their corners.
         private static bool IsCutShort(List<Step> loop, List<List<Edge>> loose)
         {
             var at = EdgesAt(loose.SelectMany(chain => chain));
+            var found = ToShape(loop, copy: true).ToPolygon();
+            var before = loop.ToDictionary(step => step.To, step => StartOf(step));
+            var after = loop.ToDictionary(step => step.From, step => StartOf(step.Back));
             return loop.Exists(step => Leading(step.From)
-                .Any(one => Leading(step.To).Any(other => IsSameWay(one, other))));
+                .Any(one => Leading(step.To).Any(other =>
+                    !(IsMiter(one) && IsMiter(other)) && IsSameWay(WayOf(one), WayOf(other)))));
 
-            IEnumerable<Vector> Leading(int corner) =>
+            static Vector WayOf(Step step) => StartOf(step.Back) - StartOf(step);
+
+            IEnumerable<Step> Leading(int corner) =>
                 (at.GetValueOrDefault(corner) ?? [])
-                    .Select(edge => new Step(edge, edge.From == corner))
-                    .Select(step => StartOf(step.Back) - StartOf(step));
+                    .Select(edge => new Step(edge, edge.From == corner));
+
+            bool IsMiter(Step step)
+            {
+                var (at, to) = (StartOf(step), StartOf(step.Back));
+                return found.ContainsPoint(Pieces.MiddleOf(step.Edge.Entity))
+                    && System.Math.Abs(
+                        CosAt(at, to, before[step.From]) - CosAt(at, to, after[step.From]))
+                        <= Straight;
+            }
+
+            static double CosAt(Vector at, Vector a, Vector b)
+            {
+                var (one, other) = (a - at, b - at);
+                return (one.X * other.X + one.Y * other.Y)
+                    / (at.DistanceTo(a) * at.DistanceTo(b));
+            }
 
             static bool IsSameWay(Vector a, Vector b) =>
                 a.X * b.X + a.Y * b.Y > 0

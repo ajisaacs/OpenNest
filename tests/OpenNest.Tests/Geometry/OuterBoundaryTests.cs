@@ -76,6 +76,18 @@ public class OuterBoundaryTests
         Assert.True(right > Orders / 10, $"right in {right} of {Orders} orders");
     }
 
+    private static void AssertFoundOnlyAsBefore(List<Entity> drawn)
+    {
+        for (var seed = 0; seed < Orders; seed++)
+        {
+            var copy = drawn.Select(e => e.Clone()).ToArray();
+            new Random(seed).Shuffle(copy);
+            var before = AreasOf(ShapeBuilder.GetShapes(copy.Select(e => e.Clone())));
+
+            Assert.Equal(before, AreasOf(OuterBoundary.Find(copy)));
+        }
+    }
+
     private static List<double> AreasOf(IEnumerable<Shape> shapes) =>
         shapes.Where(shape => shape.IsClosed())
             .Select(shape => System.Math.Round(shape.Area(), 2)).Order().ToList();
@@ -340,6 +352,61 @@ public class OuterBoundaryTests
         Assert.Null(Record.Exception(() => OuterBoundary.Find(drawn)));
         drawn.Reverse();
         Assert.Null(Record.Exception(() => OuterBoundary.Find(drawn)));
+    }
+
+    // At a corner that goes in and the next that goes out, they lead the same way, but inside.
+    [Fact]
+    public void MitersThatMissTheChamferLineOfATee_ChangeNothing()
+    {
+        (double X, double Y)[] tee =
+            [(8, 0), (12, 0), (12, 8), (20, 8), (20, 12), (0, 12), (0, 8), (8, 8)];
+        (double X, double Y)[] inner =
+        [
+            (8.125, 0.125), (11.875, 0.125), (11.875, 8.125), (19.875, 8.125),
+            (19.875, 11.875), (0.125, 11.875), (0.125, 8.125), (8.125, 8.125),
+        ];
+        var miters = tee.Zip(inner, (a, b) =>
+            Path(a, (a.X + 0.99 * (b.X - a.X), a.Y + 0.99 * (b.Y - a.Y)))).ToArray();
+
+        Assert.Equal(
+            112,
+            Areas([Path([.. tee, tee[0]]), Path([.. inner, inner[0]]), .. miters])[0],
+            6);
+    }
+
+    // At an inside corner the chamfer's line that leads on past it runs inside, as a miter does.
+    // Where the end is at 30 degrees, it halves the corner like one as well.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(30)]
+    public void ATeeWithoutTheEndOfItsStem_IsFoundOnlyAsBefore(double slope)
+    {
+        var (rise, up) = (Sin(slope) / Sin(90 - slope), 0.25 / Sin(90 - slope));
+        var (left, right) = ((6.25, 0.25 * rise + up), (13.75, 7.75 * rise + up));
+        List<Entity> tee =
+        [
+            .. Path((6, 0), (6, 12), (0, 12), (0, 18), (20, 18), (20, 12), (14, 12),
+                (14, 8 * rise)),
+            .. Path((6.25, 12), left, right, (13.75, 12)),
+            .. Path((6, 0), left), .. Path((14, 8 * rise), right),
+        ];
+        AssertFoundOnlyAsBefore(tee);
+    }
+
+    // Outside of what is found they are what is left of the edge, though they halve its corners.
+    [Fact]
+    public void MitersOfATeeWithoutItsEdge_AreFoundOnlyAsBefore()
+    {
+        var line = Path((8.125, 0.125), (11.875, 0.125), (11.875, 8.125), (19.875, 8.125),
+            (19.875, 11.875), (0.125, 11.875), (0.125, 8.125), (8.125, 8.125), (8.125, 0.125));
+        List<Entity> tee =
+        [
+            .. line, .. Path((8, 0), (8.125, 0.125)), .. Path((12, 0), (11.875, 0.125)),
+            .. Path((12, 8), (11.875, 8.125)), .. Path((20, 8), (19.875, 8.125)),
+            .. Path((20, 12), (19.875, 11.875)), .. Path((0, 12), (0.125, 11.875)),
+            .. Path((0, 8), (0.125, 8.125)), .. Path((8, 8), (8.125, 8.125)),
+        ];
+        AssertFoundOnlyAsBefore(tee);
     }
 
     // A block insert turns its arcs past a full turn.
