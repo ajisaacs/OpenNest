@@ -70,6 +70,12 @@ public sealed record ReportPlate(int Number, ReportBounds Bounds, int Copies, do
     /// </summary>
     public double? Weight { get; init; }
 
+    /// <summary>
+    /// Which way up a tread plate sheet lies (<c>TreadPlate.LabelFor</c>); null when there is
+    /// nothing to say.
+    /// </summary>
+    public string? Tread { get; init; }
+
     /// <summary>Clamps on this sheet, active and removed; display only, never material.</summary>
     public ImmutableArray<ReportClamp> Clamps { get; init; } = ImmutableArray<ReportClamp>.Empty;
 }

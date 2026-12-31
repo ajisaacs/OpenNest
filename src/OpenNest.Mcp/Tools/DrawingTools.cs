@@ -29,8 +29,8 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "update_drawing", Title = "Update Session Drawing", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
-            "Change a drawing's rules in the session's nest: required quantity, priority, cut first, common lines, formed, tread side, name, "
-                + "customer and rotation limits. Omitted fields keep their value; with none given it only shows them. The nesting tools "
+            "Change a drawing's rules in the session's nest: required quantity, priority, cut first, common lines, formed, "
+                + "tread side, name, customer and rotation limits. Omitted fields keep their value; with none given it only shows them. The nesting tools "
                 + "obey the limits; parts already placed stay as they lie and are counted when outside new limits. Lists each change, "
                 + "old -> new. The drawing library is not changed (update_library_drawing does that)."
         )]

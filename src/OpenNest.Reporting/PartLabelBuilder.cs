@@ -143,6 +143,9 @@ public sealed record PartLabel(string PartName, string Customer, int PlateNumber
     /// (library labels); null uses the snapshot's <see cref="PartLabelSnapshot.Material"/>.
     /// </summary>
     public string? Material { get; init; }
+
+    /// <summary>"TREAD UP" or "TREAD DOWN" for a tread plate part whose side is set; otherwise empty.</summary>
+    public string Tread { get; init; } = "";
 }
 
 /// <summary>
@@ -362,6 +365,7 @@ public static class PartLabelBuilder
                 BoxCount = entry.BoxCount,
                 NoWeight = entry.Split?.NoWeight ?? false,
                 OverLimit = entry.Split?.OverLimit ?? false,
+                Tread = Tread(nest.Material, drawing),
             };
             for (var labelCopy = 0; labelCopy < options.CopiesPerPart; labelCopy++)
                 labels.Add(label);
@@ -607,6 +611,10 @@ public static class PartLabelBuilder
             count--;
         return count;
     }
+
+    /// <summary>The label's tread side; a side not set says nothing to someone holding the part.</summary>
+    internal static string Tread(Material? material, Drawing drawing) =>
+        drawing.TreadSide == TreadSide.NotSet ? "" : TreadPlate.LabelFor(material, drawing) ?? "";
 
     /// <summary>"16 ga (0.0598") Steel A36": the thickness, then the material.</summary>
     internal static string MaterialText(Nest nest, string thicknessName) =>

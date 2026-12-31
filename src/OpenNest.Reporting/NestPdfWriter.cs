@@ -532,7 +532,7 @@ public static class NestPdfWriter
         title.Format.Font.Size = 13;
         title.Format.Font.Bold = true;
         title.Format.SpaceAfter = Unit.FromPoint(3);
-        AddStock(section, snapshot, LandscapeWidth);
+        AddStock(section, snapshot, LandscapeWidth, plate.Tread);
 
         // Part spacing sits away from the thickness band: it was read as the thickness.
         var info = AddTable(section, 100, 260, 90, 270);
@@ -1095,32 +1095,37 @@ public static class NestPdfWriter
 
     /// <summary>
     /// The material and thickness in a bordered, shaded band across the page, in a larger bold
-    /// font than the other facts, so neither is mistaken for another number on the page.
+    /// font than the other facts, so neither is mistaken for another number on the page. A tread
+    /// plate's side, when given, has a cell of its own beside them.
     /// </summary>
-    private static void AddStock(Section section, NestReportSnapshot snapshot, double width)
+    private static void AddStock(Section section, NestReportSnapshot snapshot, double width, string? tread = null)
     {
-        var table = AddTable(section, width / 2, width / 2);
+        var table = tread == null
+            ? AddTable(section, width / 2, width / 2)
+            : AddTable(section, width / 3, width / 3, width / 3);
         table.Borders.Width = 1;
         table.Borders.Color = Colors.Black;
         table.TopPadding = table.BottomPadding = Unit.FromPoint(3);
         var row = table.AddRow();
         row.VerticalAlignment = VerticalAlignment.Center;
         row.Shading.Color = new Color(Fill.R, Fill.G, Fill.B);
-        AddStockCell(table, row, 0, "Material", Material(snapshot));
-        AddStockCell(table, row, 1, "Thickness", Thickness(snapshot));
+        AddStockCell(table, row, 0, $"Material: {Material(snapshot)}", "Material");
+        AddStockCell(table, row, 1, $"Thickness: {Thickness(snapshot)}", "Thickness");
+        if (tread != null)
+            AddStockCell(table, row, 2, tread, "Tread side");
         var gap = section.AddParagraph();
         gap.Format.Font.Size = 1;
         gap.Format.SpaceAfter = Unit.FromPoint(4);
     }
 
-    private static void AddStockCell(Table table, Row row, int index, string key, string value)
+    private static void AddStockCell(Table table, Row row, int index, string text, string field)
     {
         var width = table.Columns[index].Width.Point - table.LeftPadding.Point - table.RightPadding.Point;
         var paragraph = row.Cells[index].AddParagraph();
         paragraph.Format.Font.Size = StockFontSize;
         paragraph.Format.Font.Bold = true;
         var font = new XFont(ReportFonts.Family, StockFontSize, XFontStyleEx.Bold);
-        AddLines(paragraph, ReportText.Cell($"{key}: {value}", font, width, $"{key} field"));
+        AddLines(paragraph, ReportText.Cell(text, font, width, $"{field} field"));
     }
 
     private static void AddLines(Paragraph paragraph, IReadOnlyList<string> lines)

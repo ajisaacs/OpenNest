@@ -41,6 +41,12 @@ public sealed record PrintoutPart(string Name, string Customer, double Width, do
 
     /// <summary>True when the part is cut bottom side up (<c>Drawing.IsFlipped</c>).</summary>
     public bool Flipped { get; init; }
+
+    /// <summary>
+    /// Which side the tread is on, or that it is not set (<c>TreadPlate.LabelFor</c>); null when
+    /// there is nothing to say.
+    /// </summary>
+    public string? Tread { get; init; }
 }
 
 /// <summary>
@@ -159,8 +165,12 @@ public static class PartPrintoutBuilder
             Marks = NestReportGeometry.CaptureMarks(drawing.Program!, new Vector(), context),
             Formed = drawing.IsFormed,
             Flipped = drawing.IsFlipped,
+            Tread = TreadPlate.LabelFor(NestMaterial(nest, drawing), drawing),
         };
     }
+
+    private static Material? NestMaterial(Nest nest, Drawing drawing) =>
+        string.IsNullOrWhiteSpace($"{nest.Material?.Name}{nest.Material?.Grade}") ? drawing.Material : nest.Material;
 
     /// <summary>
     /// The drawing's bends mapped into its program frame (<c>Drawing.BendsInProgramFrame</c>), so

@@ -141,7 +141,10 @@ public static class PartLabelWriter
         var width = metrics.TextWidth;
         var who = string.Join(" · ", new[] { label.Customer, snapshot.JobNumber }.Where(text => text.Length > 0));
         var hasBarcode = !label.Barcode.IsDefaultOrEmpty;
-        var material = label.Material ?? snapshot.Material;
+        var stock = label.Material ?? snapshot.Material;
+        // The tread side leads the material, in black where the material alone is gray.
+        var material = string.Join(" · ", new[] { label.Tread, stock }.Where(text => text.Length > 0));
+        var materialBrush = label.Tread.Length > 0 ? XBrushes.Black : new XSolidBrush(Muted);
         var small = metrics.SmallHeight;
         // A small box label gives up some barcode height for its quantity line.
         var barcodeHeight = box ? metrics.BarcodeHeight - small - 1 : metrics.BarcodeHeight;
@@ -201,7 +204,7 @@ public static class PartLabelWriter
             else
                 Line(gfx, count, true, 10, 6, width, x, ref y, small + 1, XBrushes.Black);
             if (material.Length > 0)
-                Line(gfx, material, false, 9, 6, width, x, ref y, small, new XSolidBrush(Muted));
+                Line(gfx, material, label.Tread.Length > 0, 9, 6, width, x, ref y, small, materialBrush);
             if (hasBarcode)
             {
                 var bottom = metrics.Height - metrics.PaddingY;
@@ -231,7 +234,7 @@ public static class PartLabelWriter
         Line(gfx, box ? where : string.Join(" · ", new[] { where, count }.Where(text => text.Length > 0)), false, 8, 5.5,
             width, x, ref y, small, XBrushes.Black);
         if (material.Length > 0)
-            Line(gfx, material, false, 8, 5.5, width, x, ref y, small, new XSolidBrush(Muted));
+            Line(gfx, material, label.Tread.Length > 0, 8, 5.5, width, x, ref y, small, materialBrush);
     }
 
     /// <summary>A box label's count: "Qty 40", or split by weight "1 of 3 · Qty 40".</summary>

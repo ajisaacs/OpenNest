@@ -215,6 +215,11 @@ namespace OpenNest.Controls
         internal Func<Nest> ClampNest { get; set; }
 
         /// <summary>
+        /// The material the plate is cut from, for the tread side tag; null shows no tag.
+        /// </summary>
+        internal Func<Material> SheetMaterial { get; set; }
+
+        /// <summary>
         /// Plate &gt; Arrange &gt; Join Common Line for the selected parts, offered on the part
         /// right-click menu; null leaves it off the menu. The host supplies the kerf.
         /// </summary>
@@ -1061,6 +1066,9 @@ namespace OpenNest.Controls
                 GrainIndicator.Draw(e.Graphics, GrainIndicator.Bounds(this, DisplayPlate),
                     DisplayPlate.GrainAngle, grainIndicatorHot, enabled: CanTurnGrain);
             }
+            if (DisplayPlate != null
+                && TreadPlate.LabelFor(SheetMaterial?.Invoke(), DisplayPlate) is { } tread)
+                TreadSideTag.Draw(e.Graphics, this, DisplayPlate, tread);
 
             base.OnPaint(e);
 
@@ -1140,6 +1148,7 @@ namespace OpenNest.Controls
                 CanEditClamps = null;
                 ReadOnlyCheck = null;
                 ClampNest = null;
+                SheetMaterial = null;
                 JoinCommonLineCommand = null;
                 RemoveCommonLineCommand = null;
                 overlapOverlay?.Dispose();

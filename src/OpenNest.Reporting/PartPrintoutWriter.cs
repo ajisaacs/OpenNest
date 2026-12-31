@@ -123,10 +123,18 @@ public static class PartPrintoutWriter
             DrawNote(gfx, "Goes to forming.", FormingDetail(part, units), note);
             drawingBottom = note.Top - 8;
         }
-        if (part.Flipped)
+        // The tread already says which way up; "bottom side up" beside it could read as the opposite.
+        var treadSaysWhichWayUp = part.Tread != null && part.Tread != TreadPlate.Label(TreadSide.NotSet);
+        if (part.Flipped && !treadSaysWhichWayUp)
         {
             var note = new XRect(Margin, drawingBottom - NoteHeight, ContentWidth, NoteHeight);
             DrawNote(gfx, FlippedLead, FlippedDetail, note);
+            drawingBottom = note.Top - 8;
+        }
+        if (part.Tread is { } tread)
+        {
+            var note = new XRect(Margin, drawingBottom - NoteHeight, ContentWidth, NoteHeight);
+            DrawNote(gfx, tread, TreadDetail(part), note);
             drawingBottom = note.Top - 8;
         }
         var drawing = new XRect(Margin, y, ContentWidth, drawingBottom - y);
@@ -325,6 +333,15 @@ public static class PartPrintoutWriter
     internal const string FlippedLead = "Cut bottom side up.";
     internal const string FlippedDetail =
         "Shown as it is cut; bend directions are as seen from this side.";
+
+    internal const string TreadFlippedDetail = "Turned over from its file, and shown as it is cut.";
+
+    private static string TreadDetail(PrintoutPart part)
+    {
+        if (part.Tread == TreadPlate.Label(TreadSide.NotSet))
+            return "Find out which side the tread is on before cutting.";
+        return part.Flipped ? TreadFlippedDetail : "Lay the sheet this way; the part is shown as it is cut.";
+    }
 
     /// <summary>A shaded band across the page: a bold lead, then any detail.</summary>
     private static void DrawNote(XGraphics gfx, string lead, string detail, XRect note)
