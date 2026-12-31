@@ -382,6 +382,14 @@ namespace OpenNest.Controls
             }
         }
 
+        // An excluded line is still drawn, gray, and can be a bend: Use This Part leaves bend
+        // lines out of the cut when import did not know them. One already a bend is taken.
+        private bool CanBeBendLine(Entity entity) =>
+            entity.IsVisible
+            || (IsExcluded(entity)
+                && entity.Layer.IsVisible
+                && !Bends.Exists(bend => bend.SourceEntity == entity));
+
         private Line HitTestLine(Point controlPoint)
         {
             var worldPoint = PointControlToWorld(controlPoint);
@@ -391,7 +399,7 @@ namespace OpenNest.Controls
 
             foreach (var entity in Entities)
             {
-                if (entity.Type != EntityType.Line || !entity.IsVisible)
+                if (entity.Type != EntityType.Line || !CanBeBendLine(entity))
                     continue;
 
                 var line = (Line)entity;

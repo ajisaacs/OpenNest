@@ -74,10 +74,14 @@ namespace OpenNest.Controls
         /// </summary>
         public HashSet<Guid> LeftOutIds { get; set; } = new();
 
-        /// <summary>How many of <see cref="LeftOutIds"/> are still excluded.</summary>
+        /// <summary>
+        /// How many of <see cref="LeftOutIds"/> are still excluded and not made bend lines.
+        /// </summary>
         public int LeftOutCount =>
             Entities.Count(entity =>
-                LeftOutIds.Contains(entity.Id) && ExcludedEntityIds.Contains(entity.Id));
+                LeftOutIds.Contains(entity.Id)
+                && ExcludedEntityIds.Contains(entity.Id)
+                && !Bends.Exists(bend => bend.SourceEntity == entity));
 
         /// <summary>Role overrides by entity ID; entities not listed keep their layer's role.</summary>
         public Dictionary<Guid, Converters.EntityRole> EntityRoles { get; set; } = new();

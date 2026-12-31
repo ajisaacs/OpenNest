@@ -445,10 +445,11 @@ namespace OpenNest.Forms
                 return;
 
             var bend = item.Bends[index];
-            if (bend.SourceEntity != null)
-                bend.SourceEntity.IsVisible = true;
+            if (bend.SourceEntity is { } source)
+                source.IsVisible = !item.ExcludedEntityIds.Contains(source.Id);
 
             item.Bends.RemoveAt(index);
+            ShowLeftOut(item);
             UpdateBendEtch(item);
             ShowEntities(item);
             entityView1.Bends = item.Bends;
@@ -649,7 +650,7 @@ namespace OpenNest.Forms
         private void OnLinePicked(object sender, Line line)
         {
             using var dialog = new BendLineDialog();
-            if (dialog.ShowDialog(this) != DialogResult.OK)
+            if (!AskBendSettings(dialog))
                 return;
 
             var item = CurrentItem;
@@ -668,6 +669,7 @@ namespace OpenNest.Forms
 
             line.IsVisible = false;
             item.Bends.Add(bend);
+            ShowLeftOut(item);
             UpdateBendEtch(item);
             ShowEntities(item);
             entityView1.Bends = item.Bends;
@@ -676,6 +678,9 @@ namespace OpenNest.Forms
             RefreshSymmetry();
             entityView1.Invalidate();
         }
+
+        internal virtual bool AskBendSettings(BendLineDialog dialog) =>
+            dialog.ShowDialog(this) == DialogResult.OK;
 
         private void OnPickCanceled(object sender, EventArgs e)
         {

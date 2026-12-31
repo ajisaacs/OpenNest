@@ -502,6 +502,8 @@ public class CadConverterDrawingTabTests
             return Answer;
         }
 
+        internal override bool AskBendSettings(BendLineDialog dialog) => true;
+
         internal override void ReportImportWarnings(string file, IReadOnlyList<string> warnings) =>
             Warnings.AddRange(warnings);
     }
@@ -561,6 +563,47 @@ public class CadConverterDrawingTabTests
         Assert.True(item.IsPartEdited);
         Assert.Single(OutlineGaps.Find(Assert.Single(form.GetDrawings()), Units.Inches));
     });
+
+    // A bend line import did not know is among the lines left out, drawn gray.
+    [Fact]
+    public void ALineLeftOut_CanBeMadeABendLine() => WithInsideLines((form, item, lines) =>
+    {
+        Assert.True(form.UsePart());
+        Application.DoEvents();
+        var line = Assert.IsType<Line>(item.Entities.Single(entity => entity.Id == lines[0].Id));
+        var bends = item.Bends.Count;
+        var view = Field<EntityView>(form, "entityView1");
+        view.IsPickingBendLine = true;
+
+        Click(view, line.MidPoint);
+
+        Assert.Equal(bends + 1, item.Bends.Count);
+        Assert.Same(line, item.Bends[^1].SourceEntity);
+        Assert.False(line.IsVisible);
+        Assert.Equal("1 open line left out", Field<Label>(form, "lblLeftOut").Text);
+        Assert.Empty(OutlineGaps.Find(Assert.Single(form.GetDrawings()), Units.Inches));
+
+        // It is a bend already, so it is not offered again.
+        view.IsPickingBendLine = true;
+        Click(view, line.MidPoint);
+        Assert.Equal(bends + 1, item.Bends.Count);
+
+        // Removing the bend leaves the line out of the cut, as before.
+        typeof(CadConverterForm)
+            .GetMethod("OnBendLineRemoved", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(form, [form, bends]);
+        Assert.False(line.IsVisible);
+        Assert.Equal("2 open lines left out", Field<Label>(form, "lblLeftOut").Text);
+        Assert.Empty(OutlineGaps.Find(Assert.Single(form.GetDrawings()), Units.Inches));
+    });
+
+    private static void Click(EntityView view, Vector at)
+    {
+        var point = System.Drawing.Point.Round(view.PointWorldToControl(at));
+        typeof(EntityView)
+            .GetMethod("OnMouseClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(view, [new MouseEventArgs(MouseButtons.Left, 1, point.X, point.Y, 0)]);
+    }
 
     // All that is on their layer is left out, which must not hide the layer and them with it.
     [Fact]

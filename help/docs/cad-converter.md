@@ -25,8 +25,10 @@ nest: what you see in the preview is what will be cut.
 4. **Bend Lines**, **Breakoffs**, **Tabbed Cutouts** and **Dimensions.** Click **+ Add** to
    add one (**+ Overall** adds the overall dimensions). Expand a section to see what's there;
    select a row to turn on the buttons above it, such as **Edit** and **Remove**. Bend lines are
-   found in the file when it's imported. **Find in new files**, in the **Bend Lines** section,
-   chooses how for files you add from now on; **Auto** suits most files.
+   found in the file when it's imported. On a full SolidWorks drawing, a line needs its bend
+   note beside it, such as *BEND DOWN 90°*, to be found. To add one yourself, click **+ Add** and
+   then the line; a gray line left out of the cut works too. **Find in new files**, in the
+   **Bend Lines** section, chooses how for files you add from now on; **Auto** suits most files.
 5. **Preview.** Scroll to zoom, drag with the middle button to pan, and double-click
    the middle button to fit the drawing. Rulers along the left and bottom edges measure
    in the drawing's units and mark where the pointer is; the grid lines follow the

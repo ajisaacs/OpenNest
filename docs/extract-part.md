@@ -215,7 +215,8 @@ These tell a line from an opening:
   smaller, is its thread.
 
 Lines a bend was read from are not cut anyway and are not counted, and break cuts are open on
-purpose.
+purpose. A bend line import did not know is left out with the rest; **Add Bend Line** takes it
+as it is, gray. It stays excluded under the bend, so removing the bend does not cut it.
 
 Known limits:
 
