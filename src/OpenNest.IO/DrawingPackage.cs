@@ -97,6 +97,9 @@ namespace OpenNest.IO
                             (drawing["source"] as JsonObject)?.Remove("path");
                             // How parts are unloaded is a handling choice, not geometry.
                             drawing.Remove("unload");
+                            // Which side the tread is on changes no cut; it counts on tread plate
+                            // only, where those comparing drawings ask for it themselves.
+                            drawing.Remove("treadSide");
                         }
                         content = root.ToJsonString();
                     }

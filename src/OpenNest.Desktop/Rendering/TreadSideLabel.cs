@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace OpenNest.Desktop.Rendering;
 
 /// <summary>
-/// The plate view's tread side label (<see cref="TreadPlate.LabelFor(Material, Units, Plate)"/>).
+/// The plate view's tread side label (<see cref="TreadPlate.LabelFor(Nest, Plate, System.Func{Drawing, bool})"/>).
 /// Looking for a line of symmetry can take a quarter second on a dense outline, too long for every
 /// repaint, so each drawing's answer is kept until its program changes.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class TreadSideLabel
     public string For(Nest nest, Plate plate) =>
         nest == null || plate == null
             ? null
-            : TreadPlate.LabelFor(nest.Material, plate, drawing => SideMatters(drawing, nest.Units));
+            : TreadPlate.LabelFor(nest, plate, drawing => SideMatters(drawing, nest.Units));
 
     private bool SideMatters(Drawing drawing, Units units)
     {

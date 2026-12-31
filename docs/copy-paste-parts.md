@@ -30,6 +30,7 @@ For each copied drawing, by name in the target nest:
 - **Same drawing** (equal `DrawingPackage.GeometryKey`: geometry and geometry-bound data, not
   name, quantity, color or nesting settings): the nest's drawing is used and its required
   quantity is kept, so pasting the parts of several plates brings the demand over once.
+- **Same drawing, tread on another side**: refused when the nest is [tread plate](tread-plate.md#matching-drawings).
 - **Different drawing with the same name**: the paste is refused; a nest cannot hold two drawings
   with one name. Rename one first.
 

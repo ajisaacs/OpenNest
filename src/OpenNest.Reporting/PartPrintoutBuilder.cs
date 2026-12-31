@@ -165,12 +165,9 @@ public static class PartPrintoutBuilder
             Marks = NestReportGeometry.CaptureMarks(drawing.Program!, new Vector(), context),
             Formed = drawing.IsFormed,
             Flipped = drawing.IsFlipped,
-            Tread = TreadPlate.LabelFor(NestMaterial(nest, drawing), nest.Units, drawing),
+            Tread = TreadPlate.LabelFor(nest, drawing),
         };
     }
-
-    private static Material? NestMaterial(Nest nest, Drawing drawing) =>
-        string.IsNullOrWhiteSpace($"{nest.Material?.Name}{nest.Material?.Grade}") ? drawing.Material : nest.Material;
 
     /// <summary>
     /// The drawing's bends mapped into its program frame (<c>Drawing.BendsInProgramFrame</c>), so

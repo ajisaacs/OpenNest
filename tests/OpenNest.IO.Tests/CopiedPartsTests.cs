@@ -46,6 +46,31 @@ public class CopiedPartsTests
         return nest;
     }
 
+    [Theory]
+    [InlineData("Floor Plate", TreadSide.Up, TreadSide.Down, "up where it was copied and down in this nest")]
+    [InlineData("Floor Plate", TreadSide.Up, TreadSide.NotSet, "up where it was copied and not set in this nest")]
+    [InlineData("Floor Plate", TreadSide.NotSet, TreadSide.Down, null)]
+    [InlineData("Floor Plate", TreadSide.Up, TreadSide.Up, null)]
+    [InlineData("A36", TreadSide.Up, TreadSide.Down, null)]
+    public void OnTreadPlate_ADrawingWithItsTreadOnAnotherSideIsRefused(
+        string grade, TreadSide copiedSide, TreadSide side, string? refusal)
+    {
+        var (source, plate, drawing) = Source();
+        drawing.TreadSide = copiedSide;
+        var copied = CopiedParts.Capture(source, plate, plate.Parts)!;
+        var target = Target();
+        target.Material = new Material("Mild Steel", grade);
+        var existing = Rectangle("bracket");
+        existing.TreadSide = side;
+        target.Drawings.Add(existing);
+
+        var paste = copied.PlanPaste(target);
+
+        Assert.Equal(refusal != null, paste.IsRefused);
+        if (refusal != null)
+            Assert.Contains(refusal, paste.Refusal);
+    }
+
     [Fact]
     public void PasteIntoAnotherNest_AddsAnExactCopyOfTheDrawing_AndPlacesThePartsWhereTheyWere()
     {

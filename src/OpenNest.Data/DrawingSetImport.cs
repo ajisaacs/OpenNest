@@ -67,7 +67,10 @@ public sealed class DrawingSetImportEntry
     /// <summary>The library drawing reused or revised, as listed when planned.</summary>
     public DrawingLibraryRecord? Existing { get; }
 
-    /// <summary>Why a skipped drawing is left out; empty otherwise.</summary>
+    /// <summary>
+    /// Why a skipped drawing is left out, or what changed in a revised one when it is not the
+    /// geometry; empty otherwise.
+    /// </summary>
     public string Reason { get; }
 
     /// <summary>The id a created drawing is uploaded under, allocated when planned.</summary>
@@ -77,7 +80,7 @@ public sealed class DrawingSetImportEntry
     public string Describe() => Action switch
     {
         DrawingSetImportAction.Reuse => $"In the library (revision {Existing!.Revision})",
-        DrawingSetImportAction.Revise => $"New revision {Existing!.Revision + 1} (geometry changed)",
+        DrawingSetImportAction.Revise => $"New revision {Existing!.Revision + 1} ({(Reason.Length > 0 ? Reason : "geometry changed")})",
         DrawingSetImportAction.Create => "New library drawing",
         _ => "Not imported: " + Reason,
     };
@@ -161,11 +164,12 @@ public sealed class DrawingSetImport
 
             planned.Add(item);
             var matches = await DrawingLibraryDuplicates.FindMatchesAsync(library, item.Metadata, cancellationToken);
-            var same = await FindSameGeometryAsync(library, item, matches, geometryKey, cancellationToken);
+            var (same, otherSide) = await FindSameGeometryAsync(library, item, matches, geometryKey, cancellationToken);
             if (same != null)
                 entries.Add(new DrawingSetImportEntry(item, DrawingSetImportAction.Reuse, same, ""));
             else if (matches.Count == 1)
-                entries.Add(new DrawingSetImportEntry(item, DrawingSetImportAction.Revise, matches[0], ""));
+                entries.Add(new DrawingSetImportEntry(item, DrawingSetImportAction.Revise, matches[0],
+                    otherSide ? "tread side changed" : ""));
             else if (matches.Count > 1)
                 entries.Add(new DrawingSetImportEntry(item, DrawingSetImportAction.Skip, null,
                     $"{matches.Count} library drawings have these details; add the right one in the set editor"));
@@ -177,18 +181,23 @@ public sealed class DrawingSetImport
     }
 
     // The first match holding the item's geometry: by package hash, otherwise by downloading
-    // the match's current package and comparing geometry keys.
-    private static async Task<DrawingLibraryRecord?> FindSameGeometryAsync(IDrawingLibrary library,
+    // the match's current package and comparing geometry keys. On tread plate a match whose tread
+    // is not on the side the item's file names is another part, and OtherSide says one was found.
+    private static async Task<(DrawingLibraryRecord? Same, bool OtherSide)> FindSameGeometryAsync(IDrawingLibrary library,
         DrawingSetImportItem item, IReadOnlyList<DrawingLibraryRecord> matches, Func<byte[], string> geometryKey,
         CancellationToken cancellationToken)
     {
         if (matches.Count == 0)
-            return null;
+            return (null, false);
         var hash = Sha256(item.Package);
         var same = matches.FirstOrDefault(m => string.Equals(m.PackageSha256, hash, StringComparison.OrdinalIgnoreCase));
         if (same != null)
-            return same;
+            return (same, false);
 
+        var side = TreadPlate.IsTreadPlate(new Material(item.Metadata.MaterialName, item.Metadata.MaterialGrade))
+            ? DrawingPackageTread.Read(item.Package)
+            : null;
+        var otherSide = false;
         var key = geometryKey(item.Package);
         foreach (var match in matches)
         {
@@ -197,8 +206,11 @@ public sealed class DrawingSetImport
                 continue;
             try
             {
-                if (geometryKey(stored) == key)
-                    return match;
+                if (geometryKey(stored) != key)
+                    continue;
+                if (side == null || side == DrawingPackageTread.Read(stored))
+                    return (match, false);
+                otherSide = true;
             }
             catch (InvalidDataException)
             {
@@ -206,7 +218,7 @@ public sealed class DrawingSetImport
             }
         }
 
-        return null;
+        return (null, otherSide);
     }
 
     /// <summary>The library changes <see cref="ApplyAsync"/> makes, one line each, for the operator to confirm.</summary>
@@ -225,7 +237,7 @@ public sealed class DrawingSetImport
         {
             if (lines.Count > 0)
                 lines.Add("");
-            lines.Add($"{revised.Count} new revision{(revised.Count == 1 ? "" : "s")} of library drawings whose geometry changed:");
+            lines.Add($"{revised.Count} new revision{(revised.Count == 1 ? "" : "s")} of library drawings that changed:");
             lines.AddRange(revised.Select(e => $"- {e.Item.Label}: revision {e.Existing!.Revision} to {e.Existing.Revision + 1}"));
         }
 

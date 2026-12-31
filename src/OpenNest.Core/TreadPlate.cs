@@ -18,11 +18,23 @@ namespace OpenNest
         private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
         private static readonly Regex MaterialName = new(
-            @"\btread|\b(floor|diamond|check(er|ered)?)[\s-]*(plate|plt|pl)\b", Options);
+            @"(?<!\b(no|non|not)[\s_-]*)(?<![a-z])tread(?!stone)"
+                + @"|(?<![a-z])(floor|flr|diamond|che(ck|qu)(er|ered)?|chkd)[\s_-]*(plates?|plt|pl)(?![a-z])"
+                + @"|\bcheckered\b|\bA-?786\b",
+            Options);
 
-        // "TREAD SIDE UP/DOWN" names no side.
+        // The words after a side that take it back: "UP OR DOWN", "UP & DOWN" name no side.
+        private const string OtherSide =
+            @"(?!\s*\)?\s*(/|,|&|\+|-|or\b|and\b)\s*(tread\s+)?(side\s+)?(up|down|dn)\b)";
+
+        // "TREAD SIDE UP" may run over lines and take a mark or IS before the side. Without SIDE,
+        // "TREAD UP" must be on one line and have no number after it, as "STAIR TREAD, UP 90" has.
         private static readonly Regex SideNote = new(
-            @"\btread(\s+plate)?(\s+side)?[\s:-]+(?<side>up|down|dn)\b(?!\s*(/|or\b))", Options);
+            @"(?<!\b(not|never|don't)\b[^.,;\n]{0,30})(?<!\bstair\s+)\btread([\s-]*plate)?"
+                + @"([\s-]+side(\s+is)?[\s:,(-]+(?<side>up|down|dn)\b"
+                + @"|[ \t]*[:-]?[ \t]*\b(?<side>up|down|dn)\b(?!\s*(r\s*)?[.\d]))"
+                + OtherSide,
+            Options);
 
         /// <summary>Whether the material's name or grade says it is tread plate.</summary>
         public static bool IsTreadPlate(Material material) =>
@@ -76,6 +88,16 @@ namespace OpenNest
         };
 
         /// <summary>
+        /// Whether a drawing of <paramref name="nest"/> is cut from tread plate: the nest's material
+        /// decides, or the drawing's own when the nest has none.
+        /// </summary>
+        public static bool IsTreadPlate(Nest nest, Drawing drawing) =>
+            IsTreadPlate(IsBlank(nest.Material) ? drawing.Material : nest.Material);
+
+        private static bool IsBlank(Material material) =>
+            string.IsNullOrWhiteSpace(material?.Name) && string.IsNullOrWhiteSpace(material?.Grade);
+
+        /// <summary>
         /// Whether cutting the drawing with the tread on the other side makes a different part: it
         /// is formed after cutting, etched, or has no line of symmetry.
         /// </summary>
@@ -87,38 +109,36 @@ namespace OpenNest
                 return false;
 
             var geometry = ConvertProgram.ToGeometry(drawing.Program);
-            return geometry.Exists(entity => SpecialLayers.IsMark(entity.Layer))
-                || !SymmetryFinder.Find(geometry, null, SymmetryFinder.ToleranceFor(units)).Lines.Any();
+            if (geometry.Exists(entity => SpecialLayers.IsMark(entity.Layer)))
+                return true;
+
+            var cut = geometry
+                .Where(entity => entity.Layer != SpecialLayers.Leadin && entity.Layer != SpecialLayers.Leadout)
+                .Where(EntityRoles.CanOutline)
+                .ToList();
+            return cut.Count > 0
+                && SymmetryFinder.Find(cut, null, SymmetryFinder.ToleranceFor(units)).Lines.Count == 0;
         }
 
         /// <summary>
-        /// What a report says of the drawing cut from <paramref name="material"/>: its tread side,
-        /// or that it is not set when it matters. Null when there is nothing to say, as for any
-        /// material but tread plate.
+        /// What a report says of the nest's drawing: its tread side, or that it is not set when it
+        /// matters. Null when there is nothing to say, as for any material but tread plate.
         /// </summary>
-        public static string LabelFor(Material material, Units units, Drawing drawing) =>
-            IsTreadPlate(material) && (drawing.TreadSide != TreadSide.NotSet || SideMatters(drawing, units))
+        public static string LabelFor(Nest nest, Drawing drawing) =>
+            IsTreadPlate(nest, drawing)
+            && (drawing.TreadSide != TreadSide.NotSet || SideMatters(drawing, nest.Units))
                 ? Label(drawing.TreadSide)
                 : null;
 
         /// <summary>
         /// How the sheet lies for the parts cut from <paramref name="plate"/>, as reports and the
         /// plate view say it; null when there is nothing to say. Parts that come out the same
-        /// either way up follow the others.
+        /// either way up follow the others. <paramref name="sideMatters"/> answers
+        /// <see cref="SideMatters"/>, which is slow on a dense outline, so callers remember it.
         /// </summary>
-        public static string LabelFor(Material material, Units units, Plate plate) =>
-            LabelFor(material, plate, drawing => SideMatters(drawing, units));
-
-        /// <summary>
-        /// <see cref="LabelFor(Material, Units, Plate)"/> with the answers of
-        /// <see cref="SideMatters"/> supplied, for a view that remembers them between repaints.
-        /// </summary>
-        public static string LabelFor(Material material, Plate plate, Func<Drawing, bool> sideMatters)
+        public static string LabelFor(Nest nest, Plate plate, Func<Drawing, bool> sideMatters)
         {
-            if (!IsTreadPlate(material))
-                return null;
-
-            var drawings = DrawingsCutFrom(plate);
+            var drawings = DrawingsCutFrom(nest, plate);
             var sides = drawings
                 .Where(sideMatters)
                 .Select(drawing => drawing.TreadSide)
@@ -138,14 +158,26 @@ namespace OpenNest
             return noted.Count == 1 ? Label(noted[0]) : null;
         }
 
+        /// <summary><see cref="SideMatters"/> looked up once for each drawing.</summary>
+        public static Func<Drawing, bool> RememberSideMatters(Units units)
+        {
+            var answers = new Dictionary<Drawing, bool>(ReferenceEqualityComparer.Instance);
+            return drawing =>
+            {
+                if (!answers.TryGetValue(drawing, out var matters))
+                    answers[drawing] = matters = SideMatters(drawing, units);
+                return matters;
+            };
+        }
+
         /// <summary>The label of a sheet whose parts need the tread on both sides.</summary>
         public const string MixedLabel = "TREAD SIDES MIXED";
 
-        /// <summary>The drawings the plate's sheet is cut into, each once.</summary>
-        internal static IReadOnlyList<Drawing> DrawingsCutFrom(Plate plate) =>
+        /// <summary>The tread plate drawings the plate's sheet is cut into, each once.</summary>
+        internal static IReadOnlyList<Drawing> DrawingsCutFrom(Nest nest, Plate plate) =>
             plate.CutParts
                 .Select(part => part?.BaseDrawing)
-                .Where(drawing => drawing is { IsCutOff: false })
+                .Where(drawing => drawing is { IsCutOff: false } && IsTreadPlate(nest, drawing))
                 .Distinct<Drawing>(ReferenceEqualityComparer.Instance)
                 .ToList();
 

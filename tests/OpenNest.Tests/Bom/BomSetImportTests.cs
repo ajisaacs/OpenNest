@@ -101,6 +101,33 @@ public sealed class BomSetImportTests : IDisposable
         Assert.False(plan.HasWrites);
     }
 
+    [Theory]
+    [InlineData("Steel", TreadSide.NotSet, TreadSide.Up, "In the library (revision 1)")]
+    [InlineData("Steel", TreadSide.Down, TreadSide.Up, "In the library (revision 1)")]
+    [InlineData("Floor Plate", TreadSide.Up, TreadSide.Up, "In the library (revision 1)")]
+    [InlineData("Floor Plate", TreadSide.Up, TreadSide.NotSet, "In the library (revision 1)")]
+    [InlineData("Floor Plate", TreadSide.Down, TreadSide.Up, "New revision 2 (tread side changed)")]
+    [InlineData("Floor Plate", TreadSide.NotSet, TreadSide.Up, "New revision 2 (tread side changed)")]
+    public async Task Plan_RevisesForAnotherTreadSide_OnTreadPlateOnly(
+        string material, TreadSide stored, TreadSide read, string expected)
+    {
+        var item = Items(Drawings(("PT01", 2))).Single();
+        item.Metadata.MaterialName = material;
+        byte[] Package(TreadSide side)
+        {
+            var drawing = DrawingPackage.Read(item.Package).Drawing;
+            drawing.TreadSide = side;
+            return DrawingPackage.Write(drawing, Units.Inches);
+        }
+        var library = new InMemoryDrawingLibrary();
+        library.Seed("PT01", material, 0.25, Package(stored), customer: "Synthetic Co");
+
+        var plan = await DrawingSetImport.PlanAsync(
+            library, [new DrawingSetImportItem(item.Label, item.Metadata, Package(read), 1)], DrawingPackage.GeometryKey);
+
+        Assert.Equal(expected, Assert.Single(plan.Entries).Describe());
+    }
+
     [Fact]
     public async Task Plan_ReusesSameGeometry_RevisesChangedGeometry_AndCreatesTheRest_WithoutWriting()
     {

@@ -172,6 +172,34 @@ public class TreadSideReviewTests
     }
 
     [Fact]
+    public void ANestWithNoMaterial_GoesByItsDrawings()
+    {
+        var part = Bent("PT01", TreadSide.Up);
+        part.Material = new Material("Mild Steel", "Floor Plate");
+        var nest = NestOf("", part, Bent("PT02"));
+        nest.Material = new Material("", "");
+
+        Assert.Contains("can crash", Assert.Single(Warnings(nest, PostMachineValues.None)).Message);
+        Assert.Equal("TREAD UP", PlateLabel(nest));
+        Assert.Equal(["TREAD UP", ""], PartLabelBuilder.Capture(nest, At).Labels.Select(label => label.Tread));
+
+        nest.Material = new Material("Mild Steel", "A36");
+        Assert.Empty(Warnings(nest, PostMachineValues.None));
+    }
+
+    [Fact]
+    public void LeadsAndAnEmptyProgram_AskForNoSide()
+    {
+        var led = Flat("PT01");
+        led.Program.Codes.Insert(0, new LinearMove(0, 0) { Layer = LayerType.Leadin });
+        led.Program.Codes.Insert(0, new RapidMove(-0.3, 0.2));
+
+        Assert.False(TreadPlate.SideMatters(led, Units.Inches));
+        Assert.False(TreadPlate.SideMatters(new Drawing("PT02", new Program()), Units.Inches));
+        Assert.True(TreadPlate.SideMatters(Chamfered("PT03"), Units.Inches));
+    }
+
+    [Fact]
     public void ADisplayOnlyPart_IsNotCut_SoItSaysNothing()
     {
         var nest = NestOf("Floor Plate", Bent("PT01", TreadSide.Down), Bent("PT02", TreadSide.Up));

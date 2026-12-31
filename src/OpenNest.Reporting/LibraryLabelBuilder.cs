@@ -137,7 +137,7 @@ public static class LibraryLabelBuilder
                 DrawingId = id,
                 Barcode = options.Barcode ? PartLabelBuilder.Barcode(name, layout, barcodes, problems) : [],
                 Material = item.Material?.Trim() ?? "",
-                Tread = PartLabelBuilder.Tread(new Material(item.Material), drawing),
+                Tread = PartLabelBuilder.Tread(TreadPlate.IsTreadPlate(new Material(item.Material)), drawing),
             };
             var printed = new List<PartLabel>();
             if (kind == PartLabelKind.Box)

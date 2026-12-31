@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -9,15 +10,14 @@ namespace OpenNest.Diagnostics;
 /// </summary>
 internal static class TreadSideReview
 {
-    /// <summary>What the nest alone shows about one plate.</summary>
-    public static void Add(Nest nest, Plate plate, int plateNumber, List<PostVerificationFinding> findings)
+    /// <summary>
+    /// What the nest alone shows about one plate; <paramref name="sideMatters"/> is
+    /// <see cref="TreadPlate.RememberSideMatters"/> shared by the plates.
+    /// </summary>
+    public static void Add(Nest nest, Plate plate, int plateNumber, Func<Drawing, bool> sideMatters,
+        List<PostVerificationFinding> findings)
     {
-        if (!TreadPlate.IsTreadPlate(nest.Material))
-            return;
-
-        var drawings = TreadPlate.DrawingsCutFrom(plate)
-            .Where(drawing => TreadPlate.SideMatters(drawing, nest.Units))
-            .ToList();
+        var drawings = TreadPlate.DrawingsCutFrom(nest, plate).Where(sideMatters).ToList();
         foreach (var drawing in drawings.Where(drawing => drawing.TreadSide == TreadSide.NotSet))
             findings.Add(Finding(plate, plateNumber, drawing,
                 $"'{drawing.Name}' comes out wrong if the tread is on the other side, and its tread side is "
@@ -38,14 +38,14 @@ internal static class TreadSideReview
     /// </summary>
     public static IEnumerable<PostVerificationFinding> TreadUp(Nest nest, PostMachineValues machineValues)
     {
-        if (machineValues is null or { CutsTreadUp: true } || !TreadPlate.IsTreadPlate(nest.Material))
+        if (machineValues is null or { CutsTreadUp: true })
             yield break;
 
         for (var i = 0; i < (nest.Plates?.Count ?? 0); i++)
         {
             if (nest.Plates[i]?.Parts == null)
                 continue;
-            var up = TreadPlate.DrawingsCutFrom(nest.Plates[i])
+            var up = TreadPlate.DrawingsCutFrom(nest, nest.Plates[i])
                 .FirstOrDefault(drawing => drawing.TreadSide == TreadSide.Up);
             if (up != null)
                 yield return Finding(nest.Plates[i], i + 1, up,

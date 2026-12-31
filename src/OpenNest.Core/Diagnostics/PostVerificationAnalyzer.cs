@@ -121,6 +121,7 @@ public static class PostVerificationAnalyzer
             findings.Add(new(PostVerificationKind.Incomplete, 1, null, null, "Nest has no plate collection."));
             return new PostVerificationReport(findings);
         }
+        var sideMatters = TreadPlate.RememberSideMatters(nest.Units);
         var first = onlyPlate ?? 0;
         var end = onlyPlate + 1 ?? nest.Plates.Count;
         for (var plateIndex = first; plateIndex < end; plateIndex++)
@@ -337,7 +338,7 @@ public static class PostVerificationAnalyzer
             // Every other lead: a part moved since planning can leave one in a neighbor.
             PlacedLeadReview.Add(plate, plateNumber, findings, fixedMotions, reportedLeads, cancellationToken);
             // Tread plate cut from the wrong side comes out mirrored.
-            TreadSideReview.Add(nest, plate, plateNumber, findings);
+            TreadSideReview.Add(nest, plate, plateNumber, sideMatters, findings);
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new PostVerificationReport(findings);

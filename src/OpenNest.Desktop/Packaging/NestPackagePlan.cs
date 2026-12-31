@@ -117,7 +117,8 @@ public sealed class NestPackagePlan
                 if (drawing.Quantity.Nested != quantity)
                     warnings.Add($"{name}: the part list asks for {quantity}, but {nest.Name}'s plates hold {drawing.Quantity.Nested}.");
 
-                var same = parts.FindIndex(p => p.Folder == folder && p.OriginalName == name && SameGeometry(p, drawing, nest.Units));
+                var same = parts.FindIndex(p => p.Folder == folder && p.OriginalName == name && SameGeometry(p, drawing, nest.Units)
+                    && !AreOppositeOnTreadPlate(nest, p.Drawing, drawing));
                 indexes[drawing] = same >= 0 ? same : parts.Count;
                 var customer = string.IsNullOrWhiteSpace(drawing.Customer) ? nest.Customer?.Trim() ?? "" : drawing.Customer.Trim();
                 if (same >= 0)
@@ -232,6 +233,12 @@ public sealed class NestPackagePlan
     // A to Z, then AA, AB...
     private static string Letters(int index) =>
         (index >= 26 ? Letters(index / 26 - 1) : "") + (char)('A' + index % 26);
+
+    // Cut from tread plate the other way up, the same outline is another part.
+    private static bool AreOppositeOnTreadPlate(Nest nest, Drawing a, Drawing b) =>
+        TreadPlate.IsTreadPlate(nest, b)
+        && a.TreadSide != TreadSide.NotSet
+        && a.TreadSide == TreadPlate.Flipped(b.TreadSide);
 
     private static bool SameGeometry(NestPackagePart part, Drawing drawing, Units units) =>
         part.Units == units && GeometryKey(part.Drawing, units) == GeometryKey(drawing, units);

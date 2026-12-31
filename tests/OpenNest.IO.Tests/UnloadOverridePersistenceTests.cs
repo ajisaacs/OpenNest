@@ -58,6 +58,18 @@ public class UnloadOverridePersistenceTests
     }
 
     [Fact]
+    public void TheGeometryKey_IgnoresTheTreadSide()
+    {
+        // A library drawing saved before tread sides were read is still the file it came from.
+        var before = DrawingPackageFixture.Build();
+        var noted = DrawingPackageFixture.Build();
+        noted.TreadSide = TreadSide.Up;
+
+        Assert.Equal(DrawingPackage.GeometryKey(DrawingPackage.Write(before, Units.Inches)),
+            DrawingPackage.GeometryKey(DrawingPackage.Write(noted, Units.Inches)));
+    }
+
+    [Fact]
     public void ASnapshot_KeepsIt()
     {
         var drawing = DrawingPackageFixture.Build();

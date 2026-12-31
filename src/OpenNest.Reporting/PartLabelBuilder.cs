@@ -365,7 +365,7 @@ public static class PartLabelBuilder
                 BoxCount = entry.BoxCount,
                 NoWeight = entry.Split?.NoWeight ?? false,
                 OverLimit = entry.Split?.OverLimit ?? false,
-                Tread = Tread(nest.Material, drawing),
+                Tread = Tread(TreadPlate.IsTreadPlate(nest, drawing), drawing),
             };
             for (var labelCopy = 0; labelCopy < options.CopiesPerPart; labelCopy++)
                 labels.Add(label);
@@ -613,8 +613,8 @@ public static class PartLabelBuilder
     }
 
     /// <summary>The label's tread side; a side not set says nothing to someone holding the part.</summary>
-    internal static string Tread(Material? material, Drawing drawing) =>
-        drawing.TreadSide != TreadSide.NotSet && TreadPlate.IsTreadPlate(material)
+    internal static string Tread(bool isTreadPlate, Drawing drawing) =>
+        isTreadPlate && drawing.TreadSide != TreadSide.NotSet
             ? TreadPlate.Label(drawing.TreadSide)
             : "";
 

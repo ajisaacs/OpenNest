@@ -26,9 +26,13 @@ public static class NestReportBuilder
         var plates = ImmutableArray.CreateBuilder<ReportPlate>();
 
         var plateCount = ReportedPlateCount(nest);
+        var sideMatters = TreadPlate.RememberSideMatters(nest.Units);
         for (var index = 0; index < plateCount; index++)
             plates.Add(CapturePlate(nest.Plates[index], index + 1, registry, cutParameters, nest, catalogDensity,
-                drawingMarksOnly));
+                drawingMarksOnly) with
+            {
+                Tread = TreadPlate.LabelFor(nest, nest.Plates[index], sideMatters),
+            });
 
         // OrderBy is stable, so the original enumeration breaks equal name/path ties.
         foreach (var drawing in nest.Drawings
@@ -122,7 +126,6 @@ public static class NestReportBuilder
             CutTime = cutParameters == null ? null : EstimateCutTime(plate, cutParameters, number),
             Weight = Weight(plate.Area(), nest, SheetDensity(nest, catalogDensity)),
             Clamps = CaptureClamps(plate, number),
-            Tread = TreadPlate.LabelFor(nest.Material, nest.Units, plate),
         };
     }
 

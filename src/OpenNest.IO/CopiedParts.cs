@@ -19,10 +19,10 @@ namespace OpenNest.IO
         private readonly byte[] drawingsArchive;
         private readonly List<(Part Part, string DrawingName)> parts;
         // Drawing name -> DrawingPackage.GeometryKey, in order of first use.
-        private readonly List<(string Name, string GeometryKey)> drawings;
+        private readonly List<(string Name, string GeometryKey, TreadSide Tread)> drawings;
 
         private CopiedParts(byte[] drawingsArchive, List<(Part, string)> parts,
-            List<(string, string)> drawings, List<(int[] Members, double Kerf)> commonLines, Units units)
+            List<(string, string, TreadSide)> drawings, List<(int[] Members, double Kerf)> commonLines, Units units)
         {
             this.drawingsArchive = drawingsArchive;
             this.parts = parts;
@@ -77,7 +77,7 @@ namespace OpenNest.IO
             using var stream = new MemoryStream();
             new NestWriter(holder).Write(stream);
 
-            var keyed = order.Select(d => (d.Name ?? "", GeometryKey(d, nest.Units))).ToList();
+            var keyed = order.Select(d => (d.Name ?? "", GeometryKey(d, nest.Units), d.TreadSide)).ToList();
             var copies = sources.Select(p => ((Part)p.Clone(), p.BaseDrawing.Name ?? "")).ToList();
             var commonLines = CommonLineGroup.AmongParts(plate, sources);
             return new CopiedParts(stream.ToArray(), copies, keyed, commonLines, nest.Units);
@@ -101,13 +101,17 @@ namespace OpenNest.IO
             var map = new Dictionary<string, Drawing>(StringComparer.Ordinal);
             var matched = new List<Drawing>();
             var missing = new List<string>();
-            foreach (var (name, key) in drawings)
+            foreach (var (name, key, tread) in drawings)
             {
                 var existing = target.Drawings.FirstOrDefault(d => string.Equals(d.Name ?? "", name, StringComparison.Ordinal));
                 if (existing == null)
                     missing.Add(name);
                 else if (existing.IsCutOff || GeometryKey(existing, target.Units) != key)
                     conflicts.Add(name);
+                else if (TreadPlate.IsTreadPlate(target, existing)
+                    && tread != TreadSide.NotSet && tread != existing.TreadSide)
+                    return PartsPaste.Refuse(target, $"'{name}' has its tread side {SideName(tread)} where it was copied and "
+                        + $"{SideName(existing.TreadSide)} in this nest. Make them the same in Drawing Properties first.");
                 else
                 {
                     map[name] = existing;
@@ -146,6 +150,13 @@ namespace OpenNest.IO
 
         private static string GeometryKey(Drawing drawing, Units units) =>
             DrawingPackage.GeometryKey(DrawingPackage.Write(drawing, units));
+
+        private static string SideName(TreadSide side) => side switch
+        {
+            TreadSide.Up => "up",
+            TreadSide.Down => "down",
+            _ => "not set",
+        };
 
         private static string UnitName(Units units) => units.ToString().ToLowerInvariant();
     }
