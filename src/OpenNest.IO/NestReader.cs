@@ -304,6 +304,7 @@ namespace OpenNest.IO
                 drawing.CutFirst = d.CutFirst;
                 drawing.AllowCommonLine = d.AllowCommonLine;
                 drawing.IsFlipped = d.Flipped;
+                drawing.TreadSide = TreadSideNames.Parse(d.TreadSide);
                 drawing.FormedOverride = d.Formed;
                 drawing.UnloadOverride = UnloadHandlingNames.Parse(d.Unload);
                 drawing.Constraints.StepAngle = d.Constraints.StepAngle;

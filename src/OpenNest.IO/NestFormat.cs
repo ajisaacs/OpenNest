@@ -500,6 +500,11 @@ namespace OpenNest.IO
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
             public bool Flipped { get; init; }
 
+            /// <summary><c>Drawing.TreadSide</c>: <c>"up"</c> or <c>"down"</c>. Omitted when not
+            /// set; an unknown value reads as omitted.</summary>
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string TreadSide { get; init; }
+
             /// <summary>
             /// <c>Drawing.FormedOverride</c>: whether the part is formed after cutting, set by
             /// hand. Omitted when the drawing's bend lines decide.

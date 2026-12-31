@@ -87,6 +87,9 @@ namespace OpenNest.IO
         /// </summary>
         public List<SourceDimension> SourceDimensions { get; set; } = new List<SourceDimension>();
 
+        /// <summary>The side the file's notes put the tread on (<see cref="Drawing.TreadSide"/>).</summary>
+        public TreadSide TreadSide { get; set; }
+
         /// <summary>
         /// Compares <see cref="SourceDimensions"/> with the geometry the file draws them on:
         /// <see cref="RawEntities"/>, where import cleanup has joined and removed nothing.

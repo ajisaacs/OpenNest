@@ -251,6 +251,7 @@ namespace OpenNest.IO
                         CutFirst = d.CutFirst,
                         AllowCommonLine = d.AllowCommonLine,
                         Flipped = d.IsFlipped,
+                        TreadSide = TreadSideNames.Format(d.TreadSide),
                         Formed = d.FormedOverride,
                         Unload = UnloadHandlingNames.Format(d.UnloadOverride),
                         Constraints = new ConstraintsDto

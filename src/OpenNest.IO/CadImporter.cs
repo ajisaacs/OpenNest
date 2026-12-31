@@ -131,6 +131,7 @@ namespace OpenNest.IO
                 Layout = dxf.Layout,
                 Warnings = dxf.Warnings,
                 SourceDimensions = DxfDimensions.Read(dxf.Document),
+                TreadSide = DxfTreadNote.Read(dxf.Document),
             };
         }
 
@@ -311,6 +312,7 @@ namespace OpenNest.IO
             {
                 Color = Drawing.GetNextColor(),
                 Customer = customer,
+                TreadSide = result.TreadSide,
             };
             drawing.Source.Path = result.SourcePath;
             drawing.Source.Offset = offset;
@@ -404,6 +406,7 @@ namespace OpenNest.IO
             existing.Dimensions = edited.Dimensions;
             existing.LabelBox = edited.LabelBox;
             existing.IsFlipped = edited.IsFlipped;
+            existing.TreadSide = edited.TreadSide;
             if (cutPins != null)
                 existing.CutPins = cutPins;
         }

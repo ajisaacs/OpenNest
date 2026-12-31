@@ -135,6 +135,7 @@ public static class DrawingSplitter
         piece.CutFirst = source.CutFirst;
         piece.AllowCommonLine = source.AllowCommonLine;
         piece.IsFlipped = source.IsFlipped;
+        piece.TreadSide = source.TreadSide;
         // A piece of a rolled or formed part is still formed; bend lines follow below.
         piece.FormedOverride = source.FormedOverride;
         piece.Material = source.Material;

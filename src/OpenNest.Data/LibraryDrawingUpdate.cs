@@ -318,6 +318,10 @@ public sealed class LibraryDrawingUpdate
         drawing.UnloadOverride ??= previous.UnloadOverride;
         if (drawing.FormedOverride == null && previous.FormedOverride is { } formed)
             drawing.SetFormed(formed);
+        if (drawing.TreadSide == TreadSide.NotSet)
+            drawing.TreadSide = previous.IsFlipped == drawing.IsFlipped
+                ? previous.TreadSide
+                : TreadPlate.Flipped(previous.TreadSide);
 
         if (drawing.Name != previous.Name)
         {

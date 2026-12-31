@@ -169,6 +169,21 @@ public class LibraryDrawingUpdateTests
     }
 
     [Theory]
+    [InlineData(false, TreadSide.Up)]
+    [InlineData(true, TreadSide.Down)]
+    public void ATreadSideSetInTheNest_StaysOnTheSamePhysicalSide(bool flipped, TreadSide expected)
+    {
+        var drawing = NestDrawing();
+        drawing.TreadSide = TreadSide.Up;
+        drawing.IsFlipped = flipped;
+        var nest = NestWith(drawing);
+
+        Apply(nest, Request(drawing));
+
+        Assert.Equal(expected, Assert.Single(nest.Drawings).TreadSide);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(Quarter)]
     [InlineData(2 * Quarter)]

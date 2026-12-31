@@ -1,0 +1,147 @@
+using ACadSharp;
+using ACadSharp.Entities;
+using ACadSharp.IO;
+using CSMath;
+using OpenNest.CutOffs;
+using OpenNest.IO;
+using Line = ACadSharp.Entities.Line;
+
+namespace OpenNest.Tests.IO;
+
+/// <summary>The side the tread is on is read from a file's notes and follows the drawing.</summary>
+public class TreadSideTests
+{
+    private static Drawing Import(params (string Text, string Layer)[] notes)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"tread-{Guid.NewGuid():N}.dxf");
+        try
+        {
+            var document = new CadDocument();
+            XYZ[] corners = [new(0, 0, 0), new(10, 0, 0), new(10, 5, 0), new(0, 5, 0)];
+            for (var i = 0; i < corners.Length; i++)
+                document.Entities.Add(new Line { StartPoint = corners[i], EndPoint = corners[(i + 1) % 4] });
+            foreach (var (text, layer) in notes)
+                document.Entities.Add(new MText
+                {
+                    Value = text,
+                    Height = 0.25,
+                    InsertPoint = new XYZ(2, 2, 0),
+                    Layer = document.Layers.TryGetValue(layer, out var known)
+                        ? known
+                        : new ACadSharp.Tables.Layer(layer),
+                });
+            using (var writer = new DxfWriter(path, document, false))
+                writer.Write();
+            return CadImporter.ImportDrawing(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static Drawing RoundTrip(Drawing drawing, Func<string, string>? edit = null)
+    {
+        var nest = new Nest();
+        nest.Drawings.Add(drawing);
+        using var stream = new MemoryStream();
+        new NestWriter(nest).Write(stream);
+        if (edit != null)
+            EditJson(stream, edit);
+        stream.Position = 0;
+        return new NestReader(stream).Read().Drawings.Single();
+    }
+
+    private static void EditJson(MemoryStream stream, Func<string, string> edit)
+    {
+        using var zip = new System.IO.Compression.ZipArchive(
+            stream, System.IO.Compression.ZipArchiveMode.Update, leaveOpen: true);
+        var entry = zip.GetEntry("nest.json")!;
+        string json;
+        using (var reader = new StreamReader(entry.Open()))
+            json = reader.ReadToEnd();
+        entry.Delete();
+        using var writer = new StreamWriter(zip.CreateEntry("nest.json").Open());
+        writer.Write(edit(json));
+    }
+
+    [Theory]
+    [InlineData("TREAD SIDE UP", "DISPLAY", TreadSide.Up)]
+    [InlineData("TREAD SIDE DOWN", "NOTES", TreadSide.Down)]
+    [InlineData("TREAD DOWN", "0", TreadSide.Down)]
+    [InlineData(@"\A1;3/16 A36 FLOOR PLATE 50\PTREAD SIDE UP", "DISPLAY", TreadSide.Up)]
+    [InlineData("DIAMOND PLATE - 6061-T6", "DISPLAY", TreadSide.NotSet)]
+    public void Import_ReadsTheNote_OnAnyLayer(string note, string layer, TreadSide side) =>
+        Assert.Equal(side, Import((note, layer)).TreadSide);
+
+    [Fact]
+    public void Import_TakesNoSide_FromNotesThatDisagree()
+    {
+        Assert.Equal(TreadSide.Up, Import(("TREAD SIDE UP", "0"), ("tread up", "NOTES")).TreadSide);
+        Assert.Equal(TreadSide.NotSet, Import(("TREAD SIDE UP", "0"), ("TREAD DOWN", "0")).TreadSide);
+    }
+
+    [Theory]
+    [InlineData("Tread Side: DN", TreadSide.Down)]
+    [InlineData("TREAD\nSIDE UP", TreadSide.Up)]
+    [InlineData("TREAD PLATE SIDE UP", TreadSide.Up)]
+    [InlineData("TREAD SIDE UP/DOWN", TreadSide.NotSet)]
+    [InlineData("TREAD SIDE UP OR DOWN", TreadSide.NotSet)]
+    [InlineData("TREAD UPSTAIRS", TreadSide.NotSet)]
+    [InlineData("STAIR TREAD 10 UP", TreadSide.NotSet)]
+    [InlineData("BEND UP 90", TreadSide.NotSet)]
+    public void ReadNotes_NeedsTheTreadsSide(string note, TreadSide side) =>
+        Assert.Equal(side, TreadPlate.ReadNotes([null!, note]));
+
+    [Theory]
+    [InlineData("1025", "Floor Plate", true)]
+    [InlineData("1025", "floor plate", true)]
+    [InlineData("Tread Plate", "", true)]
+    [InlineData("Treadplate", null, true)]
+    [InlineData("Aluminum Diamond Plate", null, true)]
+    [InlineData("Mild Steel", "Checkered Plate", true)]
+    [InlineData("Mild Steel", "CHECKER PL", true)]
+    [InlineData("Mild Steel", "A36", false)]
+    [InlineData("Plate", "HR", false)]
+    [InlineData(null, null, false)]
+    public void IsTreadPlate_ReadsNameAndGrade(string? name, string? grade, bool expected) =>
+        Assert.Equal(expected, TreadPlate.IsTreadPlate(new Material(name!, grade!)));
+
+    [Theory]
+    [InlineData(TreadSide.Up)]
+    [InlineData(TreadSide.Down)]
+    public void ANest_KeepsTheSide(TreadSide side)
+    {
+        var drawing = Import();
+        drawing.TreadSide = side;
+        Assert.Equal(side, RoundTrip(drawing).TreadSide);
+    }
+
+    [Fact]
+    public void ANest_LeavesOutASideNotSet_AndReadsAnUnknownOneAsNotSet()
+    {
+        var json = "";
+        Assert.Equal(TreadSide.NotSet, RoundTrip(Import(), text => json = text).TreadSide);
+        Assert.DoesNotContain("treadSide", json);
+
+        var drawing = Import(("TREAD UP", "0"));
+        Assert.Equal(TreadSide.NotSet, RoundTrip(drawing, text =>
+        {
+            Assert.Contains("\"treadSide\": \"up\"", text);
+            return text.Replace("\"treadSide\": \"up\"", "\"treadSide\": \"sideways\"");
+        }).TreadSide);
+    }
+
+    [Fact]
+    public void ApplyEdit_AndSplit_KeepTheSide()
+    {
+        var drawing = Import();
+        CadImporter.ApplyEdit(drawing, Import(("TREAD DOWN", "0")));
+        Assert.Equal(TreadSide.Down, drawing.TreadSide);
+
+        var pieces = DrawingSplitter.Split(
+            drawing, [new SplitLine(5, CutOffAxis.Vertical)], new SplitParameters());
+        Assert.Equal(2, pieces.Count);
+        Assert.All(pieces, piece => Assert.Equal(TreadSide.Down, piece.TreadSide));
+    }
+}

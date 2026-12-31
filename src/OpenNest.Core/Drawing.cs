@@ -120,6 +120,12 @@ namespace OpenNest
         /// </summary>
         public bool IsFlipped { get; set; }
 
+        /// <summary>
+        /// Which side the tread is on when the part is cut from tread plate, read from a note in
+        /// its file or set by hand (see docs/tread-plate.md). Turning the part over swaps it.
+        /// </summary>
+        public TreadSide TreadSide { get; set; }
+
         public NestConstraints Constraints { get; set; }
 
         public SourceInfo Source { get; set; }
