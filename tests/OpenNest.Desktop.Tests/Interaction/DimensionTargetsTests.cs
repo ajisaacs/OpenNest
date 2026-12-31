@@ -1,5 +1,6 @@
 using System.Linq;
 using OpenNest.CNC;
+using OpenNest.CNC.CuttingStrategy;
 using OpenNest.Desktop.Interaction;
 using OpenNest.Geometry;
 
@@ -69,6 +70,132 @@ public class DimensionTargetsTests
         var etch = Assert.IsType<Line>(targets.EntityAt(new Vector(55, 52.1), Tolerance));
         Assert.Equal(6, etch.Length, 9);
         Assert.Equal(4 + 1 + 4, targets.Entities.Count); // square, etch, sheet edges
+    }
+
+    [Fact]
+    public void A_part_with_lead_ins_applied_keeps_its_cut_edges_pickable()
+    {
+        var plate = new Plate(new Size(100, 100));
+        var part = new Part(InteractionFixtures.Holed(), new Vector(50, 50));
+        plate.Parts.Add(part);
+        var clean = new DimensionTargets(plate).Entities.Count;
+        part.ApplyLeadIns(LineLeads(), Vector.Zero);
+        Assert.Contains(part.Program.Codes,
+            c => c is LinearMove { Layer: LayerType.Leadin });
+
+        var targets = new DimensionTargets(plate);
+
+        // The lead-in may enter in the middle of an edge; that edge is still one line.
+        foreach (var middle in new[]
+        {
+            new Vector(55, 50), new Vector(60, 55), new Vector(55, 60), new Vector(50, 55),
+        })
+        {
+            var edge = Assert.IsType<Line>(targets.EntityAt(middle, 0.01));
+            Assert.Equal(10, edge.Length, 6);
+        }
+        Assert.Contains(targets.Entities, e => e is Circle { Radius: > 2.999 and < 3.001 });
+        Assert.Equal(clean, targets.Entities.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_edge_split_by_its_lead_in_is_one_line(bool turnedBack)
+    {
+        // Entered at (4, 0). Turned back, the cut returns to the entry along another line.
+        var program = new Program();
+        program.Codes.Add(new RapidMove(new Vector(4, -1)));
+        program.Codes.Add(new LinearMove(new Vector(4, 0)) { Layer = LayerType.Leadin });
+        var corners = turnedBack
+            ? new[] { new Vector(10, 0), new Vector(10, 10), new Vector(4, 0) }
+            : new[]
+            {
+                new Vector(10, 0), new Vector(10, 10), new Vector(0, 10), new Vector(0, 0),
+                new Vector(4, 0),
+            };
+        foreach (var corner in corners)
+            program.Codes.Add(new LinearMove(corner) { Layer = LayerType.Display });
+        program.Codes.Add(new LinearMove(new Vector(5, -1)) { Layer = LayerType.Leadout });
+        var plate = new Plate(new Size(100, 100));
+        plate.Parts.Add(new Part(new Drawing("split", program), new Vector(50, 50)));
+
+        var targets = new DimensionTargets(plate);
+
+        var edge = Assert.IsType<Line>(targets.EntityAt(new Vector(58, 50), 0.01));
+        Assert.Equal(turnedBack ? 6 : 10, edge.Length, 9);
+        Assert.Equal((turnedBack ? 3 : 4) + 4, targets.Entities.Count);
+    }
+
+    [Theory]
+    [InlineData(RotationType.CW)]
+    [InlineData(RotationType.CCW)]
+    public void An_arc_split_by_its_lead_in_is_one_arc(RotationType rotation)
+    {
+        // A half disc of radius 5 about the origin, entered at the top of its arc.
+        var side = rotation == RotationType.CW ? 1 : -1;
+        var top = new Vector(0, 5);
+        var program = new Program();
+        program.Codes.Add(new RapidMove(new Vector(0, 6)));
+        program.Codes.Add(new LinearMove(top) { Layer = LayerType.Leadin });
+        program.Codes.Add(new ArcMove(new Vector(5 * side, 0), Vector.Zero, rotation)
+        { Layer = LayerType.Display });
+        program.Codes.Add(new LinearMove(new Vector(-5 * side, 0)) { Layer = LayerType.Display });
+        program.Codes.Add(new ArcMove(top, Vector.Zero, rotation) { Layer = LayerType.Display });
+        var plate = new Plate(new Size(100, 100));
+        plate.Parts.Add(new Part(new Drawing("half disc", program), new Vector(50, 50)));
+
+        var arc = Assert.Single(new DimensionTargets(plate).Entities.OfType<Arc>());
+
+        Assert.Equal(System.Math.PI, arc.SweepAngle(), 9);
+        Assert.Equal(0, arc.MidPoint().DistanceTo(new Vector(50, 55)), 9);
+    }
+
+    [Fact]
+    public void An_edge_split_by_its_lead_in_is_one_line_on_a_tabbed_contour()
+    {
+        var targets = Contour(new Vector(4, 0),
+            To(10, 0), To(10, 4), To(10, 6, LayerType.Tab), To(10, 10), To(0, 10), To(0, 0),
+            To(4, 0));
+
+        Assert.Equal(10, Assert.IsType<Line>(targets.EntityAt(new Vector(58, 50), 0.01)).Length, 9);
+        Assert.Null(targets.EntityAt(new Vector(60, 55), 0.01));
+    }
+
+    [Fact]
+    public void Ends_that_do_not_meet_are_not_joined()
+    {
+        // Open cuts whose first and last moves lie on one line, then on one circle.
+        var lines = Contour(new Vector(6, 0),
+            To(10, 0), To(10, 10), To(0, 10), To(0, 0), To(4, 0));
+        var arcs = Contour(new Vector(0, 5),
+            Turn(5, 0), To(-5, 0), Turn(-3, 4));
+
+        Assert.Null(lines.EntityAt(new Vector(55, 50), 0.01));
+        Assert.Null(arcs.EntityAt(new Vector(48.4188612, 54.7434165), 0.01));
+    }
+
+    [Fact]
+    public void Arcs_of_different_circles_meeting_at_the_seam_stay_two()
+    {
+        // An S: a radius-5 arc about the origin runs on into one about (0, 10).
+        var targets = Contour(new Vector(0, 5),
+            new ArcMove(new Vector(5, 10), new Vector(0, 10), RotationType.CCW)
+            { Layer = LayerType.Display },
+            To(-5, 0), Turn(0, 5));
+
+        Assert.Equal(2, targets.Entities.OfType<Arc>().Count());
+    }
+
+    [Fact]
+    public void An_etch_is_not_joined_to_the_cut_it_runs_into()
+    {
+        var targets = Contour(new Vector(4, 0),
+            To(10, 0), To(10, 10), To(0, 0), To(4, 0, LayerType.Scribe));
+
+        var etch = Assert.IsType<Line>(targets.EntityAt(new Vector(52, 50), 0.01));
+        Assert.Equal(4, etch.Length, 9);
+        Assert.Same(SpecialLayers.Scribe, etch.Layer);
     }
 
     [Fact]
@@ -167,6 +294,31 @@ public class DimensionTargetsTests
         Assert.Equal(0, center!.Value.Point.DistanceTo(new Vector(5, 5)), 12);
         Assert.Null(SnapNear(targets, new Vector(5.3, 4.8), 0.1));
     }
+
+    /// <summary>The targets of a one-contour part at (50, 50), led in to its start.</summary>
+    private static DimensionTargets Contour(Vector start, params ICode[] moves)
+    {
+        var program = new Program();
+        program.Codes.Add(new RapidMove(start + new Vector(0, 1)));
+        program.Codes.Add(new LinearMove(start) { Layer = LayerType.Leadin });
+        program.Codes.AddRange(moves);
+        var plate = new Plate(new Size(100, 100));
+        plate.Parts.Add(new Part(new Drawing("contour", program), new Vector(50, 50)));
+        return new DimensionTargets(plate);
+    }
+
+    private static LinearMove To(double x, double y, LayerType layer = LayerType.Display) =>
+        new(new Vector(x, y)) { Layer = layer };
+
+    /// <summary>A clockwise arc about the origin.</summary>
+    private static ArcMove Turn(double x, double y) =>
+        new(new Vector(x, y), Vector.Zero, RotationType.CW) { Layer = LayerType.Display };
+
+    private static CuttingParameters LineLeads() => new()
+    {
+        ExternalLeadIn = new LineLeadIn { Length = 0.15, ApproachAngle = 60 },
+        InternalLeadIn = new LineLeadIn { Length = 0.15, ApproachAngle = 60 },
+    };
 
     // Measured from a slanted line far off the sheet, which no point lies on.
     private static DimensionSnap? SnapNear(DimensionTargets targets, Vector world,

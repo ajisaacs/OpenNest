@@ -123,7 +123,9 @@ line gap and overshoot, radial label reach) from `DimensionGeometry`
   cut-off strokes. An outlined sheet offers its real outline edges, not its bounding box. The
   tool rereads its targets when it next needs them, so plate edits made while it was paused
   (another tool used, then Escape back to it) are picked up. Leads, rapids, tabs and clamp
-  zones are never picked. Lines, arcs and circles are picked within 6 pixels; snap points
+  zones are never picked. Applying lead-ins moves a part's contours to the `Display` layer; they
+  stay pickable, and an edge its lead-in splits is picked, and measured, as one.
+  Lines, arcs and circles are picked within 6 pixels; snap points
   (line ends and middles, circle and arc centers and, once a line is picked, the points where
   a circle or arc runs parallel to it) within 8 pixels and win over a line.
 - Pick rules: the first pick is a line, arc or circle. After a line, empty space places its

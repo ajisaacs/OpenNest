@@ -32,9 +32,10 @@ public readonly record struct DimensionSnap(Vector Point, DimensionSnapKind Kind
 /// The geometry a <see cref="DimensionPicker"/> can pick. A drawing's is the entities it is given
 /// (<see cref="FromEntities"/>). A plate's is read from it once (as
 /// <see cref="FreeAreaFinder"/> reads it) and kept in plate coordinates: each produced part's
-/// cut and etch entities (no leads, rapids, tabs or display-only geometry), the cut-off lines and
-/// the sheet's edges. Snap points are the ends of lines and arcs, the middles of lines and the
-/// centers of circles and arcs. A plate's entities are copies, so nothing here touches it;
+/// cut and etch entities (no leads, rapids, tabs or supplied blank's outline), an edge its lead-in
+/// splits as one, the cut-off lines and the sheet's edges. Snap points are the ends of lines and
+/// arcs, the middles of lines and the centers of circles and arcs. A plate's entities are copies,
+/// so nothing here touches it;
 /// <see cref="IsCurrent"/> tells when the plate has changed since.
 /// </summary>
 public sealed class DimensionTargets
@@ -189,22 +190,77 @@ public sealed class DimensionTargets
         // Cut-off parts are picked as their strokes; display-only parts are never cut.
         if (!part.IsProduced || part.Program == null)
             return;
+        var contour = new List<Entity>();
         foreach (var entity in ConvertProgram.ToGeometry(part.Program))
         {
-            if (!IsPickable(entity.Layer))
-                continue;
-            entity.Offset(part.Location);
-            Add(entity);
+            if (IsPickable(entity.Layer))
+            {
+                entity.Offset(part.Location);
+                contour.Add(entity);
+            }
+            else if (entity.Layer != SpecialLayers.Tab)
+                AddContour(contour);
         }
+        AddContour(contour);
     }
 
-    // The entities of ProgramGeometry.IsCutLayer and IsEtchLayer moves, less display-only ones.
+    /// <summary>
+    /// Adds the moves of one contour and empties the list. A lead-in entering in the middle of an
+    /// edge splits it into the contour's first and last moves; they are added as the one edge.
+    /// </summary>
+    private void AddContour(List<Entity> contour)
+    {
+        if (contour.Count > 2 && JoinAtSeam(contour[^1], contour[0]) is { } joined)
+        {
+            contour[0] = joined;
+            contour.RemoveAt(contour.Count - 1);
+        }
+        contour.ForEach(Add);
+        contour.Clear();
+    }
+
+    /// <summary>
+    /// The one line or arc that <paramref name="last"/> and then <paramref name="first"/> run
+    /// along, or null when they do not meet or turn where they do.
+    /// </summary>
+    private static Entity JoinAtSeam(Entity last, Entity first)
+    {
+        if (last.Layer != first.Layer)
+            return null;
+        if (last is Line from && first is Line to)
+        {
+            var joined = new Line(from.StartPoint, to.EndPoint)
+            {
+                Layer = to.Layer,
+                Color = to.Color,
+            };
+            // On the joined line, between its ends: the edge runs straight on through the seam.
+            return from.EndPoint == to.StartPoint
+                && joined.ClosestPointTo(to.StartPoint) == to.StartPoint
+                ? joined
+                : null;
+        }
+        if (last is Arc start && first is Arc end
+            && start.EndPoint() == end.StartPoint()
+            && start.Center == end.Center)
+        {
+            return new Arc(end.Center, end.Radius, start.StartAngle, end.EndAngle, end.IsReversed)
+            {
+                Layer = end.Layer,
+                Color = end.Color,
+            };
+        }
+        return null;
+    }
+
+    // The entities of ProgramGeometry.IsCutLayer and IsEtchLayer moves, less a supplied blank's
+    // outline. Display is a cut here: applying lead-ins puts every contour on it, and a drawing's
+    // display-only entities are never in its program.
     private static bool IsPickable(Layer layer) =>
         layer != SpecialLayers.Rapid
         && layer != SpecialLayers.Leadin
         && layer != SpecialLayers.Leadout
         && layer != SpecialLayers.Tab
-        && layer != SpecialLayers.Display
         && layer != SpecialLayers.DisplayPerimeter;
 
     /// <summary>
