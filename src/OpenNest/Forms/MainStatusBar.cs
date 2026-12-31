@@ -87,6 +87,7 @@ namespace OpenNest.Forms
             view.StatusChanged += PlateView_StatusChanged;
             view.OverlapStateChanged += PlateView_OverlapStateChanged;
             view.SelectionChanged += PlateView_SelectionChanged;
+            form.UndoRecorder.Changed += UndoRecorder_Changed;
             view.PartAdded += PlateView_PartAdded;
             view.PartRemoved += PlateView_PartRemoved;
             form.HoldStatus.Changed += HoldStatus_Changed;
@@ -105,6 +106,7 @@ namespace OpenNest.Forms
             view.StatusChanged -= PlateView_StatusChanged;
             view.OverlapStateChanged -= PlateView_OverlapStateChanged;
             view.SelectionChanged -= PlateView_SelectionChanged;
+            form.UndoRecorder.Changed -= UndoRecorder_Changed;
             view.PartAdded -= PlateView_PartAdded;
             view.PartRemoved -= PlateView_PartRemoved;
             form.HoldStatus.Changed -= HoldStatus_Changed;
@@ -436,6 +438,10 @@ namespace OpenNest.Forms
         private void PlateView_OverlapStateChanged(object sender, EventArgs e) => UpdateLayout();
 
         private void PlateView_SelectionChanged(object sender, EventArgs e) => UpdateSelection();
+
+        // Moving, rotating or aligning the selected parts selects nothing new, so only the recorded
+        // edit tells that their bounds changed.
+        private void UndoRecorder_Changed(object sender, EventArgs e) => UpdateSelection();
 
         private void HoldStatus_Changed(object sender, EventArgs e) => UpdateLedger();
     }
