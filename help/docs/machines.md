@@ -262,6 +262,13 @@ while sheets are loaded and parts unloaded:
 
 Click **Save** to keep the change.
 
+## Tread plate {#tread-up}
+
+Check **Cuts tread side up**, on the machine's **General** tab, once you know its head can follow
+the raised pattern of tread plate. Until then, OpenNest warns before posting a nest with parts cut
+tread side up, since a head that can't react in time can crash. Flip those parts in the
+[CAD Converter](cad-converter.md#tread-side) to cut them tread side down instead.
+
 ## Spacing from the machine {#machine-spacing}
 
 The **Spacing** tab of a thickness can set its **Part Spacing** and **Edge Spacing**. Tick

@@ -207,6 +207,8 @@ OpenNest saves them for next time. In Database mode, machines and post settings 
   out any notch or hole it crosses; when that makes it shorter than the bend from end
   to end, the full span follows in parentheses. A part
   [flipped in the CAD Converter](cad-converter.md#flip) gets a **Cut bottom side up.** note.
+  On tread plate, a **TREAD UP** or **TREAD DOWN** note says
+  [which way the sheet lies](cad-converter.md#tread-side) instead.
   Choose which bend angle the labels show under **Tools > Options > Printout bend
   angle**. To
   print one part, right-click it in the drawing list and choose **View Part

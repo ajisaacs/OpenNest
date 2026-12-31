@@ -36,11 +36,13 @@ public static class PostVerificationAnalyzer
                 postProcessor is IPostVerificationSupport { ReversesFarEdgeStarts: true }, cancellationToken)
             : [];
         var otherLeads = OtherProcessLeads(machineValues);
-        if (change == null && skipped.Count == 0 && otherLeads.Count == 0)
+        var treadUp = TreadSideReview.TreadUp(nest, machineValues).ToList();
+        if (change == null && skipped.Count == 0 && otherLeads.Count == 0 && treadUp.Count == 0)
             return report;
         var findings = report.Findings.ToList();
         findings.AddRange(skipped);
         findings.AddRange(otherLeads);
+        findings.AddRange(treadUp);
         if (change == null)
             return new PostVerificationReport(findings);
         findings.Add(new(PostVerificationKind.Incomplete, 0, null, null,
@@ -334,6 +336,8 @@ public static class PostVerificationAnalyzer
             CommonLineReview.Add(plate, plateNumber, findings, reportedLeads, cancellationToken);
             // Every other lead: a part moved since planning can leave one in a neighbor.
             PlacedLeadReview.Add(plate, plateNumber, findings, fixedMotions, reportedLeads, cancellationToken);
+            // Tread plate cut from the wrong side comes out mirrored.
+            TreadSideReview.Add(nest.Material, plate, plateNumber, findings);
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new PostVerificationReport(findings);

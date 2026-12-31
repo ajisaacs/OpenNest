@@ -237,6 +237,7 @@ while the part is flipped; click it again to turn the part back.
 - Notes and dimensions move with the part but still read normally.
 - Other etched lines end up on the back of the part and read backward there. OpenNest tells
   you when there are any; [exclude](#entities) them if you don't want them.
+- On tread plate, the [tread side](#tread-side) swaps too.
 - The list on the left says **flipped**, and so does the [part printout](nest-settings.md).
 
 To cut some copies each way up, add the file twice and flip one of them.
@@ -244,6 +245,21 @@ To cut some copies each way up, add the file twice and flip one of them.
 A drawing already in a nest can be scaled or flipped too: right-click it in the **Drawings**
 list and choose **Open in CAD Converter...**. Its parts change on every plate when you click **Accept**,
 so check their spacing and plan the cutting again.
+
+## Tread plate: which side the tread is on {#tread-side}
+
+A part cut from tread plate (floor, diamond or checker plate) can come out mirrored if the sheet
+lies the wrong way up. OpenNest reads notes such as **TREAD SIDE UP** or **TREAD SIDE DOWN** in the
+file, and the list on the left then says **tread up** or **tread down**.
+
+- With no note, or to change it, click **Tools > Tread Side** and pick **Up**, **Down** or **Not
+  Set**. It means the part as you see it in the preview. **Drawing Properties** has it too.
+- To cut the part the other way up, click **Tools > Flip**. The part and its tread side both turn
+  over, so a part drawn tread side down becomes a correct tread side up part.
+
+When the nest's material is tread plate, the side shows above the plate, on the nest report, on the
+part printout and on part labels. OpenNest [warns before posting](validate.md#tread-side) when a
+side is missing or the parts on a plate don't agree.
 
 ## Hole table {#hole-table}
 

@@ -25,6 +25,11 @@ public class MachineProcessFormsTests
                 .GetMethod("Tree_AfterSelect", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .Invoke(form, new object[] { null, new TreeViewEventArgs(node) });
             var machine = (MachineConfig)node.Tag;
+            var treadUp = All<CheckBox>(form).Single(b => b.Text == "Cuts tread side up");
+            Assert.False(treadUp.Checked);
+            Assert.Null(machine.CutsTreadUp);
+            treadUp.Checked = true;
+            Assert.True(machine.CutsTreadUp);
             var group = All<GroupBox>(form).Single(g => g.Text.StartsWith("Motion"));
             var boxes = All<TextBox>(group).Where(t => t.PlaceholderText == "Not set").ToList();
             Assert.Equal(2, boxes.Count);

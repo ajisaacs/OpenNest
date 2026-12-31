@@ -283,6 +283,22 @@ namespace OpenNest.Forms
             return menu;
         }
 
+        private CheckBox CreateTreadUpBox(MachineConfig machine)
+        {
+            var box = new CheckBox
+            {
+                AutoSize = true,
+                Text = "Cuts tread side up",
+                Checked = machine.CutsTreadUp == true,
+            };
+            box.CheckedChanged += (s, e) =>
+            {
+                machine.CutsTreadUp = box.Checked;
+                MarkDirty();
+            };
+            return box;
+        }
+
         // Indexed by MachineTableType.
         private static readonly string[] TableLabels = { "Two pallets (shuttle)", "Single table" };
 
@@ -360,6 +376,7 @@ namespace OpenNest.Forms
                 machine.TableType = table;
                 MarkDirty();
             }));
+            AddField(layout, ref row, "Tread plate:", CreateTreadUpBox(machine));
             layout.RowCount = row + 1;
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             var tableNote = new Label

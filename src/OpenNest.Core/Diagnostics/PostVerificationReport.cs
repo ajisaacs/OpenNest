@@ -91,7 +91,13 @@ public enum PostVerificationKind
     /// A lead of an unlocked part contacts or enters part material, its own included, as when a part
     /// was moved after cutting was planned. Locked and pinned leads are <see cref="FixedLead"/>.
     /// </summary>
-    LeadContact
+    LeadContact,
+
+    /// <summary>
+    /// Tread plate whose tread side is not set where it matters, differs between parts of one
+    /// sheet, or is up on a machine not marked as able to cut it (see docs/tread-plate.md).
+    /// </summary>
+    TreadSide
 }
 
 /// <summary>Plate and part numbers are one-based; plate zero denotes a whole-post limitation.</summary>
@@ -161,6 +167,8 @@ public sealed class PostVerificationReport
             Summary(PostVerificationKind.LongRapid, "Long rapids");
         if (Findings.Any(finding => finding.Kind == PostVerificationKind.CutOffCrossing))
             Summary(PostVerificationKind.CutOffCrossing, "Cut-offs through parts");
+        if (Findings.Any(finding => finding.Kind == PostVerificationKind.TreadSide))
+            Summary(PostVerificationKind.TreadSide, "Tread side");
         foreach (var finding in Findings)
         {
             text.Append(finding.PlateNumber == 0 ? "Post processor" : $"Plate {finding.PlateNumber}");

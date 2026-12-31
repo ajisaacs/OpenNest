@@ -53,6 +53,7 @@ public static class MachineCuttingDefaults
             return new PostMachineValues(gas, density)
             {
                 MissingCutProfile = key,
+                CutsTreadUp = machine?.CutsTreadUp == true,
                 PlatesWithOtherLeads = PlatesWithOtherLeads(machine, nest),
             };
         var profileGas = profile.AssistGas.Trim();
@@ -60,6 +61,7 @@ public static class MachineCuttingDefaults
         {
             CutProfile = new PostCutProfile(profile.Key, profile.Lens.Trim(), profile.Nozzle.Trim(),
                 profileGas, profile.Library.Trim()),
+            CutsTreadUp = machine?.CutsTreadUp == true,
             PlatesWithOtherLeads = PlatesWithOtherLeads(machine, nest),
         };
     }

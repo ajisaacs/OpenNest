@@ -779,6 +779,7 @@ internal sealed class CuttingInspectionPanel : UserControl
         PostVerificationKind.OtherProcessLeads => "Lead-ins for another process",
         PostVerificationKind.LongRapid => "Long rapid",
         PostVerificationKind.CutOffCrossing => "Cut-off through part",
+        PostVerificationKind.TreadSide => "Tread side",
         _ => kind.ToString(),
     };
 

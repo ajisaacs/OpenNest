@@ -42,6 +42,7 @@ public partial class PostVerificationForm : Form
         (PostVerificationKind.TabLeadOut, "Tab lead-outs"),
         (PostVerificationKind.HeadLockSkipped, "Cut-off overcuts skipped"),
         (PostVerificationKind.OtherProcessLeads, "Lead-ins for another process"),
+        (PostVerificationKind.TreadSide, "Tread side"),
     };
 
     internal static PostVerificationKind[] ListedKinds => Categories.Select(c => c.Kind).ToArray();

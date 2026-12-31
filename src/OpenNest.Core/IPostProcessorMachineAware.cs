@@ -50,6 +50,12 @@ namespace OpenNest
         public System.Collections.Generic.IReadOnlyList<int> PlatesWithOtherLeads { get; init; } = [];
 
         /// <summary>
+        /// Whether the machine is marked as able to cut tread plate with the tread side up; the
+        /// pre-post checks warn when it is not.
+        /// </summary>
+        public bool CutsTreadUp { get; init; }
+
+        /// <summary>
         /// The refusal for <see cref="MissingCutProfile"/> in <paramref name="nest"/>, or null when
         /// the nest's profile is on file. Every post that reads profiles throws it before writing.
         /// </summary>

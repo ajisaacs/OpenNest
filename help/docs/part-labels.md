@@ -109,7 +109,8 @@ Each label has the part name in large type, then:
 - the nest name, the plate number and, when the plate runs more than once, which sheet
   (**sheet 2/3**), then **3 of 12**: this is the 3rd of the 12 pieces of this part in the
   whole nest,
-- the thickness and material.
+- the thickness and material, with **TREAD UP** or **TREAD DOWN** first on tread plate when the
+  part's [tread side](cad-converter.md#tread-side) is set.
 
 A black **F** in the corner marks a part that goes to forming, as on the nest report. Text
 too long for its line gets smaller, then is cut off with "...".

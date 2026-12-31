@@ -30,6 +30,12 @@ public class MachineConfig
     public double? HeadRaiseSeconds { get; set; }
 
     /// <summary>
+    /// Whether the head can follow the tread of tread plate lying tread side up; null (not set)
+    /// reads as no, and posting such a nest warns.
+    /// </summary>
+    public bool? CutsTreadUp { get; set; }
+
+    /// <summary>
     /// The support grid nests assigned this machine rest on; null until saved from
     /// Nest &gt; Support Grid, when the legacy shared support-grid.json stands in.
     /// </summary>

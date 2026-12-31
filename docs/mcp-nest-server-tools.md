@@ -526,7 +526,7 @@ Tests: `tests/OpenNest.FrontEnd.Tests/McpFillCertificationTests.cs` and `McpCutO
 `update_drawing` and `remove_drawing` (`DrawingTools.cs`) change the nest's drawings, never the library.
 
 - `update_drawing` sets what the desktop's Drawing Properties sets (`DrawingProperties`: required quantity,
-  priority, cut first, allow common line, formed, name, customer) and the rotation limits Auto Nest's grid
+  priority, cut first, allow common line, formed, tread side, name, customer) and the rotation limits Auto Nest's grid
   shows. Without fields to change it shows the current ones. A name another drawing has is refused. A
   changed cut-first setting drops a pending cutting plan; as on the desktop, no setting puts an applied
   plan out of date.

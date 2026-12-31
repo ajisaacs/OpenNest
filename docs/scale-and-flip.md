@@ -19,6 +19,7 @@ line through its middle, so a part already placed on a plate keeps its place.
 | Dimensions placed in OpenNest | resized | same place on the part |
 | The file's texts and dimensions | resized | same place, still reading left to right or upward; a bend note says the other direction |
 | Label box | moved; shrinks with the part, never grows | mirrored, still readable |
+| Tread side | unchanged | up becomes down and the reverse, in the note too ([tread plate](tread-plate.md)) |
 | Cut pins | same place on the contour | same place on the contour |
 | Entity roles, exclusions, filters | unchanged | unchanged |
 
@@ -98,7 +99,8 @@ One scale applies to the whole item, so on a full drawing pick the part first
 (`flipped`), kept by split pieces, separated parts and drawing packages, and shown:
 
 - as a check mark on **Tools > Flip** and in the converter's list (`flipped`);
-- on the part printout, as **Cut bottom side up.** above the material band;
+- on the part printout, as **Cut bottom side up.** above the material band, unless a known tread side
+  already says which way up;
 - as a warning when a library update brings a revision lying the other way.
 
 Nothing else reads it: nesting, cutting and posts work from the mirrored geometry. Etched marks

@@ -429,7 +429,7 @@ equal bytes and SHA-256. The server stores each distinct package once by that ha
 
 A package holds geometry and geometry-bound data only: program, source entities and
 offset, suppressed entity IDs, entity roles, bends, cut pins, breakoffs, tabbed cutouts, dimensions,
-label box, the flipped flag and material density. Fields
+label box, the flipped flag, tread side and material density. Fields
 the server's library record owns are written as their defaults, so editing them never
 changes the hash:
 
@@ -497,6 +497,12 @@ A drawing writes `flipped: true` (`Drawing.IsFlipped`) when its part was turned 
 Converter to be cut bottom side up; it is omitted otherwise. The stored program, source entities
 and bends are already turned over, so a reader that ignores it cuts the same part. Split pieces
 and drawing packages keep it. See [scaling and flipping](scale-and-flip.md).
+
+## Drawing tread side
+
+A drawing writes `treadSide`, `"up"` or `"down"` (`Drawing.TreadSide`), for the side the tread is on
+when it is cut from tread plate, as the stored geometry lies. It is omitted when not set; an unknown
+value reads as not set. Split pieces and drawing packages keep it. See [tread plate](tread-plate.md).
 
 ## Drawing cut pins
 
