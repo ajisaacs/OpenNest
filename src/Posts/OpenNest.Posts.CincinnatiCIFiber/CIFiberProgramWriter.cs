@@ -336,7 +336,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>
         /// The start macro takes the head's position as the sheet's zero, so the head goes to the
-        /// last one first. NOT yet run on the machine. A restart keeps the head where it is: the
+        /// last one first. Run on the machine 12/31/2026. A restart keeps the head where it is: the
         /// start macro restores the saved zero itself, and the restart number is 0 on a fresh start.
         /// </summary>
         private static void WriteMoveToLastZero(TextWriter w)

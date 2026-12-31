@@ -211,14 +211,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>
         /// Move the head to the zero the last program used before the start macro takes the head's
-        /// position as this program's zero. Left out of a restart. NOT yet run on the machine.
+        /// position as this program's zero. Left out of a restart. Run on the machine 12/31/2026.
         /// </summary>
         [DisplayName("Start at the last zero")]
         [Description(
             "Before the start macro, the head raises and moves to the zero the last program started from, so the "
-                + "operator does not jog it to the sheet's corner. A restart skips the move. UNTRIED on the machine: dry "
-                + "run the first program with the laser off. The head goes wherever the last program started, so after a "
-                + "program started somewhere else, post once with this cleared and set the head at the corner by hand."
+                + "operator does not jog it to the sheet's corner. A restart skips the move. The head goes wherever the "
+                + "last program started, so after a program started somewhere else, post once with this cleared and set "
+                + "the head at the corner by hand."
         )]
         [PostSetting(SheetsSection, 3)]
         public bool StartAtLastZero { get; set; }

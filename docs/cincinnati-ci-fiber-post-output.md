@@ -236,7 +236,7 @@ $ENDIF
 L PROGRAMSTART.NC
 ```
 
-**Not yet run on the machine.** Dry run the first program with the laser off.
+Run on the machine for a full day of production (12/31/2026).
 
 - The start macro saved the last zero in `V.E.X_WORK_OFFSET` and `V.E.Y_WORK_OFFSET`, in millimeters
   of machine position. The move copies the control's own programs: rotation off, `G53` for machine
@@ -248,7 +248,9 @@ L PROGRAMSTART.NC
   test piece, a remnant), post once with the setting cleared and set the head at the corner by hand.
 - Whether the saved zero survives switching the control off is unconfirmed: check where the head goes
   on the first program of the day.
-- With the control's edge finding on, the search starts from the last zero.
+- With the control's edge finding on, the search starts from the last zero. Edge finding has run on the
+  machine (12/31/2026). It saves its own zero, 5 mm inside the corner it found, so after turning it off,
+  post once with this setting cleared and set the head at the corner by hand.
 
 ## Several sheets
 
