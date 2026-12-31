@@ -65,6 +65,47 @@ public sealed class CadImporterLayerZeroBendTests : System.IDisposable
         Assert.Equal(expected.Program.Length, actual.Program.Length);
     }
 
+    // SolidWorks drawings name the linetype this way, and give the angle without a radius.
+    [Theory]
+    [InlineData("UP 90%%d R 0.125")]
+    [InlineData("BEND UP  90%%d ")]
+    public void Import_SldCenterLineOnLayerZero_WithABendNote_IsABend(string note)
+    {
+        var result = CadImporter.Import(
+            WriteFlat("SYN-SLD", bendLayer: "0", lineType: "SLD-Center", note: note));
+
+        var bend = Assert.Single(result.Bends);
+        Assert.Equal((BendDirection.Up, 90.0), (bend.Direction, bend.Angle));
+        Assert.DoesNotContain(CutLines(result), OnBendLine);
+    }
+
+    // The same linetype draws the centerlines of holes and views.
+    [Theory]
+    [InlineData("4X HOLES")]
+    [InlineData("SUPPORT SIDE")]
+    public void Import_SldCenterLineOnLayerZero_WithoutABendNote_StaysAsItWas(string note)
+    {
+        var result = CadImporter.Import(
+            WriteFlat("SYN-SLD-CL", bendLayer: "0", lineType: "SLD-Center", note: note));
+
+        Assert.Empty(result.Bends);
+        Assert.Contains(CutLines(result), OnBendLine);
+    }
+
+    [Theory]
+    [InlineData("CENTERX2", false)]
+    [InlineData("SLD-Center", false)]
+    [InlineData("SLD-Center", true)]
+    public void Import_BendLineDrawnTwice_IsOneBend(string lineType, bool reversed)
+    {
+        var result = CadImporter.Import(WriteFlat(
+            "SYN-TWICE", bendLayer: "0", lineType: lineType,
+            repeat: reversed ? (10, 0) : (0, 10)));
+
+        Assert.Single(result.Bends);
+        Assert.DoesNotContain(CutLines(result), OnBendLine);
+    }
+
     [Fact]
     public void Import_SolidLineOnLayerZero_StaysCutGeometry()
     {
@@ -103,7 +144,12 @@ public sealed class CadImporterLayerZeroBendTests : System.IDisposable
 
     // A made-up 10 x 20 flat with one bend across it, the outline on layer 0 as one-layer
     // exporters write it, and the bend line and its note on the given layer.
-    private string WriteFlat(string name, string bendLayer, string lineType = "CENTERX2")
+    private string WriteFlat(
+        string name,
+        string bendLayer,
+        string lineType = "CENTERX2",
+        string note = "UP 90%%d R 0.125",
+        (double From, double To)? repeat = null)
     {
         var document = new CadDocument();
         var layer = bendLayer == "0" ? document.Layers["0"] : new AcadLayer(bendLayer);
@@ -121,10 +167,17 @@ public sealed class CadImporterLayerZeroBendTests : System.IDisposable
             bendLine.LineType = center;
         }
         document.Entities.Add(bendLine);
+        if (repeat is { } again)
+            document.Entities.Add(
+                new AcadLine(new XYZ(again.From, BendY, 0), new XYZ(again.To, BendY, 0))
+                {
+                    Layer = layer,
+                    LineType = bendLine.LineType,
+                });
         document.Entities.Add(
             new MText
             {
-                Value = "UP 90%%d R 0.125",
+                Value = note,
                 InsertPoint = new XYZ(5, BendY + 0.1, 0),
                 Height = 0.18,
                 Layer = layer,

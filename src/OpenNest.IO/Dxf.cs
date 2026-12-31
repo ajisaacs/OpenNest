@@ -187,11 +187,12 @@ namespace OpenNest.IO
             var arcs = new List<Arc>();
             var circles = new List<Circle>();
             var filter = layerFilter ?? IsNonCutLayer;
+            var bendLines = SolidWorksBendDetector.FindBendLines(source);
             var tracedArcs = FindTracedArcs(source);
 
             foreach (var entity in source)
             {
-                if (filter(LayerFor(entity, tracedArcs)))
+                if (filter(LayerFor(entity, bendLines, tracedArcs)))
                     continue;
 
                 switch (entity)
@@ -258,10 +259,12 @@ namespace OpenNest.IO
         // and never also as cut geometry. So is an arc traced over the outline there, which
         // would cut the edge under it twice and leave the outline unable to close.
         private static string LayerFor(
-            ACadSharp.Entities.Entity entity, HashSet<AcadArc> tracedArcs) =>
+            ACadSharp.Entities.Entity entity,
+            HashSet<AcadLine> bendLines,
+            HashSet<AcadArc> tracedArcs) =>
             entity switch
             {
-                AcadLine line when SolidWorksBendDetector.IsBendLine(line) => "BEND",
+                AcadLine line when bendLines.Contains(line) => "BEND",
                 AcadArc arc when tracedArcs.Contains(arc) => "BEND",
                 _ => entity.Layer?.Name,
             };

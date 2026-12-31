@@ -38,15 +38,39 @@ namespace OpenNest.IO.Bending
 
         public List<Bend> DetectBends(CadDocument document)
         {
-            var bendLines = FindBendLines(document);
-            var bendNotes = FindBendNotes(document);
-
-            if (bendLines.Count == 0)
+            var entities = DxfDrawingSpace.Find(document).Entities.ToList();
+            var read = ReadBends(entities);
+            if (read.Count == 0)
                 return new List<Bend>();
 
+            var edges = FindLayerZeroEdges(entities, read.Select(r => r.Line).ToHashSet());
+            var bends = read
+                .Where(r => !IsTracedEdge(r.Bend, r.Line, edges))
+                .Select(r => r.Bend)
+                .Where(b => !b.Radius.HasValue || b.Radius.Value <= MaxBendRadius);
+            return WithoutRepeats(bends);
+        }
+
+        /// <summary>
+        /// The lines of <paramref name="source"/> that mark bends. DXF import treats them as bend
+        /// geometry, never as cut geometry.
+        /// </summary>
+        internal static HashSet<ACadSharp.Entities.Line> FindBendLines(
+            IEnumerable<ACadSharp.Entities.Entity> source
+        ) => ReadBends(source).Select(r => r.Line).ToHashSet();
+
+        private static List<(ACadSharp.Entities.Line Line, Bend Bend)> ReadBends(
+            IEnumerable<ACadSharp.Entities.Entity> source
+        )
+        {
+            var lines = source.OfType<ACadSharp.Entities.Line>().Where(MayBeBendLine).ToList();
+            if (lines.Count == 0)
+                return [];
+
+            var bendNotes = FindBendNotes(source);
             var bends = new List<Bend>();
 
-            foreach (var line in bendLines)
+            foreach (var line in lines)
             {
                 var start = new Vector(line.StartPoint.X, line.StartPoint.Y);
                 var end = new Vector(line.EndPoint.X, line.EndPoint.Y);
@@ -68,12 +92,27 @@ namespace OpenNest.IO.Bending
             MatchNotesInSplitBendGaps(bends, bendNotes);
             PropagateCollinearBendNotes(bends);
 
-            var edges = FindLayerZeroEdges(document);
-            return bends
-                .Where((bend, i) => !IsTracedEdge(bend, bendLines[i], edges))
-                .Where(b => !b.Radius.HasValue || b.Radius.Value <= MaxBendRadius)
+            return lines
+                .Zip(bends)
+                .Where(pair => IsMarkedAsBend(pair.First) || pair.Second.Angle.HasValue)
                 .ToList();
         }
+
+        // Some drawings draw a bend line twice, one over the other.
+        private static List<Bend> WithoutRepeats(IEnumerable<Bend> bends)
+        {
+            var kept = new List<Bend>();
+            foreach (var bend in bends)
+            {
+                if (!kept.Exists(other => IsSameLine(other, bend)))
+                    kept.Add(bend);
+            }
+            return kept;
+        }
+
+        private static bool IsSameLine(Bend a, Bend b) =>
+            (a.StartPoint == b.StartPoint && a.EndPoint == b.EndPoint)
+            || (a.StartPoint == b.EndPoint && a.EndPoint == b.StartPoint);
 
         /// <summary>
         /// A line on layer 0 is a bend only by its linetype, which a sketch line left over the
@@ -240,23 +279,26 @@ namespace OpenNest.IO.Bending
             return perp <= distanceTolerance;
         }
 
-        private List<ACadSharp.Entities.Line> FindBendLines(CadDocument document)
-        {
-            return DxfDrawingSpace
-                .Find(document)
-                .Entities.OfType<ACadSharp.Entities.Line>()
-                .Where(IsBendLine)
-                .ToList();
-        }
+        /// <summary>
+        /// A line drawn as SolidWorks draws bends: a center-type line on the <c>BEND</c> layer or
+        /// on layer 0, where exporters that put everything on one layer mark bends only by
+        /// linetype.
+        /// </summary>
+        private static bool MayBeBendLine(ACadSharp.Entities.Line line) =>
+            (IsOnBendLayer(line) || IsOnLayerZero(line))
+            && line.LineType?.Name?.Contains("CENTER", StringComparison.OrdinalIgnoreCase) == true;
 
         /// <summary>
-        /// A bend line as SolidWorks flat-pattern exports draw it: a center-type line
-        /// (<c>CENTER</c>, <c>CENTERX2</c>, ...) on the <c>BEND</c> layer or on layer 0, where
-        /// exporters that put everything on one layer mark bends only by linetype. DXF import
-        /// treats these lines as bend geometry, never as cut geometry.
+        /// Whether the line is a bend with or without a note. Flat patterns draw bends on layer 0
+        /// as <c>CENTER</c>, <c>CENTERX2</c>, ...; SolidWorks drawings as <c>SLD-Center</c>,
+        /// which they use for the centerlines of holes and views as well, so one of those is a
+        /// bend only when a bend note gives its angle.
         /// </summary>
-        internal static bool IsBendLine(ACadSharp.Entities.Line line) =>
-            (line.Layer?.Name == "BEND" || IsOnLayerZero(line)) && HasCenterLineType(line);
+        private static bool IsMarkedAsBend(ACadSharp.Entities.Line line) =>
+            IsOnBendLayer(line) || HasCenterLineType(line);
+
+        private static bool IsOnBendLayer(ACadSharp.Entities.Entity entity) =>
+            entity.Layer?.Name == "BEND";
 
         internal static bool IsOnLayerZero(ACadSharp.Entities.Entity entity) =>
             entity.Layer?.Name == "0";
@@ -264,22 +306,21 @@ namespace OpenNest.IO.Bending
         internal static bool HasCenterLineType(ACadSharp.Entities.Entity entity) =>
             entity.LineType?.Name?.Contains("CENTER") == true;
 
-        private static List<OpenNest.Geometry.Line> FindLayerZeroEdges(CadDocument document) =>
-            DxfDrawingSpace
-                .Find(document)
-                .Entities.OfType<ACadSharp.Entities.Line>()
-                .Where(line => IsOnLayerZero(line) && !IsBendLine(line))
+        private static List<OpenNest.Geometry.Line> FindLayerZeroEdges(
+            IEnumerable<ACadSharp.Entities.Entity> source,
+            HashSet<ACadSharp.Entities.Line> bendLines
+        ) =>
+            source
+                .OfType<ACadSharp.Entities.Line>()
+                .Where(line => IsOnLayerZero(line) && !bendLines.Contains(line))
                 .Select(line => line.ToOpenNest())
                 .ToList();
 
-        private List<MText> FindBendNotes(CadDocument document)
-        {
-            return DxfDrawingSpace
-                .Find(document)
-                .Entities.OfType<MText>()
+        private static List<MText> FindBendNotes(IEnumerable<ACadSharp.Entities.Entity> source) =>
+            source
+                .OfType<MText>()
                 .Where(t => GetBendDirection(t.Value) != BendDirection.Unknown)
                 .ToList();
-        }
 
         private static BendDirection GetBendDirection(string text)
         {
