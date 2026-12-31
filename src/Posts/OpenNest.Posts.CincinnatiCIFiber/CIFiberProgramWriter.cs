@@ -242,7 +242,10 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         {
             // Check every sheet before writing anything.
             Validate(runs.Select(run => run.Plate).ToList(), singleProgram: true);
-            var cuts = runs.Select(run => run.Plate).Distinct().ToDictionary(plate => plate, PartCuts);
+            var inchesPerUnit = nest.Units == Units.Millimeters ? 1.0 / MillimetersPerInch : 1.0;
+            var lockDistance = _config.HeadHeightLockDistance / inchesPerUnit;
+            var cuts = runs.Select(run => run.Plate).Distinct()
+                .ToDictionary(plate => plate, plate => PartCuts(plate, lockDistance));
             var firstLabels = NumberSheets(runs, cuts);
 
             WriteHeader(nest, runs.Count > 0 ? runs[0].Plate : nest.Plates.FirstOrDefault(), runs, w);
@@ -252,7 +255,6 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             CIFiberFormatter.Line(w, "$GOTO NP3:");
             CIFiberFormatter.Line(w, "N0:");
 
-            var inchesPerUnit = nest.Units == Units.Millimeters ? 1.0 / MillimetersPerInch : 1.0;
             for (var s = 0; s < runs.Count; s++)
             {
                 var run = runs[s];
@@ -522,7 +524,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// marks are left out, a head raise planned for a mark's rapid moves to the next contour,
         /// since the head now travels straight there.
         /// </summary>
-        private List<PartCut> PartCuts(Plate plate)
+        private List<PartCut> PartCuts(Plate plate, double lockDistance)
         {
             var parts = new List<PartCut>();
             var raise = false;
@@ -533,7 +535,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 var cuts = new List<PostContour>();
                 var reversed = IsReversed(part);
                 raise |= reversed;
-                foreach (var contour in reversed ? [ReversedCutOff(part)] : PostContours.Extract(part))
+                var contours = reversed ? [ReversedCutOff(part)] : PlannedContours(part, lockDistance);
+                foreach (var contour in contours)
                 {
                     if (!contour.IsMark && contour.Cuts.Any(PostContours.IsScribe))
                         throw new InvalidOperationException(
@@ -558,7 +561,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     written[0].Raised = true;
                     leavesFarEdge = false;
                 }
-                leavesFarEdge |= reversed;
+                // A segment planned from the far edge but written as one cut ends there instead.
+                leavesFarEdge |= reversed
+                    || part.BaseDrawing?.IsCutOff == true && CutOff.StartsAtFarEdge(part.Program) && contours.Count == 1;
             }
 
             // The grain marks (the drops' and any placed by hand) are etched before anything is cut
@@ -575,6 +580,17 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 parts[0].Contours.InsertRange(0, marks);
             }
             return parts;
+        }
+
+        /// <summary>
+        /// The part's contours as planned, with a cut-off's head-height lock moved inside the far edge.
+        /// </summary>
+        private IReadOnlyList<PostContour> PlannedContours(Part part, double lockDistance)
+        {
+            var planned = PostContours.Extract(part);
+            return part.BaseDrawing?.IsCutOff == true && _config.HasHeadHeightLockCodes()
+                ? CIFiberHeadLock.LockedInsideEdge(planned, lockDistance)
+                : planned;
         }
 
         /// <summary>

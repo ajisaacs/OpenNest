@@ -163,6 +163,12 @@ public sealed class PostedCut
     /// </summary>
     public bool HeadHeightLocked { get; set; }
 
+    /// <summary>
+    /// Where the program locks (<c>Lock</c>) or unlocks the head height: before the move at
+    /// <c>Before</c> in <see cref="Moves"/> (its count: after the last move; -1: before the pierce).
+    /// </summary>
+    public List<(int Before, bool Lock)> HeadLocks { get; } = new();
+
     /// <summary>The line the cut starts on (its label or first macro).</summary>
     public int FirstLine { get; set; }
 

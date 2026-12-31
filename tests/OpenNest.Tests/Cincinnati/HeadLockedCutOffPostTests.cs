@@ -72,15 +72,93 @@ public class HeadLockedCutOffPostTests
     }
 
     [Fact]
-    public void CiFiberPost_FromTheFarEdge_LocksAroundTheOvercutAndUnlocksBeforeCuttingBack()
+    public void CiFiberPost_TowardTheFarEdge_LocksShortOfItAndEndsTheCutLocked()
+    {
+        var lines = CiFiberLines(Nest(farEdgeFirst: false));
+
+        // Past the edge there is no sheet under the nozzle, so following is never turned on there.
+        AssertBlock(lines, "G1X40Y59.6", LockCode, "G1X40Y61.5", "/L \"ZHSOFF\"");
+        Assert.DoesNotContain(UnlockCode, lines);
+    }
+
+    [Fact]
+    public void CiFiberPost_FromTheFarEdge_PiercesShortOfItAndUnlocksBackOverTheSheet()
     {
         var lines = CiFiberLines(Nest(farEdgeFirst: true));
 
+        AssertBlock(lines, LockCode, "G1X40Y61.5", "/L \"ZHSOFF\"");
+        AssertBlock(lines, UnlockCode, "G1X40Y0", "/L \"ZHSOFF\"");
+        Assert.Equal(["G0X40Y59.6", "G0X40Y59.6"], lines.Where(line => line.StartsWith("G0X")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CiFiberPost_CutShorterThanTheLockDistance_IsCutOnceLockedFromItsNearEnd(bool farEdgeFirst)
+    {
+        var lines = CiFiberLines(Nest(farEdgeFirst), lockDistance: 75);
+
+        AssertBlock(lines, LockCode, "G1X40Y61.5", "/L \"ZHSOFF\"");
+        Assert.Equal("G0X40Y0", Assert.Single(lines, line => line.StartsWith("G0X")));
+        Assert.DoesNotContain(UnlockCode, lines);
+    }
+
+    [Fact]
+    public void CiFiberPost_LockDistanceIsInInchesInAMetricNest()
+    {
+        var nest = Nest(farEdgeFirst: false);
+        nest.Units = Units.Millimeters;
+
+        AssertBlock(CiFiberLines(nest), "G1X40Y49.84", LockCode, "G1X40Y61.5");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CiFiberPost_LocksInsideALowFarEdge(bool farEdgeFirst)
+    {
+        var nest = Nest(farEdgeFirst);
+        var plate = nest.Plates[0];
+        plate.Quadrant = 3;
+        plate.CutOffs[0].Position = new Vector(-40, 0);
+        plate.RegenerateCutOffs(new CutOffSettings());
+
+        var lines = CiFiberLines(nest);
+
         var locked = lines.IndexOf(LockCode);
-        var unlocked = lines.IndexOf(UnlockCode);
-        Assert.True(locked > 0 && unlocked > locked, string.Join("\n", lines));
-        AssertLine(lines, lines[locked + 1], "G1X40Y61.5");
-        AssertLine(lines, lines[unlocked + 1], "G1X40Y0");
+        Assert.Equal("G1X-40Y-61.5", lines[locked + 1]);
+        Assert.Contains(lines, line => line.EndsWith("X-40Y-59.6"));
+        Assert.DoesNotContain(lines, line => line.EndsWith("Y-60"));
+    }
+
+    [Fact]
+    public void CiFiberPost_WritesAndReadsBackTheControlsOwnLockMacros()
+    {
+        var config = new CIFiberPostConfig { HeadHeightLockCode = "/L \"L16\"", HeadHeightUnlockCode = "/L \"L15\"" };
+        using var stream = new MemoryStream();
+
+        new CIFiberPostProcessor(config).Post(Nest(farEdgeFirst: false), stream);
+
+        AssertBlock(Lines(stream), "/L \"L4\"", "/L \"L6\"", "G1X40Y59.6", "/L \"L16\"", "G1X40Y61.5", "/L \"ZHSOFF\"");
+    }
+
+    [Theory]
+    [InlineData(false, "G1X40Y59.6", "G1X40Y60")]
+    [InlineData(true, "G0X40Y59.6", "G0X40Y60")]
+    public void CiFiberReadBack_RefusesALockAtTheEdge(bool farEdgeFirst, string lockPoint, string edge)
+    {
+        var nest = Nest(farEdgeFirst);
+        var config = CiFiberConfig();
+        var writer = new StringWriter();
+        new CIFiberProgramWriter(config).Write(nest, writer);
+        var program = writer.ToString();
+        var check = new CIFiberReadBackCheck(config);
+        check.EnsureMatches(nest, [nest.Plates[0]], program);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            check.EnsureMatches(nest, [nest.Plates[0]], program.Replace(lockPoint, edge)));
+        Assert.Throws<InvalidOperationException>(() =>
+            check.EnsureMatches(nest, [nest.Plates[0]], program.Replace(LockCode, "").Replace(UnlockCode, "")));
     }
 
     [Fact]
@@ -211,6 +289,97 @@ public class HeadLockedCutOffPostTests
         Assert.False(report.CanPost(false) && skipped > 0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CiFiberPost_SegmentAsLongAsTheLockDistance_Posts(bool farEdgeFirst)
+    {
+        // 60 - 59.6 is not exactly 0.4 in floating point.
+        var nest = Nest(farEdgeFirst);
+        nest.Plates[0].CutOffs[0].StartLimit = 59.6;
+        nest.Plates[0].RegenerateCutOffs(new CutOffSettings { MinSegmentLength = 0 });
+
+        AssertBlock(CiFiberLines(nest), LockCode, "G1X40Y61.5", "/L \"ZHSOFF\"");
+    }
+
+    [Theory]
+    [InlineData(false, "G1X40Y61.5\n", "G1X40Y61.5\n" + UnlockCode + "\n")] // Unlocked past the edge.
+    [InlineData(false, LockCode, UnlockCode)]
+    [InlineData(false, LockCode + "\nG1X40Y61.5", "G1X40Y61.5\n" + LockCode)]
+    [InlineData(true, UnlockCode, LockCode)]
+    [InlineData(true, UnlockCode + "\n", "")]
+    // Unlocked before the rapid back, while the head is still past the edge.
+    [InlineData(true, "V.E.R3=2\nG0X40Y59.6\n/L \"L4\"\n/L \"L6\"\n" + UnlockCode,
+        "V.E.R3=2\n" + UnlockCode + "\nG0X40Y59.6\n/L \"L4\"\n/L \"L6\"")]
+    // The pierce macro starts height following again, which undoes a lock before it.
+    [InlineData(true, "V.E.R3=1\nG0X40Y59.6\n/L \"L4\"\n/L \"L6\"\n" + LockCode,
+        "V.E.R3=1\nG0X40Y59.6\n" + LockCode + "\n/L \"L4\"\n/L \"L6\"")]
+    public void CiFiberReadBack_RefusesALockOrUnlockInTheWrongPlace(bool farEdgeFirst, string written, string edited)
+    {
+        var nest = Nest(farEdgeFirst);
+        var writer = new StringWriter();
+        new CIFiberProgramWriter(CiFiberConfig()).Write(nest, writer);
+        var program = writer.ToString().Replace("\r\n", "\n");
+        var check = new CIFiberReadBackCheck(CiFiberConfig());
+        check.EnsureMatches(nest, [nest.Plates[0]], program);
+        Assert.Contains(written, program);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            check.EnsureMatches(nest, [nest.Plates[0]], program.Replace(written, edited)));
+    }
+
+    [Theory]
+    [InlineData(LockCode, UnlockCode)]
+    [InlineData(LockCode + "\nG1X40Y61.5", "G1X40Y61.5\n" + LockCode)]
+    public void CiFiberReadBack_ChecksTheLockOnEveryRepeatOfASheet(string written, string edited)
+    {
+        var nest = Nest(farEdgeFirst: false);
+        nest.Plates[0].Quantity = 2;
+        var config = CiFiberConfig();
+        config.OneProgramPerSheet = false;
+        var writer = new StringWriter();
+        new CIFiberProgramWriter(config).Write(nest, writer);
+        var program = writer.ToString().Replace("\r\n", "\n");
+        var check = new CIFiberReadBackCheck(config);
+        check.EnsureMatches(nest, [nest.Plates[0]], program);
+        var second = program.LastIndexOf(written);
+        Assert.True(second > program.IndexOf(written));
+
+        Assert.Throws<InvalidOperationException>(() => check.EnsureMatches(nest, [nest.Plates[0]],
+            program[..second] + edited + program[(second + written.Length)..]));
+    }
+
+    [Fact]
+    public void CiFiberPost_RaisesTheHeadAroundAShortFarEdgeStartCutTheOtherWay()
+    {
+        var nest = Nest(farEdgeFirst: true);
+        nest.Plates[0].CutOffs.Add(new CutOff(new Vector(80, 0), CutOffAxis.Vertical));
+        nest.Plates[0].RegenerateCutOffs(new CutOffSettings());
+
+        var lines = CiFiberLines(nest, lockDistance: 75, headRaise: "M212");
+
+        Assert.Equal("M212", lines[lines.IndexOf("G0X40Y0") - 1]);
+        Assert.Equal("M212", lines[lines.IndexOf("G0X80Y0") - 1]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CiFiberPost_KeepsThePlannedRaiseBeforeALockedCutOff(bool farEdgeFirst)
+    {
+        var nest = Nest(farEdgeFirst);
+        nest.Plates[0].CutOffs[0].SafetyRaises = [true];
+        nest.Plates[0].RegenerateCutOffs(new CutOffSettings());
+
+        var lines = CiFiberLines(nest, headRaise: "M212");
+
+        Assert.Equal("M212", lines[lines.FindIndex(line => line.StartsWith("G0X")) - 1]);
+    }
+
+    [Fact]
+    public void CiFiberConfig_NegativeLockDistanceIsZero() =>
+        Assert.Equal(0, CIFiberPostConfig.FromJson("{\"HeadHeightLockDistance\":-0.5}").HeadHeightLockDistance);
+
     private static Nest Nest(bool farEdgeFirst)
     {
         var nest = new Nest("HEADLOCK");
@@ -238,17 +407,23 @@ public class HeadLockedCutOffPostTests
         return Lines(stream);
     }
 
-    private static List<string> CiFiberLines(Nest nest)
+    private static CIFiberPostConfig CiFiberConfig() =>
+        new() { HeadHeightLockCode = LockCode, HeadHeightUnlockCode = UnlockCode };
+
+    private static List<string> CiFiberLines(Nest nest, double? lockDistance = null, string headRaise = "")
     {
-        var post = new CIFiberPostProcessor(new CIFiberPostConfig
-        {
-            HeadHeightLockCode = LockCode,
-            HeadHeightUnlockCode = UnlockCode,
-        });
+        var config = CiFiberConfig();
+        config.HeadHeightLockDistance = lockDistance ?? config.HeadHeightLockDistance;
+        config.HeadRaiseCode = headRaise;
         using var stream = new MemoryStream();
-        post.Post(nest, stream);
+        new CIFiberPostProcessor(config).Post(nest, stream);
         return Lines(stream);
     }
+
+    // The lines appear together, in this order.
+    private static void AssertBlock(List<string> lines, params string[] block) =>
+        Assert.True(Enumerable.Range(0, lines.Count).Any(i => lines.Skip(i).Take(block.Length).SequenceEqual(block)),
+            $"Expected '{string.Join(" | ", block)}' in:\n" + string.Join("\n", lines));
 
     // A posted line holds the expected move (a kerf-compensation code may come first).
     private static void AssertLine(List<string> lines, string line, string move) =>

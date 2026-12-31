@@ -348,18 +348,44 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// <summary>Block that locks the head height before a cut-off overcuts past the far sheet edge.</summary>
         [DisplayName("Head height lock")]
         [Description(
-            "Written before a cut-off overcuts past the far sheet edge. Blank (either box) = not set: the overcut is left out and the cut stops at the nominal edge, with a warning when posting."
+            "Stops height following before a cut-off runs past the far sheet edge. The control's own macro is "
+                + "/L \"L16\", not yet tried from OpenNest. Blank (either box) = not set: the overcut is left out "
+                + "and the cut stops at the nominal edge, with a warning when posting."
         )]
         [PostSetting(MacrosSection, 7)]
         public string HeadHeightLockCode { get; set; } = "";
 
-        /// <summary>Block that releases the head height lock after a cut-off's overcut.</summary>
+        /// <summary>
+        /// Block that releases the head height lock when a cut-off started at the far edge is back over
+        /// the sheet. A cut-off that ends past the edge has no sheet to follow, so it ends locked.
+        /// </summary>
         [DisplayName("Head height unlock")]
         [Description(
-            "Written after a cut-off's overcut, back at the nominal sheet edge. Blank (either box) = not set: the overcut is left out and the cut stops at the nominal edge, with a warning when posting."
+            "Starts height following again, only for a cut-off that starts at the far edge, once it is back "
+                + "over the sheet. A cut-off that ends past the edge ends locked. The control's own macro is "
+                + "/L \"L15\", not yet tried from OpenNest. Blank (either box) = not set: the overcut is left "
+                + "out and the cut stops at the nominal edge, with a warning when posting."
         )]
         [PostSetting(MacrosSection, 8)]
         public string HeadHeightUnlockCode { get; set; } = "";
+
+        /// <summary>
+        /// How far inside the nominal far sheet edge the head height is locked, in inches, so a sheet
+        /// a little short of nominal is still under the nozzle. The control's skeleton programs use 10 mm.
+        /// </summary>
+        [DisplayName("Lock before edge (in)")]
+        [Description(
+            "How far before the far sheet edge the head height is locked, in inches, so a sheet that is "
+                + "a little short is still under the nozzle. Used only when both lock boxes are filled in."
+        )]
+        [PostSetting(MacrosSection, 9, Minimum = 0, Maximum = 12, DecimalPlaces = 3)]
+        public double HeadHeightLockDistance
+        {
+            get => _headHeightLockDistance;
+            set => _headHeightLockDistance = System.Math.Max(0, value);
+        }
+
+        private double _headHeightLockDistance = 0.4;
 
         /// <summary>
         /// Block that raises the head higher before a rapid Plan Cutting marked to raise it: over parts
@@ -373,7 +399,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 + "parts already cut, or longer than \"Safety raise rapids over\" in Cutting Parameters. "
                 + "Blank writes nothing extra."
         )]
-        [PostSetting(MacrosSection, 9)]
+        [PostSetting(MacrosSection, 10)]
         public string HeadRaiseCode { get; set; } = "";
 
         /// <summary>Whether the head-raise block is set.</summary>

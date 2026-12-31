@@ -26,6 +26,7 @@
   "ProgramEndMacro": "PROGRAMEND.NC",
   "HeadHeightLockCode": "",
   "HeadHeightUnlockCode": "",
+  "HeadHeightLockDistance": 0.4,
   "HeadRaiseCode": "",
   "MaterialCodes": {
     "Mild Steel": "MSN",

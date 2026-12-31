@@ -37,7 +37,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private sealed record Move(Motion Motion, double Length);
 
         private sealed record Cut(string PartName, Vector Pierce, PostedCompensation Compensation, bool Raised,
-            List<Move> Moves);
+            List<Move> Moves, IReadOnlyList<(int Before, bool Lock)> HeadLocks);
 
         /// <summary>
         /// Refuses <paramref name="program"/> unless it cuts <paramref name="plates"/>, in order,
@@ -45,7 +45,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// </summary>
         public void EnsureMatches(Nest nest, IReadOnlyList<Plate> plates, string program)
         {
-            var expected = plates.Select(ExpectedCuts).ToList();
+            var expected = plates.Select(plate => ExpectedCuts(plate, LockDistance(nest))).ToList();
             if (expected.All(cuts => cuts.Count == 0))
                 return;
 
@@ -113,6 +113,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             // An extra raise is harmless; a missing one leaves the head lower than the settings ask for.
             if (_config.HasHeadRaiseCode() && expected.Raised && !read.Raised)
                 return "does not raise the head before its rapid";
+            if (!expected.HeadLocks.SequenceEqual(read.HeadLocks))
+                return "does not lock and unlock the head height where it should at the far sheet edge";
             if (expected.Moves.Count != read.Moves.Count)
                 return $"has {read.Moves.Count} moves, not {expected.Moves.Count}";
 
@@ -141,7 +143,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         // ----- what the plates should cut -----
 
         /// <summary>The plate's cuts in posting order: grain marks, then each part's marks and cuts.</summary>
-        private List<Cut> ExpectedCuts(Plate plate)
+        private List<Cut> ExpectedCuts(Plate plate, double lockDistance)
         {
             var cuts = new List<Cut>();
             if (!_config.SkipScribe && GrainMarks.PostPart(plate) is { } grain)
@@ -171,6 +173,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     (contour.IsMark ? marks : through).Add(ExpectedCut(part, contour, raise));
                     raise = false;
                 }
+                if (_config.HasHeadHeightLockCodes() && part.BaseDrawing?.IsCutOff == true)
+                    through = LockedInsideEdge(through, PostContours.Extract(part), lockDistance);
                 var written = marks.Concat(through).ToList();
                 if (leavesFarEdge && written.Count > 0)
                 {
@@ -178,6 +182,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                     leavesFarEdge = false;
                 }
                 cuts.AddRange(written);
+                // Planned from the far edge but too short for it: cut once, ending there.
+                leavesFarEdge |= written.Count == 1 && part.BaseDrawing?.IsCutOff == true
+                    && CutOff.StartsAtFarEdge(part.Program);
             }
             return WithMotion(cuts);
         }
@@ -200,7 +207,42 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             var farEdge = planned.Pierce;
             var nearEnd = planned.UnlockedCuts().Single().EndPoint;
             return new Cut(part.BaseDrawing.Name ?? "", nearEnd, PostedCompensation.None, true,
-                Moves(nearEnd, [new LinearMove(farEdge)]));
+                Moves(nearEnd, [new LinearMove(farEdge)]), []);
+        }
+
+        /// <summary>The configured lock distance, in the nest's units.</summary>
+        private double LockDistance(Nest nest) =>
+            _config.HeadHeightLockDistance * (nest.Units == Units.Millimeters ? MillimetersPerInch : 1.0);
+
+        private const double MillimetersPerInch = 25.4;
+
+        /// <summary>
+        /// The cuts a segment with a locked overcut must make: from its near end to the overcut's end,
+        /// locked from the lock point on. Started at the far edge, it is two cuts out from that point;
+        /// too short to hold the point, it is one locked cut.
+        /// </summary>
+        private static List<Cut> LockedInsideEdge(List<Cut> cuts, List<PostContour> planned, double lockDistance)
+        {
+            if (planned.All(contour => contour.HeadLocks.Count == 0))
+                return cuts;
+
+            var fromFarEdge = planned.Count == 2;
+            var near = fromFarEdge ? planned[1].Cuts[0].EndPoint : planned[0].Pierce;
+            var edge = fromFarEdge ? planned[0].Pierce : planned[0].Cuts[0].EndPoint;
+            var beyond = planned[0].Cuts[^1].EndPoint;
+
+            Cut Expect(Cut cut, Vector pierce, (int, bool) change, params Motion[] moves) =>
+                cut with { Pierce = pierce, Moves = Moves(pierce, moves), HeadLocks = [change] };
+
+            var unlocked = near.DistanceTo(edge) - lockDistance;
+            if (unlocked <= OpenNest.Math.Tolerance.Epsilon)
+                return [Expect(cuts[0] with { Raised = cuts[0].Raised || fromFarEdge }, near, (0, true), new LinearMove(beyond))];
+
+            var lockPoint = near + (beyond - near) * (unlocked / near.DistanceTo(beyond));
+            return fromFarEdge
+                ? [Expect(cuts[0], lockPoint, (0, true), new LinearMove(beyond)),
+                    Expect(cuts[1], lockPoint, (0, false), new LinearMove(near))]
+                : [Expect(cuts[0], near, (1, true), new LinearMove(lockPoint), new LinearMove(beyond))];
         }
 
         private Cut ExpectedCut(Part part, PostContour contour, bool raised)
@@ -223,14 +265,15 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             motions.AddRange(withoutLockedCuts ? contour.UnlockedCuts() : contour.Cuts);
 
             return new Cut(part.BaseDrawing?.Name ?? "", pierce, compensation, raised,
-                Moves(pierce, motions));
+                Moves(pierce, motions), []);
         }
 
         // ----- what the program cuts -----
 
         private List<Cut> ReadCuts(PostedSheet sheet) =>
             WithMotion(sheet.Parts.SelectMany(part => part.Cuts.Select(cut =>
-                new Cut(part.Name, cut.Pierce, cut.Compensation, cut.RaisedBefore, Moves(cut.Pierce, cut.Moves)))));
+                new Cut(part.Name, cut.Pierce, cut.Compensation, cut.RaisedBefore, Moves(cut.Pierce, cut.Moves),
+                    cut.HeadLocks))));
 
         // ----- motion -----
 

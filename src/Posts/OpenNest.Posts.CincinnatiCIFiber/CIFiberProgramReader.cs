@@ -1054,7 +1054,8 @@ public sealed class CIFiberProgramReader
             _pendingLabel = 0;
             _pendingLabelLine = 0;
             _remainderNext = false;
-            _cut.Cut.HeadHeightLocked = _lockNext;
+            if (_lockNext)
+                MarkHeight(_cut.Cut, locks: true);
             _lockNext = false;
         }
 
@@ -1065,11 +1066,19 @@ public sealed class CIFiberProgramReader
         private void HeightLock(bool locks)
         {
             if (_cut != null)
-                _cut.Cut.HeadHeightLocked = true;
+                MarkHeight(_cut.Cut, locks);
             else if (locks)
                 _lockNext = true;
             else if (_lastCut != null)
-                _lastCut.HeadHeightLocked = true;
+                MarkHeight(_lastCut, locks: false);
+        }
+
+        private static void MarkHeight(PostedCut cut, bool locks)
+        {
+            cut.HeadHeightLocked = true;
+            // The cutting condition starts height following itself, so a change ahead of it is not in the cut.
+            var beforePierce = cut.Moves.Count == 0 && string.IsNullOrEmpty(cut.Condition);
+            cut.HeadLocks.Add((beforePierce ? -1 : cut.Moves.Count, locks));
         }
 
         /// <summary>Ends the cut being read; one with no moves (a pierce macro before the end macro) is dropped.</summary>
@@ -1265,7 +1274,8 @@ public sealed class CIFiberProgramReader
         private static bool SameCut(PostedCut a, PostedCut b)
         {
             if (a.Kind != b.Kind || a.Condition != b.Condition || a.Compensation != b.Compensation
-                || a.RaisedBefore != b.RaisedBefore || a.HeadHeightLocked != b.HeadHeightLocked || !Near(a.Pierce, b.Pierce) || a.Moves.Count != b.Moves.Count)
+                || a.RaisedBefore != b.RaisedBefore || !a.HeadLocks.SequenceEqual(b.HeadLocks)
+                || !Near(a.Pierce, b.Pierce) || a.Moves.Count != b.Moves.Count)
                 return false;
             for (var m = 0; m < a.Moves.Count; m++)
             {

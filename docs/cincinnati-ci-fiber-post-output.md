@@ -58,10 +58,15 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   called, so it needs no lead-in; Cincinnati's calibration program starts its open cuts the same way.
 - A head-locked cut-off overcut (see
   [automatic cutoffs](automatic-scrap-cutoffs.md#head-locked-overcut-at-the-far-edge))
-  writes the `Head height lock` block before the overcut's `G1` and the
-  `Head height unlock` block where the program unlocks: after the overcut, or,
-  for a segment started at the far edge, after the rapid back and before the
-  `G1` toward the origin. Both blocks are blank by default. While either is
+  writes the `Head height lock` block **Lock before edge** (0.4 in by default) inside the
+  nominal far edge, so a sheet a little short is still under the nozzle, then one `G1` to
+  the overcut's end and `/L "ZHSOFF"`. It never unlocks past the edge, where the head would
+  drop looking for a sheet. A segment started at the far edge is two cuts, both pierced at
+  that inside point: the locked overcut, then the cut toward the origin, with the
+  `Head height unlock` block before its `G1`. A segment no longer than the distance is one
+  locked cut from its near end. The control's own macros are `/L "L16"` (lock) and
+  `/L "L15"` (unlock); its skeleton programs lock 10 mm before the far edge the same way.
+  Neither has been tried from OpenNest, so both blocks are blank by default. While either is
   blank the post leaves the locked overcut out, so the cut stops at the nominal
   far edge (oversize stock stays attached there) and pre-post verification warns;
   a segment planned from the far edge is cut the other way instead, from its near end to
@@ -534,7 +539,7 @@ another CAM system's post settings and output for the same machine, and a code l
 | 4 | Answered: `CHANGE_PALLET.NC` swaps the pallets, and `PROGRAMEND.NC` calls it when the control's swap option is on and the pallet is marked ready. | The macro files and the control's logic. | With **One program per sheet** off, the call between sheets, and none after the last. | |
 | 5 | Answered: `G141` need not be written. | The condition macros and `L7` select it, and `ZHSOFF` cancels it. | Never written. | |
 | 6 | Is the lift after each cut enough for a long rapid over cut parts? | `ZHSOFF` lifts the head by the material's lift height, 0.25 to 1 in in the library. `M104 Z2.0`, which another CAM system writes, is in none of the macros. | The lift is the raise: a marked rapid is written with no extra code. The lift runs while the rapid starts moving. | Enter a higher raise in **Head raise**. |
-| 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. They are in none of the macros, and [not the controller's standard codes](#answered-from-the-controller-manual). The macros stop height following with `Z[DIST_CTRL OFF NO_MOVE]` and start it with `M20`. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | Fill those settings once a lock has been tried. |
+| 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. They are in none of the macros, and [not the controller's standard codes](#answered-from-the-controller-manual). The macros stop height following with `Z[DIST_CTRL OFF NO_MOVE]` and start it with `M20`. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | Try `/L "L16"` and `/L "L15"`, the control's own macros, on scrap; make them the defaults once they have worked. |
 | 8 | Is 9999 the limit for restart labels? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. Labels must be unique, as [the manual's jump rule](#answered-from-the-controller-manual) shows. | Count up through the program; more than 9999 is refused. | None expected. |
 | 9 | Answered: what `PROGRAMSTART.NC`, `PROGRAMEND.NC` and `CHANGE_PALLET.NC` contain. | The macro files; see [one program for every sheet](#one-program-for-every-sheet). | Start and end macros once a program. | |
 
