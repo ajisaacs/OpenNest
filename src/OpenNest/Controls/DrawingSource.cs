@@ -39,6 +39,7 @@ namespace OpenNest.Controls
             FileDimensions = item.FileDimensions.ToList();
             Findings = item.DimensionFindings;
             Labels = item.Labels;
+            TreadSide = item.TreadSide;
             views = new Lazy<DrawingViews>(SearchViews);
 
             // All of it is shown when a file loads, whatever the file hides.
@@ -67,6 +68,9 @@ namespace OpenNest.Controls
         public IReadOnlyList<Entity> RawEntities { get; }
 
         public IReadOnlyList<CadText> Texts { get; }
+
+        /// <summary>The side the file's notes put the tread on.</summary>
+        public TreadSide TreadSide { get; }
 
         public IReadOnlyList<FileDimension> FileDimensions { get; }
 
@@ -182,6 +186,7 @@ namespace OpenNest.Controls
             item.Dimensions = new();
             item.LabelBox = null;
             item.IsFlipped = false;
+            item.TreadSide = TreadSide;
             item.HidesBendEtch = false;
             item.ExcludesBendEtch = false;
             item.SuppressedEntityIds = null;

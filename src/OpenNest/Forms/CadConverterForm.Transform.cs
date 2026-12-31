@@ -50,6 +50,17 @@ namespace OpenNest.Forms
                         + "\n\nTo leave them off, select them, right-click and choose Exclude.");
         }
 
+        private void OnTreadSideClicked(object sender, EventArgs e)
+        {
+            if (CurrentItem is not { } item)
+                return;
+
+            item.TreadSide = sender == mnuTreadUp ? TreadSide.Up
+                : sender == mnuTreadDown ? TreadSide.Down
+                : TreadSide.NotSet;
+            fileList.RefreshItems();
+        }
+
         /// <summary>
         /// Moves everything the shown item holds and shows it again. Returns false when there is
         /// no item or the user keeps the program edits it would lose.
@@ -146,6 +157,8 @@ namespace OpenNest.Forms
             MoveAnnotations(item, transform);
             item.CutPins = item.CutPins?.Select(transform.Map).ToList();
             item.IsFlipped ^= transform.IsFlip;
+            if (transform.IsFlip)
+                item.TreadSide = TreadPlate.Flipped(item.TreadSide);
             item.TotalFactor *= transform.Factor;
             if (transform.DimensionFactor != 1)
             {

@@ -149,6 +149,7 @@ namespace OpenNest.Forms
                     FileDimensions = FileDimension.Read(result.Document, check),
                     Labels = result.Labels,
                     DimensionFindings = check,
+                    TreadSide = result.TreadSide,
                 };
                 KeepSource(item, result.BlockParts);
 
@@ -518,7 +519,11 @@ namespace OpenNest.Forms
                 pgm.Offset(-originOffset);
             }
 
-            var drawing = new Drawing(item.Name, pgm) { IsFlipped = item.IsFlipped };
+            var drawing = new Drawing(item.Name, pgm)
+            {
+                IsFlipped = item.IsFlipped,
+                TreadSide = item.TreadSide,
+            };
             drawing.Bends = item
                 .Bends.Select(b => new Bend
                 {
@@ -576,6 +581,7 @@ namespace OpenNest.Forms
                     Customer = item.Customer,
                     Bends = splitDrawing.Bends ?? new List<Bend>(),
                     IsFlipped = splitDrawing.IsFlipped,
+                    TreadSide = splitDrawing.TreadSide,
                     Bounds = result.Entities.GetBoundingBox(),
                     EntityCount = result.Entities.Count,
                 };
@@ -1599,6 +1605,7 @@ namespace OpenNest.Forms
                     Dimensions = drawing.Dimensions?.Select(d => d.Clone()).ToList() ?? new List<DrawingDimension>(),
                     LabelBox = drawing.LabelBox?.Clone(),
                     IsFlipped = drawing.IsFlipped,
+                    TreadSide = drawing.TreadSide,
                     CutPins = drawing.CutPins ?? new List<ContourCutPin>(),
                     SuppressedEntityIds =
                         drawing.SuppressedEntityIds.Count > 0
@@ -1642,6 +1649,7 @@ namespace OpenNest.Forms
                     Bounds = item.Bounds,
                     SourcePath = item.Path,
                     Name = item.Name,
+                    TreadSide = item.TreadSide,
                 };
 
                 var editedProgram =

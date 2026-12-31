@@ -67,6 +67,9 @@ namespace OpenNest.Forms
             formedHint = new Label();
             unloadLabel = new Label();
             unloadBox = new ComboBox();
+            treadSideLabel = new Label();
+            treadSideBox = new ComboBox();
+            treadSideHint = new Label();
             cutFirstBox = new CheckBox();
             cutFirstHint = new Label();
             allowCommonLineBox = new CheckBox();
@@ -305,11 +308,16 @@ namespace OpenNest.Forms
             drawingFields.Controls.Add(customerBox, 1, 1);
             drawingFields.Controls.Add(unloadLabel, 0, 2);
             drawingFields.Controls.Add(unloadBox, 1, 2);
-            drawingFields.Controls.Add(formedBox, 1, 3);
-            drawingFields.Controls.Add(formedHint, 1, 4);
+            drawingFields.Controls.Add(treadSideLabel, 0, 3);
+            drawingFields.Controls.Add(treadSideBox, 1, 3);
+            drawingFields.Controls.Add(treadSideHint, 1, 4);
+            drawingFields.Controls.Add(formedBox, 1, 5);
+            drawingFields.Controls.Add(formedHint, 1, 6);
             drawingFields.Dock = DockStyle.Fill;
             drawingFields.Name = "drawingFields";
-            drawingFields.RowCount = 5;
+            drawingFields.RowCount = 7;
+            drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             drawingFields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -350,7 +358,7 @@ namespace OpenNest.Forms
             formedBox.AutoSize = true;
             formedBox.Margin = new Padding(3, 6, 3, 0);
             formedBox.Name = "formedBox";
-            formedBox.TabIndex = 3;
+            formedBox.TabIndex = 4;
             formedBox.Text = "F&ormed after cutting";
             formedBox.UseVisualStyleBackColor = true;
             //
@@ -376,6 +384,29 @@ namespace OpenNest.Forms
             unloadBox.Name = "unloadBox";
             unloadBox.Size = new Size(200, 23);
             unloadBox.TabIndex = 2;
+            //
+            // treadSideLabel
+            //
+            treadSideLabel.Anchor = AnchorStyles.Left;
+            treadSideLabel.AutoSize = true;
+            treadSideLabel.Name = "treadSideLabel";
+            treadSideLabel.Text = "Tread s&ide";
+            //
+            // treadSideBox
+            //
+            treadSideBox.DropDownStyle = ComboBoxStyle.DropDownList;
+            treadSideBox.Margin = new Padding(3, 4, 3, 0);
+            treadSideBox.Name = "treadSideBox";
+            treadSideBox.Size = new Size(200, 23);
+            treadSideBox.TabIndex = 3;
+            //
+            // treadSideHint
+            //
+            treadSideHint.AutoSize = true;
+            treadSideHint.ForeColor = SystemColors.GrayText;
+            treadSideHint.Margin = new Padding(3, 0, 3, 4);
+            treadSideHint.Name = "treadSideHint";
+            treadSideHint.Text = OpenNest.Desktop.DrawingProperties.TreadSideHint;
             //
             // nestingGroup
             //
@@ -628,6 +659,9 @@ namespace OpenNest.Forms
         private Label formedHint;
         private Label unloadLabel;
         private ComboBox unloadBox;
+        private Label treadSideLabel;
+        private ComboBox treadSideBox;
+        private Label treadSideHint;
         private CheckBox cutFirstBox;
         private Label cutFirstHint;
         private CheckBox allowCommonLineBox;

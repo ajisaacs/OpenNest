@@ -39,6 +39,23 @@ public class DrawingPropertiesTests
         Assert.Equal("/parts/bracket.dxf", properties.SourcePath);
     }
 
+    [Theory]
+    [InlineData(TreadSide.NotSet, "Not set")]
+    [InlineData(TreadSide.Up, "Up")]
+    [InlineData(TreadSide.Down, "Down")]
+    public void TreadSide_IsReadAndSaved_InTheOrderOfItsChoices(TreadSide side, string text)
+    {
+        var drawing = Square();
+        drawing.TreadSide = side;
+        var properties = new DrawingProperties(drawing);
+        Assert.Equal(side, properties.TreadSide);
+        Assert.Equal(text, DrawingProperties.TreadSideChoices[(int)side]);
+
+        drawing.TreadSide = TreadPlate.Flipped(side);
+        properties.ApplyTo(drawing);
+        Assert.Equal(side, drawing.TreadSide);
+    }
+
     [Fact]
     public void Unload_IsReadAndSaved()
     {

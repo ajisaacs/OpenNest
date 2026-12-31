@@ -70,6 +70,10 @@ namespace OpenNest.Forms
             mnuScale.Enabled = item != null;
             mnuFlip.Enabled = item != null;
             mnuFlip.Checked = item is { IsFlipped: true };
+            mnuTreadSide.Enabled = item != null;
+            mnuTreadUp.Checked = item?.TreadSide == TreadSide.Up;
+            mnuTreadDown.Checked = item?.TreadSide == TreadSide.Down;
+            mnuTreadNotSet.Checked = item?.TreadSide == TreadSide.NotSet;
             mnuSimplify.Enabled = item != null;
             mnuLabelBox.Enabled = item != null;
             mnuExport.Enabled = item != null;

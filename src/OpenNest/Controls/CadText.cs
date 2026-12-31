@@ -50,7 +50,7 @@ namespace OpenNest.Controls
         /// <summary>
         /// The text once <paramref name="transform"/> has moved the drawing. A flipped drawing's
         /// texts cover the place they covered and still read left to right, or upward; a bend
-        /// note gives the direction seen from the other face.
+        /// note gives the direction seen from the other face, and a tread note the other side.
         /// </summary>
         internal CadText Moved(DrawingTransform transform)
         {
@@ -60,7 +60,7 @@ namespace OpenNest.Controls
             if (!transform.IsFlip)
                 return moved;
 
-            moved.Value = Bend.TurnNoteOver(Value);
+            moved.Value = TreadPlate.TurnNoteOver(Bend.TurnNoteOver(Value));
             moved.HAlign = Opposite(HAlign);
             moved.Rotation = System.Math.IEEERemainder(-Rotation, Angle.TwoPI);
             if (IsUpsideDown(moved.Rotation) && !IsUpsideDown(Rotation))

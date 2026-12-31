@@ -94,6 +94,15 @@ public class TreadSideTests
         Assert.Equal(side, TreadPlate.ReadNotes([null!, note]));
 
     [Theory]
+    [InlineData("TREAD SIDE UP", "TREAD SIDE DOWN")]
+    [InlineData("50 FLOOR PLATE\nTread side dn, deburr", "50 FLOOR PLATE\nTread side up, deburr")]
+    [InlineData("TREAD SIDE UP/DOWN", "TREAD SIDE UP/DOWN")]
+    [InlineData("BEND UP 90", "BEND UP 90")]
+    [InlineData(null, null)]
+    public void TurnNoteOver_SwapsOnlyTheTreadsSide(string? note, string? turned) =>
+        Assert.Equal(turned, TreadPlate.TurnNoteOver(note!));
+
+    [Theory]
     [InlineData("1025", "Floor Plate", true)]
     [InlineData("1025", "floor plate", true)]
     [InlineData("Tread Plate", "", true)]

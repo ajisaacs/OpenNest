@@ -29,7 +29,7 @@ namespace OpenNest.Mcp.Tools
 
         [McpServerTool(Name = "update_drawing", Title = "Update Session Drawing", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
         [Description(
-            "Change a drawing's rules in the session's nest: required quantity, priority, cut first, common lines, formed, name, "
+            "Change a drawing's rules in the session's nest: required quantity, priority, cut first, common lines, formed, tread side, name, "
                 + "customer and rotation limits. Omitted fields keep their value; with none given it only shows them. The nesting tools "
                 + "obey the limits; parts already placed stay as they lie and are counted when outside new limits. Lists each change, "
                 + "old -> new. The drawing library is not changed (update_library_drawing does that)."
@@ -41,6 +41,7 @@ namespace OpenNest.Mcp.Tools
             [Description("Cut its parts before all others")] bool? cutFirst = null,
             [Description("Allow common-line pairs; also needs the nest's commonLineUsage")] bool? allowCommonLine = null,
             [Description("Formed (bent or rolled) after cutting")] bool? formed = null,
+            [Description("For tread plate, the side the tread is on as the drawing is shown: NotSet, Up or Down")] TreadSide? treadSide = null,
             [Description("New name; refused when another drawing has it")] string name = null,
             [Description("Customer; empty clears it")] string customer = null,
             [Description("Smallest allowed rotation in degrees counterclockwise; alone, the only one allowed")] double? rotationStart = null,
@@ -69,6 +70,7 @@ namespace OpenNest.Mcp.Tools
             properties.CutFirst = cutFirst ?? properties.CutFirst;
             properties.AllowCommonLine = allowCommonLine ?? properties.AllowCommonLine;
             properties.Formed = formed ?? properties.Formed;
+            properties.TreadSide = treadSide ?? properties.TreadSide;
             properties.Name = newName ?? properties.Name;
             properties.Customer = customer?.Trim() ?? properties.Customer;
             Apply(properties, limits);
@@ -128,6 +130,7 @@ namespace OpenNest.Mcp.Tools
             ("Cut first", YesNo(drawing.CutFirst)),
             ("Allow common line", YesNo(drawing.AllowCommonLine)),
             ("Formed", YesNo(drawing.IsFormed)),
+            ("Tread side", DrawingProperties.TreadSideChoices[(int)drawing.TreadSide]),
             ("Rotation (degrees)", RotationLimits.Describe(drawing)),
         };
 

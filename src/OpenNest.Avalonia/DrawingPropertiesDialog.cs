@@ -57,6 +57,12 @@ namespace OpenNest.Avalonia
             ItemsSource = DrawingProperties.UnloadChoices.Select(choice => choice.Text).ToList(),
             MinWidth = 180,
         };
+        private readonly ComboBox treadSide = new()
+        {
+            Name = "TreadSide",
+            ItemsSource = DrawingProperties.TreadSideChoices,
+            MinWidth = 180,
+        };
         private readonly TextBlock nested = new() { Name = "Nested", VerticalAlignment = VerticalAlignment.Center };
         private readonly Border colorSwatch = new()
         {
@@ -84,6 +90,7 @@ namespace OpenNest.Avalonia
             customer.Text = properties.Customer;
             formed.IsChecked = properties.Formed;
             unload.SelectedIndex = DrawingProperties.UnloadChoiceIndex(properties.Unload);
+            treadSide.SelectedIndex = (int)properties.TreadSide;
             quantity.Value = properties.Quantity;
             priority.Value = properties.Priority;
             cutFirst.IsChecked = properties.CutFirst;
@@ -103,6 +110,7 @@ namespace OpenNest.Avalonia
                 ("Name", name, null),
                 ("Customer", customer, null),
                 ("Unload", unload, null),
+                ("Tread side", treadSide, DrawingProperties.TreadSideHint),
                 (null, formed, "Bent or rolled; marked F on the nest report"));
             var nestingGroup = Fields(
                 ("Quantity", Row(quantity, nested), null),
@@ -204,6 +212,7 @@ namespace OpenNest.Avalonia
             properties.AllowCommonLine = allowCommonLine.IsChecked == true;
             properties.Formed = formed.IsChecked == true;
             properties.Unload = DrawingProperties.UnloadChoices[System.Math.Max(unload.SelectedIndex, 0)].Handling;
+            properties.TreadSide = (TreadSide)System.Math.Max(treadSide.SelectedIndex, 0);
             return properties;
         }
 

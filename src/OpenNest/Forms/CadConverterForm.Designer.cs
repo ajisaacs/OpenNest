@@ -50,6 +50,10 @@ namespace OpenNest.Forms
             mnuSplit = new System.Windows.Forms.ToolStripMenuItem();
             mnuScale = new System.Windows.Forms.ToolStripMenuItem();
             mnuFlip = new System.Windows.Forms.ToolStripMenuItem();
+            mnuTreadSide = new System.Windows.Forms.ToolStripMenuItem();
+            mnuTreadUp = new System.Windows.Forms.ToolStripMenuItem();
+            mnuTreadDown = new System.Windows.Forms.ToolStripMenuItem();
+            mnuTreadNotSet = new System.Windows.Forms.ToolStripMenuItem();
             mnuSimplify = new System.Windows.Forms.ToolStripMenuItem();
             mnuLabelBox = new System.Windows.Forms.ToolStripMenuItem();
             mnuFindLabelBox = new System.Windows.Forms.ToolStripMenuItem();
@@ -457,7 +461,7 @@ namespace OpenNest.Forms
             // 
             // toolsMenu
             // 
-            toolsMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuSplit, mnuScale, mnuFlip, mnuSimplify, new System.Windows.Forms.ToolStripSeparator(), mnuLabelBox, new System.Windows.Forms.ToolStripSeparator(), mnuExport });
+            toolsMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuSplit, mnuScale, mnuFlip, mnuTreadSide, mnuSimplify, new System.Windows.Forms.ToolStripSeparator(), mnuLabelBox, new System.Windows.Forms.ToolStripSeparator(), mnuExport });
             toolsMenu.Name = "toolsMenu";
             toolsMenu.Opening += OnToolsMenuOpening;
             // 
@@ -481,6 +485,31 @@ namespace OpenNest.Forms
             mnuFlip.Text = "Flip";
             mnuFlip.ToolTipText = "Turn the part over so it is cut bottom side up: up bends become down bends";
             mnuFlip.Click += OnFlipClicked;
+            // 
+            // mnuTreadSide
+            // 
+            mnuTreadSide.Name = "mnuTreadSide";
+            mnuTreadSide.Text = "Tread Side";
+            mnuTreadSide.ToolTipText = "Which side of the part, as shown, the tread is on; Flip swaps it";
+            mnuTreadSide.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuTreadUp, mnuTreadDown, mnuTreadNotSet });
+            // 
+            // mnuTreadUp
+            // 
+            mnuTreadUp.Name = "mnuTreadUp";
+            mnuTreadUp.Text = "Up";
+            mnuTreadUp.Click += OnTreadSideClicked;
+            // 
+            // mnuTreadDown
+            // 
+            mnuTreadDown.Name = "mnuTreadDown";
+            mnuTreadDown.Text = "Down";
+            mnuTreadDown.Click += OnTreadSideClicked;
+            // 
+            // mnuTreadNotSet
+            // 
+            mnuTreadNotSet.Name = "mnuTreadNotSet";
+            mnuTreadNotSet.Text = "Not Set";
+            mnuTreadNotSet.Click += OnTreadSideClicked;
             // 
             // mnuSimplify
             // 
@@ -681,6 +710,10 @@ namespace OpenNest.Forms
         private System.Windows.Forms.ToolStripMenuItem mnuSplit;
         private System.Windows.Forms.ToolStripMenuItem mnuScale;
         private System.Windows.Forms.ToolStripMenuItem mnuFlip;
+        private System.Windows.Forms.ToolStripMenuItem mnuTreadSide;
+        private System.Windows.Forms.ToolStripMenuItem mnuTreadUp;
+        private System.Windows.Forms.ToolStripMenuItem mnuTreadDown;
+        private System.Windows.Forms.ToolStripMenuItem mnuTreadNotSet;
         private System.Windows.Forms.ToolStripMenuItem mnuSimplify;
         private System.Windows.Forms.ToolStripMenuItem mnuLabelBox;
         private System.Windows.Forms.ToolStripMenuItem mnuFindLabelBox;

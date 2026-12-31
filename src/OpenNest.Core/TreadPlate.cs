@@ -47,6 +47,22 @@ namespace OpenNest
             _ => TreadSide.NotSet,
         };
 
+        /// <summary>
+        /// <paramref name="note"/> with any side it puts the tread on swapped, as it reads once the
+        /// part is turned over.
+        /// </summary>
+        public static string TurnNoteOver(string note) =>
+            note == null
+                ? null
+                : SideNote.Replace(note, match =>
+                {
+                    var side = match.Groups["side"];
+                    var turned = Flipped(SideOf(side.Value)) == TreadSide.Up ? "UP" : "DOWN";
+                    if (side.Value == side.Value.ToLowerInvariant())
+                        turned = turned.ToLowerInvariant();
+                    return match.Value[..(side.Index - match.Index)] + turned;
+                });
+
         /// <summary>"TREAD UP" or "TREAD DOWN", as reports and labels print it.</summary>
         public static string Label(TreadSide side) => side switch
         {

@@ -61,6 +61,12 @@ namespace OpenNest.Forms
             set { unloadBox.SelectedIndex = DrawingProperties.UnloadChoiceIndex(value); }
         }
 
+        private TreadSide TreadSide
+        {
+            get { return (TreadSide)System.Math.Max(treadSideBox.SelectedIndex, 0); }
+            set { treadSideBox.SelectedIndex = (int)value; }
+        }
+
         private bool AllowCommonLine
         {
             get { return allowCommonLineBox.Checked; }
@@ -135,6 +141,9 @@ namespace OpenNest.Forms
             if (unloadBox.Items.Count == 0)
                 unloadBox.Items.AddRange(DrawingProperties.UnloadChoices.Select(choice => (object)choice.Text).ToArray());
             Unload = properties.Unload;
+            if (treadSideBox.Items.Count == 0)
+                treadSideBox.Items.AddRange(DrawingProperties.TreadSideChoices.ToArray<object>());
+            TreadSide = properties.TreadSide;
             Text = properties.Title;
             LoadDetails();
             UpdateNestedLabel();
@@ -151,6 +160,7 @@ namespace OpenNest.Forms
             properties.AllowCommonLine = AllowCommonLine;
             properties.Formed = Formed;
             properties.Unload = Unload;
+            properties.TreadSide = TreadSide;
             // The dialog's color is the one shown; a pending Automatic holds while it is unchanged.
             properties.Color = colorDialog1.Color;
             properties.ApplyTo(drawing);

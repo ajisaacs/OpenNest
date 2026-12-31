@@ -274,6 +274,7 @@ namespace OpenNest.Forms
                 TotalFactor = item.TotalFactor,
                 DrawnAt = item.DrawnAt,
                 IsFlipped = item.IsFlipped,
+                TreadSide = item.TreadSide,
                 HidesBendEtch = item.HidesBendEtch,
                 ExcludesBendEtch = item.ExcludesBendEtch,
                 CutPins = item.CutPins?

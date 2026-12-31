@@ -47,6 +47,26 @@ public class CadConverterTransformTests
     });
 
     [Fact]
+    public void TreadSide_IsPickedInTheMenu_AndFlipSwapsIt() => WithPart((form, item, drawing) =>
+    {
+        Assert.False(FlipIsChecked(form));
+        Assert.True(Field<ToolStripMenuItem>(form, "mnuTreadNotSet").Checked);
+        Click(form, "mnuFlip");
+        Assert.Equal(TreadSide.NotSet, item.TreadSide);
+
+        Click(form, "mnuTreadDown");
+        FlipIsChecked(form);
+        Assert.True(Field<ToolStripMenuItem>(form, "mnuTreadDown").Checked);
+        Assert.False(Field<ToolStripMenuItem>(form, "mnuTreadNotSet").Checked);
+        Assert.StartsWith("flipped — tread down — ", FileListControl.DetailText(item));
+
+        Click(form, "mnuFlip");
+        Assert.Equal(TreadSide.Up, item.TreadSide);
+        Assert.Equal(TreadSide.Up, Assert.Single(form.GetDrawings()).TreadSide);
+        Assert.Equal(TreadSide.NotSet, drawing.TreadSide);
+    });
+
+    [Fact]
     public void FlippingBack_RestoresThePart_AndItsBendEtch() => WithPart((form, item, _) =>
     {
         var etched = item.Entities.Count(e => Bend.IsEtchOf(e, item.Bends));

@@ -49,6 +49,9 @@ namespace OpenNest.Controls
         /// </summary>
         public bool IsFlipped { get; set; }
 
+        /// <summary>The side the tread is on as the part is shown (<see cref="Drawing.TreadSide"/>).</summary>
+        public TreadSide TreadSide { get; set; }
+
         /// <summary>
         /// True when a filter hid all the bend marks it last had, so ones made later are hidden.
         /// </summary>
@@ -121,6 +124,7 @@ namespace OpenNest.Controls
         private HashSet<Guid> startExcluded = new();
         private List<(Vector, Vector, BendDirection, double?, double?)> startBends;
         private double startFactor = 1;
+        private TreadSide startTreadSide;
 
         /// <summary>Takes the part as it is now for one nobody has changed yet.</summary>
         public void StartPart()
@@ -129,6 +133,7 @@ namespace OpenNest.Controls
             startExcluded = ExcludedEntityIds.ToHashSet();
             startBends = BendSettings();
             startFactor = TotalFactor;
+            startTreadSide = TreadSide;
         }
 
         /// <summary>
@@ -138,6 +143,7 @@ namespace OpenNest.Controls
         public bool IsPartEdited =>
             startIds == null
             || IsFlipped
+            || TreadSide != startTreadSide
             || System.Math.Abs(TotalFactor / startFactor - 1) > 1e-9
             || LabelBox != null
             || Breakoffs.Count + TabbedCutouts.Count + Dimensions.Count > 0
@@ -378,7 +384,8 @@ namespace OpenNest.Controls
         /// <summary>
         /// A row's second line: the part's size and its entity count. A flagged row first says
         /// what its dimensions disagree with the geometry about, so the reason is in words too
-        /// and stays in view in a narrow list. A flipped part says so next.
+        /// and stays in view in a narrow list. A flipped part says so next, and one whose tread
+        /// side is known says that.
         /// </summary>
         internal static string DetailText(FileListItem item)
         {
@@ -386,6 +393,8 @@ namespace OpenNest.Controls
             var detail = bounds != null
                 ? $"{bounds.Width:0.#} x {bounds.Length:0.#} — {item.EntityCount} entities"
                 : $"{item.EntityCount} entities";
+            if (item.TreadSide != TreadSide.NotSet)
+                detail = $"{TreadPlate.Label(item.TreadSide).ToLowerInvariant()} — {detail}";
             if (item.IsFlipped)
                 detail = $"flipped — {detail}";
             if (DrawingScale.AppliedText(item.AppliedScale) is { } scaled)

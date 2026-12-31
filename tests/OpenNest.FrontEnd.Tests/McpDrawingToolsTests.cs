@@ -34,7 +34,7 @@ public sealed class McpDrawingToolsTests
     {
         var drawing = session.GetDrawing(First);
 
-        var answer = Drawings.UpdateDrawing(First, quantity: 12, priority: 3, cutFirst: true, allowCommonLine: true, formed: true,
+        var answer = Drawings.UpdateDrawing(First, quantity: 12, priority: 3, cutFirst: true, allowCommonLine: true, formed: true, treadSide: TreadSide.Down,
             name: "1001 A01 PT09", customer: "Acme", rotationStart: 0, rotationEnd: 270, rotationStep: 90);
 
         Assert.StartsWith("Updated '1001 A01 PT09'", answer);
@@ -42,6 +42,8 @@ public sealed class McpDrawingToolsTests
         Assert.Contains("  Customer: (none) -> Acme", answer);
         Assert.Contains("  Priority: 10 -> 3", answer);
         Assert.Contains("  Cut first: no -> yes", answer);
+        Assert.Contains("  Tread side: Not set -> Down", answer);
+        Assert.Equal(TreadSide.Down, drawing.TreadSide);
         Assert.Contains("  Rotation (degrees): any -> 0 to 270 in steps of 90", answer);
         Assert.Equal((12, 3, true, true, true),
             (drawing.Quantity.Required, drawing.Priority, drawing.CutFirst, drawing.AllowCommonLine, drawing.IsFormed));

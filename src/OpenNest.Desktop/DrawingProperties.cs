@@ -40,6 +40,7 @@ public sealed class DrawingProperties
         AllowCommonLine = drawing.AllowCommonLine;
         Formed = drawing.IsFormed;
         Unload = drawing.UnloadOverride;
+        TreadSide = drawing.TreadSide;
     }
 
     /// <summary>The unload choices, in order: Automatic (null) first.</summary>
@@ -62,6 +63,12 @@ public sealed class DrawingProperties
         return 0;
     }
 
+    /// <summary>The tread side choices, in the order of <see cref="OpenNest.TreadSide"/>'s values.</summary>
+    public static System.Collections.Generic.IReadOnlyList<string> TreadSideChoices { get; } = ["Not set", "Up", "Down"];
+
+    /// <summary>What the tread side is for, shown under its box.</summary>
+    public const string TreadSideHint = "For tread plate: the side the tread is on as shown";
+
     public Drawing Drawing { get; }
 
     public Nest Nest { get; }
@@ -83,6 +90,9 @@ public sealed class DrawingProperties
 
     /// <summary>How the parts are unloaded, set by hand; null lets the shop rates' limits decide.</summary>
     public UnloadHandling? Unload { get; set; }
+
+    /// <summary>Which side the tread is on when the part is cut from tread plate.</summary>
+    public TreadSide TreadSide { get; set; }
 
     /// <summary>The color shown; set it directly to keep a pending Automatic when it is unchanged.</summary>
     public Color Color { get; set; }
@@ -176,6 +186,7 @@ public sealed class DrawingProperties
         drawing.AllowCommonLine = AllowCommonLine;
         drawing.SetFormed(Formed);
         drawing.UnloadOverride = Unload;
+        drawing.TreadSide = TreadSide;
         if (IsAutomaticColorRequested)
         {
             if (!drawing.HasCustomColor)
