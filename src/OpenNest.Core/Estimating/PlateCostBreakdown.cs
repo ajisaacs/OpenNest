@@ -82,7 +82,7 @@ public sealed record CostRates
     public double MaterialMarkup { get; init; } = 1;
 
     /// <summary>
-    /// Setup minutes per program. A nest posts as one program (pallet changes between sheets), so
+    /// Setup minutes per nest. The machine is set up once however many sheets or programs follow, so
     /// the estimator charges it once per nest and spreads it over the plates by sheet area.
     /// </summary>
     public double SetupMinutes { get; init; }

@@ -222,7 +222,9 @@ public class CIFiberReaderTests
     public void SeveralSheets_FoldEachLayoutsCopies_IntoItsQuantity()
     {
         var square = new Drawing("SYN-SQUARE", Square(1));
-        var output = Post(NestOf(PlateOf(square, parts: 2, quantity: 3), PlateOf(square, parts: 1, width: 50, length: 100)));
+        var output = Post(
+            NestOf(PlateOf(square, parts: 2, quantity: 3), PlateOf(square, parts: 1, width: 50, length: 100)),
+            new CIFiberPostConfig { OneProgramPerSheet = false });
 
         var read = Read(output);
 

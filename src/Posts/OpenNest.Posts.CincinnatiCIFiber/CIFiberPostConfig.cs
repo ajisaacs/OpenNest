@@ -127,18 +127,20 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>
         /// Write each layout as its own program (NAME-1.nc, NAME-2.nc, ...), run once per
-        /// plate quantity by the operator. When false (the default), every sheet, repeats
-        /// included, goes into one program with a pallet change between sheets. A nest with a
-        /// single layout always posts to the chosen file name.
+        /// plate quantity by the operator. This is the default, the form that has cut parts, and the
+        /// one the control's screen can draw. When false, every sheet, repeats included, goes into
+        /// one program with a pallet change between sheets. A nest with a single layout always posts
+        /// to the chosen file name.
         /// </summary>
         [DisplayName("One program per sheet")]
         [Description(
-            "Off: one program cuts every sheet, repeats included, with a pallet change between sheets. "
-                + "On: each layout is saved as its own program (JOB.nc becomes JOB-1.nc, JOB-2.nc, ...) "
-                + "and the operator runs it once per sheet."
+            "On: each layout is saved as its own program (JOB.nc becomes JOB-1.nc, JOB-2.nc, ...) "
+                + "and the operator runs it once per sheet. "
+                + "Off: one program cuts every sheet, repeats included, with a pallet change between sheets, which "
+                + "has not been tried on the machine. The control's screen then draws all the sheets on top of each other."
         )]
         [PostSetting(SheetsSection, 0)]
-        public bool OneProgramPerSheet { get; set; } = false;
+        public bool OneProgramPerSheet { get; set; } = true;
 
         /// <summary>
         /// The pallet change program on the control. Its pallet swap button and, when the swap option

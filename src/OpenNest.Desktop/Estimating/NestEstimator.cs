@@ -69,7 +69,7 @@ public static partial class NestEstimator
             }
         }
 
-        // The nest posts as one program, the sheets fed in turn, so setup is paid once and
+        // The machine is set up once for the nest, the sheets fed in turn, so setup is paid once and
         // spread over the nest's plates by sheet area times copies; a plate without parts takes none.
         // Weighing against every plate, not only the estimated ones, keeps a subset to its own share.
         var setupWeight = nest.Plates.Sum(SetupWeight);

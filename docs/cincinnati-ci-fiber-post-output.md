@@ -46,7 +46,7 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   enclose no area count as holes with `G41`.
 - Tail: `/L "L0"`, `L PROGRAMEND.NC`, `M30` and `%`. The end macro swaps the pallets itself when
   the control is set to, so the post writes no pallet change there.
-- Several sheets go into one program by default; see [several sheets](#several-sheets).
+- Each sheet layout is its own program by default; see [several sheets](#several-sheets).
 - Motion endpoints are sheet-absolute XY. Arc `I`/`J` are offsets from the arc
   start, matching the G162 convention; the post does not explicitly emit G162.
 - Parts and sheet cut-offs post in the plate's cut sequence (`Plate.Parts`
@@ -172,8 +172,8 @@ Versions before December 2026 wrote `L2` for every hole and `L4` for every perim
 by them still load: `LayerExteriorLeadin` becomes the large condition and `LayerInteriorLeadin` the
 small one, so a saved `L2` now reaches only small contours. The old size limits are dropped, and
 an `M50` saved as the pallet change becomes `L CHANGE_PALLET.NC` (see
-[configuration and boundaries](#configuration-and-boundaries)). Every other saved setting is kept, so a
-saved **One program per sheet** stays on until it is cleared.
+[configuration and boundaries](#configuration-and-boundaries)). Every other saved setting is kept, so
+**One program per sheet** stays off where it was saved off, though it is on by default.
 
 ## Etch marks
 
@@ -246,7 +246,23 @@ L PROGRAMSTART.NC
 
 ## Several sheets
 
-By default one program cuts the whole nest: every plate in nest order, each as often as its
+By default (**One program per sheet** on) each layout is a complete program: `JOB.nc` becomes `JOB-1.nc`,
+`JOB-2.nc`, ... when there is more than one. A repeated layout is written once, and its header says
+how often to run it (`( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )`). This is the form that has cut a good
+part on the machine. Each program takes the
+head's position as its zero when it starts, so put the head at the sheet's corner first. The pallets
+swap at the end when the control's pallet swap option is on and the pallet is marked ready. Posting to
+a stream always makes one program, so it rejects several layouts in this mode. Plates without parts
+are never posted.
+
+It is also the only form whose sheets can be told apart on the control's screen. Going by the screen
+software (December 2026), its drawing plots every move in the file at once. It ignores sheet comments, pallet
+changes and `M30`, and has no setting to show one sheet, so the sheets of one program are drawn on top
+of each other. That changes only the drawing, not what is cut.
+
+### One program for every sheet
+
+With **One program per sheet** off, one program cuts the whole nest: every plate in nest order, each as often as its
 quantity, with a pallet change between sheets. Five of one layout is five sheets in the program,
 marked `( Layout 1 - 2 of 5 )` and so on. (The [Cincinnati CL post](cincinnati-post-output.md) does
 the same with a main program that calls each layout's sub-program once, with an `L` repeat count for its quantity. Here each sheet is
@@ -340,15 +356,6 @@ Restart:
   anything is written, with the number it needs. Turn on **One program per sheet**, or split the
   sheets between nests.
 
-With **One program per sheet** on, each layout is a complete program: `JOB.nc` becomes `JOB-1.nc`,
-`JOB-2.nc`, ... when there is more than one. A repeated layout is written once, and its header says
-how often to run it (`( RUN THIS PROGRAM 5 TIMES - 5 SHEETS )`). This is the form that has cut a good
-part on the machine, and the fallback until the sheet change has been proven. Each program takes the
-head's position as its zero when it starts, so put the head at the sheet's corner first. The pallets
-swap at the end when the control's pallet swap option is on and the pallet is marked ready. Posting to
-a stream always makes one program, so it rejects several layouts in this mode. Plates without parts
-are never posted.
-
 ## Common lines
 
 A [common line cut once](common-line-cutting.md#cutting-each-shared-line-once) posts in plate
@@ -409,7 +416,7 @@ that already has settings needs rows added or removed there.
   **Pallet change after last sheet**, **End and start macros between sheets** and **Sheet values between
   sheets** are ignored when they are found.
 - **Untried on a machine:** the lines between sheets are worked out from the macros, not observed. Prove them on the
-  machine before production, or turn on **One program per sheet**.
+  machine before turning **One program per sheet** off for production.
 - All programs are generated and every sheet is validated before any file is
   written, so a failed file post writes nothing. A failed stream post may leave
   partial output; discard it. Successful generation and tests do not establish
@@ -523,13 +530,13 @@ another CAM system's post settings and output for the same machine, and a code l
 |---|---|---|---|---|
 | 1 | Exactly what sizes divide small (`L2`), medium (`L3`) and large (`L4`) contours? | See [cutting conditions](#cutting-conditions). By area, Cincinnati's programs use `L2` up to 0.3 in, `L3` from 0.4 to 0.83 in and `L4` from 1 in, the same on .060 and .105. | `L2` up to 0.375 in, `L3` up to 0.9 in, `L4` above. | Set **Small contours up to** and **Large contours above**. |
 | 2 | Answered: `L1` and `L7` are the etch setup and the etch. | The macro files. | Marks left out until one has been run; `L1` and `L7` when they are turned on. | |
-| 3 | Do the lines between two sheets work on the machine? | Worked out from the control's macros; Cincinnati's own nesting software calls `PROGRAMEND_2.NC` and `PROGRAMSTART_2.NC`, which were not on it. | See [several sheets](#several-sheets). | Turn on **One program per sheet**. |
-| 4 | Answered: `CHANGE_PALLET.NC` swaps the pallets, and `PROGRAMEND.NC` calls it when the control's swap option is on and the pallet is marked ready. | The macro files and the control's logic. | The call between sheets, and none after the last. | |
+| 3 | Do the lines between two sheets work on the machine? | Worked out from the control's macros; Cincinnati's own nesting software calls `PROGRAMEND_2.NC` and `PROGRAMSTART_2.NC`, which were not on it. | One program per sheet, so none are written. With that off, see [one program for every sheet](#one-program-for-every-sheet). | Keep **One program per sheet** on. |
+| 4 | Answered: `CHANGE_PALLET.NC` swaps the pallets, and `PROGRAMEND.NC` calls it when the control's swap option is on and the pallet is marked ready. | The macro files and the control's logic. | With **One program per sheet** off, the call between sheets, and none after the last. | |
 | 5 | Answered: `G141` need not be written. | The condition macros and `L7` select it, and `ZHSOFF` cancels it. | Never written. | |
 | 6 | Is the lift after each cut enough for a long rapid over cut parts? | `ZHSOFF` lifts the head by the material's lift height, 0.25 to 1 in in the library. `M104 Z2.0`, which another CAM system writes, is in none of the macros. | The lift is the raise: a marked rapid is written with no extra code. The lift runs while the rapid starts moving. | Enter a higher raise in **Head raise**. |
 | 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. They are in none of the macros, and [not the controller's standard codes](#answered-from-the-controller-manual). The macros stop height following with `Z[DIST_CTRL OFF NO_MOVE]` and start it with `M20`. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | Fill those settings once a lock has been tried. |
 | 8 | Is 9999 the limit for restart labels? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. Labels must be unique, as [the manual's jump rule](#answered-from-the-controller-manual) shows. | Count up through the program; more than 9999 is refused. | None expected. |
-| 9 | Answered: what `PROGRAMSTART.NC`, `PROGRAMEND.NC` and `CHANGE_PALLET.NC` contain. | The macro files; see [several sheets](#several-sheets). | Start and end macros once a program. | |
+| 9 | Answered: what `PROGRAMSTART.NC`, `PROGRAMEND.NC` and `CHANGE_PALLET.NC` contain. | The macro files; see [one program for every sheet](#one-program-for-every-sheet). | Start and end macros once a program. | |
 
 ### Answered from the controller manual
 
@@ -566,7 +573,7 @@ Also unconfirmed, but not asked:
   [assist gas](#assist-gas)); how the control picks a material from `V.E.MATERIAL` and
   `V.E.THICKNESS` is not known.
 - **Restart on a sheet of another size:** the header's `$IF` lines (see
-  [several sheets](#several-sheets)).
+  [one program for every sheet](#one-program-for-every-sheet)).
 
 ## Verification
 

@@ -38,8 +38,11 @@ public class CIFiberMultiSheetTests
         return nest;
     }
 
+    private static CIFiberPostConfig OneProgram() =>
+        new() { ConfigurationName = "CI FIBER 8K", OneProgramPerSheet = false };
+
     private static string[] Post(Nest nest, CIFiberPostConfig? config = null) =>
-        CIFiberReplay.Post(nest, config).Split('\n');
+        CIFiberReplay.Post(nest, config ?? OneProgram()).Split('\n');
 
     private static int[] Labels(string[] lines) =>
         lines.Where(l => l.StartsWith('N') && l.EndsWith(':') && l != "N0:").Select(l => int.Parse(l[1..^1])).ToArray();
@@ -53,10 +56,19 @@ public class CIFiberMultiSheetTests
     }
 
     [Fact]
-    public void Default_CutsEveryRepeatOfEveryPlate_InOneProgram()
+    public void Default_WritesOneProgramPerLayout()
     {
         var nest = NestOf(Sheet(2, 5), Sheet(1, 1), Sheet(0, 3));
         var post = new CIFiberPostProcessor(new CIFiberPostConfig());
+
+        Assert.Equal(new[] { "JOB-1.nc", "JOB-2.nc" }, post.GetOutputFiles(nest, "JOB.nc"));
+    }
+
+    [Fact]
+    public void OneProgramForEverySheet_CutsEveryRepeatOfEveryPlate()
+    {
+        var nest = NestOf(Sheet(2, 5), Sheet(1, 1), Sheet(0, 3));
+        var post = new CIFiberPostProcessor(OneProgram());
 
         var lines = Post(nest);
 
@@ -172,6 +184,7 @@ public class CIFiberMultiSheetTests
     {
         var config = new CIFiberPostConfig
         {
+            OneProgramPerSheet = false,
             PauseBeforePalletChange = false,
             NoteUntriedSheetChange = false,
             PalletChangeCode = " M51 ",
@@ -192,13 +205,18 @@ public class CIFiberMultiSheetTests
         var nest = NestOf(Sheet(2, 2, 50, 100));
         nest.Units = Units.Millimeters;
 
-        Assert.Contains("( Sheet number - 2 )", Post(nest, new CIFiberPostConfig { MetricUnitCode = 1, InchUnitCode = 1 }));
+        var config = OneProgram();
+        config.MetricUnitCode = config.InchUnitCode = 1;
+
+        Assert.Contains("( Sheet number - 2 )", Post(nest, config));
     }
 
     [Fact]
     public void AMacroNameTypedWithItsL_IsCalledOnce()
     {
-        var config = new CIFiberPostConfig { ProgramStartMacro = " l  PROGRAMSTART.NC ", ProgramEndMacro = "/L PROGRAMEND.NC" };
+        var config = OneProgram();
+        config.ProgramStartMacro = " l  PROGRAMSTART.NC ";
+        config.ProgramEndMacro = "/L PROGRAMEND.NC";
 
         Assert.Equal(Post(NestOf(Sheet(2, 2))), Post(NestOf(Sheet(2, 2)), config));
     }
@@ -227,7 +245,7 @@ public class CIFiberMultiSheetTests
     [Fact]
     public void SeveralSheets_WithoutAPalletChange_AreRefused()
     {
-        var config = new CIFiberPostConfig { PalletChangeCode = " " };
+        var config = new CIFiberPostConfig { OneProgramPerSheet = false, PalletChangeCode = " " };
 
         var ex = Assert.Throws<InvalidOperationException>(() => Post(NestOf(Sheet(1, 2)), config));
 
@@ -244,7 +262,7 @@ public class CIFiberMultiSheetTests
 
         var path = Path.Combine(Path.GetTempPath(), $"cifiber-{Guid.NewGuid():N}.cnc");
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            new CIFiberPostProcessor(new CIFiberPostConfig()).Post(NestOf(Sheet(3, 3334)), path));
+            new CIFiberPostProcessor(OneProgram()).Post(NestOf(Sheet(3, 3334)), path));
         Assert.Contains("10002", ex.Message);
         Assert.Contains("9999", ex.Message);
         Assert.Contains("One program per sheet", ex.Message);
@@ -278,7 +296,10 @@ public class CIFiberMultiSheetTests
     [Fact]
     public void StartAtLastZero_MovesThereOnceBeforeTheStartMacro_ExceptOnARestart()
     {
-        var lines = Post(NestOf(Sheet(1, 2)), new CIFiberPostConfig { StartAtLastZero = true });
+        var config = OneProgram();
+        config.StartAtLastZero = true;
+
+        var lines = Post(NestOf(Sheet(1, 2)), config);
 
         var start = Array.IndexOf(lines, "L PROGRAMSTART.NC");
         Assert.Equal(new[] { "G90" }.Concat(MoveToLastZero), lines[(start - 7)..start]);
@@ -291,7 +312,9 @@ public class CIFiberMultiSheetTests
     {
         var nest = NestOf(Sheet(2, 1));
         var plain = Post(nest);
-        var moved = Post(nest, new CIFiberPostConfig { ConfigurationName = "CI FIBER 8K", StartAtLastZero = true });
+        var config = OneProgram();
+        config.StartAtLastZero = true;
+        var moved = Post(nest, config);
 
         Assert.DoesNotContain(plain, l => l.Contains("WORK_OFFSET") || l.Contains("G53"));
         var block = Array.IndexOf(moved, MoveToLastZero[0]);
@@ -303,7 +326,7 @@ public class CIFiberMultiSheetTests
     public void StartAtLastZero_ReadsBackWithoutWarnings_AndAsTheSameCuts()
     {
         var nest = NestOf(Sheet(2, 2));
-        var config = new CIFiberPostConfig { StartAtLastZero = true };
+        var config = new CIFiberPostConfig { OneProgramPerSheet = false, StartAtLastZero = true };
         var post = new CIFiberPostProcessor(config);
 
         var read = post.Read(new StringReader(CIFiberReplay.Post(nest, config)), "N26-0001.nc");

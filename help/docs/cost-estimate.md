@@ -192,8 +192,8 @@ While the server can't be reached the shared rates are read-only and **Save** is
   blank to price every grade of that material that has no price of its own.
 - **Material markup:** what material money is multiplied by; **1** adds nothing.
 - **Setup per program:** the shop's setup minutes, used by every machine without its own
-  **Setup min**, charged at the machine's hourly rate once for the whole nest, which
-  posts as one program, the operator confirming each next sheet. The setup is shared across the
+  **Setup min**, charged at the machine's hourly rate once for the whole nest,
+  even when it posts as a program for each sheet. The setup is shared across the
   plates by sheet area, so a layout cut three times takes three times the share.
 - **Labor rate:** charged for loading sheets and unloading parts (see
   [Loading and unloading](#handling)). Leave it at **0** if your hourly rates already pay

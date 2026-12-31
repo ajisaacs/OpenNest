@@ -623,14 +623,22 @@ public class CIFiberPostProcessorTests
     }
 
     [Fact]
-    public void SavedConfigWithoutSheetSettings_DefaultsToOneProgramAndTheChangePalletCall()
+    public void SavedConfigWithoutSheetSettings_DefaultsToOneProgramPerSheetAndTheChangePalletCall()
     {
         var config = System.Text.Json.JsonSerializer.Deserialize<CIFiberPostConfig>(
             """{ "MaxTableX": 120.0 }"""
         )!;
 
-        Assert.False(config.OneProgramPerSheet);
+        Assert.True(config.OneProgramPerSheet);
         Assert.Equal("L CHANGE_PALLET.NC", config.PalletChangeCode);
         Assert.True(config.PauseBeforePalletChange);
+    }
+
+    [Fact]
+    public void SavedOneProgramForEverySheet_IsKept()
+    {
+        var config = CIFiberPostConfig.FromJson("""{ "OneProgramPerSheet": false }""");
+
+        Assert.False(config.OneProgramPerSheet);
     }
 }

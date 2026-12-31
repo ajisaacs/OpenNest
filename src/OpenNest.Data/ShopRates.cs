@@ -178,7 +178,7 @@ public sealed class ShopRates
     /// </summary>
     public double LaborRate { get; set; }
 
-    /// <summary>Setup minutes per program: once per nest, which posts as one program with pallet changes between sheets.</summary>
+    /// <summary>Setup minutes, charged once per nest however many sheets or programs it posts as.</summary>
     public double SetupMinutes { get; set; }
 
     public RemnantCreditSettings RemnantCredit { get; set; } = new();

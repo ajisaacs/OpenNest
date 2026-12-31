@@ -115,7 +115,7 @@ ones; tests and docs use made-up rates.
 - `materialMarkup` (default 1) multiplies material money. `laborRate` pays for `handling`; zero
   means labor is not charged separately (handling money is zero, not unknown), for shops whose
   hourly rates already pay the operators. `ShopRates.LaborRate` is a plain number, so a missing
-  or negative `laborRate` reads as zero too: "not set" and zero are the same. `setupMinutes` is per program, and a nest is one program: the estimate charges it once per nest.
+  or negative `laborRate` reads as zero too: "not set" and zero are the same. The estimate charges `setupMinutes` once per nest, even when the nest posts as a program for each sheet.
 - `handling` (every field zero by default): minutes to load one sheet and to unload one part
   by each class, and the limits that pick the class: `twoPeoplePounds` and `cranePounds` (part
   weight) and `flimsyRatio` (long side ÷ thickness); zero turns a limit off. The Shop Rates
@@ -206,9 +206,9 @@ share of the setup, each part's unload class (null: one person) and each part's 
 - **Setup** = setup minutes ÷ 60 × hourly rate × the plate's `setupShare` (0 to 1, default 1),
   where `NestEstimator.RatesFor` takes the setup minutes from the machine's `setupMinutes` when
   it has one, else the shop-wide value, and the hourly rate is that machine's;
-  each part its area share. The estimator charges setup once per nest: the post writes the whole
-  nest as one program and the operator confirms each next sheet (a pallet change, or reloading a
-  single table), so there is one setup however many plates or copies it cuts. Each plate with parts carries its sheet area × quantity share
+  each part its area share. The estimator charges setup once per nest: the machine
+  is set up once and the operator starts each next sheet (a pallet change, reloading a single table,
+  or the next sheet's program), so there is one setup however many plates or copies it cuts. Each plate with parts carries its sheet area × quantity share
   of it, weighed against every plate in the nest, so estimating some plates charges only their
   share; a plate without parts carries none.
 - **Handling** = loading plus unloading at the labor rate. Loading is `LoadMinutes` × quantity

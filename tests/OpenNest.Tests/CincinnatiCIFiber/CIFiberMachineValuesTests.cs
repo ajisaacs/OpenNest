@@ -208,7 +208,7 @@ public class CIFiberMachineValuesTests
     {
         var nest = NestOf(density: SteelDensity, plates: new[] { Sheet(60, 120), Sheet(48, 96) });
 
-        var lines = Post(nest);
+        var lines = Post(nest, config: new CIFiberPostConfig { OneProgramPerSheet = false });
 
         // The header, the restart correction for the second sheet, and the sheet change.
         Assert.Equal(
