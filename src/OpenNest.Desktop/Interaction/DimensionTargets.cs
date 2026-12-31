@@ -254,8 +254,8 @@ public sealed class DimensionTargets
     }
 
     // The entities of ProgramGeometry.IsCutLayer and IsEtchLayer moves, less a supplied blank's
-    // outline. Display is a cut here: applying lead-ins puts every contour on it, and a drawing's
-    // display-only entities are never in its program.
+    // outline. Display is a cut here as there: a drawing's display-only entities are never in its
+    // program.
     private static bool IsPickable(Layer layer) =>
         layer != SpecialLayers.Rapid
         && layer != SpecialLayers.Leadin

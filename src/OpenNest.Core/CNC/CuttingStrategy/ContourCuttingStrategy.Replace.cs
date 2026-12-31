@@ -107,7 +107,7 @@ namespace OpenNest.CNC.CuttingStrategy
             return cuts.Count > 0 && cuts.All(cut => SamplePoints(cut).All(p => OnShape(shape, p)));
         }
 
-        // A move along a contour: emitted cuts are on the display layer, leads and marks are not.
+        // A move along a contour, not a lead or a mark.
         private static bool IsContourCut(Entity entity) =>
             entity.Layer != SpecialLayers.Rapid && entity.Layer != SpecialLayers.Leadin
             && entity.Layer != SpecialLayers.Leadout && entity.Layer != SpecialLayers.Scribe

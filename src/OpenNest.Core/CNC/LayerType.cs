@@ -2,6 +2,11 @@ namespace OpenNest.CNC
 {
     public enum LayerType
     {
+        /// <summary>
+        /// Not used in programs: every contour is <see cref="Cut"/>, and geometry that is only
+        /// shown stays out of them. Files saved from March to December 2026 tag the contours of
+        /// parts with lead-ins this way; they are read as cuts.
+        /// </summary>
         Display,
         Scribe,
         Cut,

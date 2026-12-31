@@ -618,9 +618,9 @@ entries isolated from other parts, plate settings, and CI Fiber posting before
 and after reload. Drawing-change decision logic runs on Linux; desktop rendering,
 dialog values, and clicks require Windows acceptance.
 
-Known separate issue: the cutting strategy currently labels contour cuts
-`Display`. CI Fiber includes them, but GravographIS skips Display. Saving restores
-the existing layers.
+Contours are saved untagged, as cuts. Files saved from March to December 2026 tag
+the contours of parts with lead-ins `:DISPLAY`; they are read as cuts and saved
+untagged again.
 Future hardening: make numeric G-code serialization/parsing culture-invariant
 as a coordinated compatibility change; do not change just one side. Program
 content deduplication is optional and must not change per-part ownership.

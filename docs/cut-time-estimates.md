@@ -72,8 +72,7 @@ A click off the toolpath does nothing.
 
 ## Model
 
-- Moves are walked in plate cutting order. Cut, Display, lead-in/out and Break moves cut; cutting
-  strategies emit contour moves on Display, and the posts cut them. Rapids and Tab spans are
+- Moves are walked in plate cutting order. Cut, Display, lead-in/out and Break moves cut. Rapids and Tab spans are
   head-up travel, and suppressed moves are left out. A cut that follows travel gets a pierce
   dwell. Scribes are not pierced.
 - Contours follow the posts' perimeter rule (`ContourWinding.Perimeters`): a cut-off, each part's contour enclosing the largest bounding box (sampled

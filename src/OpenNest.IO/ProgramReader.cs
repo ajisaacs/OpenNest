@@ -15,6 +15,10 @@ namespace OpenNest.IO
     {
         private const int BufferSize = 200;
 
+        // Versions from March to December 2026 saved the contours of parts with lead-ins as
+        // DISPLAY. They are cuts; geometry that is only shown is never in a program.
+        private const LayerType SavedDisplay = LayerType.Cut;
+
         private int codeIndex;
         private CodeBlock block;
         private CodeSection section;
@@ -267,7 +271,7 @@ namespace OpenNest.IO
                                 switch (tag)
                                 {
                                     case "DISPLAY":
-                                        layer = LayerType.Display;
+                                        layer = SavedDisplay;
                                         break;
 
                                     case "LEADIN":
@@ -402,7 +406,7 @@ namespace OpenNest.IO
                                 switch (tag)
                                 {
                                     case "DISPLAY":
-                                        layer = LayerType.Display;
+                                        layer = SavedDisplay;
                                         break;
 
                                     case "LEADIN":

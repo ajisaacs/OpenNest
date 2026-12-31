@@ -149,7 +149,7 @@ public class PlanningCharacterizationTests
                         $"{c.ContourOrdinal}/{c.EntityOrdinal}/{Number(c.Point.X)}/{Number(c.Point.Y)}"))).Append('\n');
                 var execution = ExecutionMotionReader.Read(placement.CopyProgram(), placement.Location, null, default);
                 foreach (var motion in execution.Motions)
-                    text.Append(motion.Rapid ? 'R' : 'C').Append(' ').Append(motion.Layer).Append(' ')
+                    text.Append(motion.Rapid ? 'R' : 'C').Append(' ').Append(ExplicitContourTests.PinnedName(motion.Layer)).Append(' ')
                         .Append(Number(motion.End.X)).Append(' ').Append(Number(motion.End.Y)).Append(' ')
                         .Append(Number(motion.Length)).Append('\n');
             }

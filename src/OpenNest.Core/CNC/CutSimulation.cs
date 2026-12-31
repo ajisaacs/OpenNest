@@ -499,7 +499,7 @@ namespace OpenNest.CNC
             private static CutSimulationStepKind? KindOf(LayerType layer) =>
                 layer switch
                 {
-                    // Cutting strategies emit contour moves on Display; the posts cut them.
+                    // The posts cut Display moves too.
                     LayerType.Cut or LayerType.Display or LayerType.Leadin or LayerType.Leadout or LayerType.Break
                         or LayerType.CommonLine => CutSimulationStepKind.Cut,
                     LayerType.Scribe => CutSimulationStepKind.Scribe,

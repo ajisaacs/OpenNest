@@ -198,7 +198,7 @@ public static class PostContours
                     }
                     else
                     {
-                        // Contour moves are tagged Display by default and still cut.
+                        // Any other layer cuts, Display too.
                         current.Cuts.Add(absolute);
                         if (layer == LayerType.CommonLine)
                             current.IsCommonLine = true;

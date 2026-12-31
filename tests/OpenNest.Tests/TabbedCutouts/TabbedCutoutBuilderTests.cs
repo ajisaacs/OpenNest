@@ -254,7 +254,7 @@ public class TabbedCutoutBuilderTests
 
         Assert.True(planned.IsReady, planned.Describe);
         var motions = Moves(planned.Program, part.Location);
-        var arcs = motions.Where(m => !m.Rapid && m.Layer == LayerType.Display && m.Curve.IsFiniteArc
+        var arcs = motions.Where(m => !m.Rapid && m.Layer == LayerType.Cut && m.Curve.IsFiniteArc
             && System.Math.Abs((m.End - part.Location + drawing.Source.Offset).DistanceTo(new Vector(8.5, 8.5)) - 0.5) < 1e-9).ToList();
         Assert.Equal(System.Math.PI - 3 * W, arcs.Sum(m => m.Length), 6);
         Assert.Equal(3, motions.Where((m, i) => m.Layer == LayerType.Leadin && i + 1 < motions.Count

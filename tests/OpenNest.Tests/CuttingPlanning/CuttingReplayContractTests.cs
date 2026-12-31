@@ -126,7 +126,7 @@ public class CuttingReplayContractTests
         {
             var counterfeit = proposal.CopyProgram();
             counterfeit.Mode = Mode.Absolute;
-            var last = counterfeit.Codes.OfType<LinearMove>().Last(m => m.Layer == LayerType.Display);
+            var last = counterfeit.Codes.OfType<LinearMove>().Last(m => m.Layer == LayerType.Cut);
             last.EndPoint = new Vector(0, 4.9);
             Assert.NotEqual(CuttingPlanStatus.Ready, CuttingPlanService.ReplayPrograms(snapshot,
                 [source.Propose(counterfeit, Read(counterfeit), proposal.ContourChoices)], 0, default).Status);

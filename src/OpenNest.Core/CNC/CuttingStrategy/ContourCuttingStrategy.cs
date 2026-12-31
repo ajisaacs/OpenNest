@@ -1718,7 +1718,7 @@ namespace OpenNest.CNC.CuttingStrategy
         private static List<ICode> ConvertShapeToMoves(
             Shape shape,
             Vector startPoint,
-            LayerType layer = LayerType.Display
+            LayerType layer = LayerType.Cut
         )
         {
             var moves = new List<ICode>();
@@ -1927,7 +1927,7 @@ namespace OpenNest.CNC.CuttingStrategy
                     CommonLineRemainderPierce(new Line(start - along, start), winding, commonLine.Kerf, reach), start,
                     winding);
                 foreach (var point in points.Skip(1))
-                    program.Codes.Add(new LinearMove(point) { Layer = LayerType.Display });
+                    program.Codes.Add(new LinearMove(point));
             }
         }
 

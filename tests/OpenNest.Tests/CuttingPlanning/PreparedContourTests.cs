@@ -22,7 +22,7 @@ public class PreparedContourTests
         var calls = emitted.Codes.OfType<SubProgramCall>().ToArray();
         Assert.Equal(new[] { new Vector(7, 3), new Vector(3, 3) }, calls.Select(c => c.Offset));
         var cuts = ExecutionMotionReader.Read(emitted, Vector.Zero, null, default).Motions
-            .Where(m => m.Layer == LayerType.Display && !m.Rapid).ToArray();
+            .Where(m => m.Layer == LayerType.Cut && !m.Rapid).ToArray();
         Assert.Equal(new Vector(8, 3), cuts[0].Start);
         Assert.Equal(new Vector(4, 3), cuts[1].Start);
         Assert.Equal(source.ToString(), Holes().ToString());
@@ -161,7 +161,7 @@ public class PreparedContourTests
         Assert.Equal(5, prepared.Count);
         var choices = Enumerable.Range(0, 5).Select(i => prepared.ClosestEntry(i, Vector.Zero)).ToArray();
         var motions = ExecutionMotionReader.Read(prepared.Emit(choices), Vector.Zero, null, default).Motions;
-        Assert.Equal(14, motions.Count(m => !m.Rapid && m.Layer == LayerType.Display));
+        Assert.Equal(14, motions.Count(m => !m.Rapid && m.Layer == LayerType.Cut));
     }
 
     [Theory]
@@ -232,7 +232,7 @@ public class PreparedContourTests
         var legacy = new ContourCuttingStrategy { Parameters = parameters }.Apply(source, approach).Program;
         Assert.Equal(ExplicitContourTests.Fingerprint(legacy), ExplicitContourTests.Fingerprint(result));
         var cuts = ExecutionMotionReader.Read(result, Vector.Zero, null, default).Motions
-            .Where(m => !m.Rapid && m.Layer == LayerType.Display).ToArray();
+            .Where(m => !m.Rapid && m.Layer == LayerType.Cut).ToArray();
         Assert.True(cuts[0].Start!.Value.DistanceTo(cuts[^1].End) > 0.1);
         parameters.TabConfig.Size = 8; parameters.TabsEnabled = false;
         Assert.Equal(ExplicitContourTests.Fingerprint(result), ExplicitContourTests.Fingerprint(prepared.Emit([choice])));

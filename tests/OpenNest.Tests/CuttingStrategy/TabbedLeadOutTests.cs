@@ -148,7 +148,7 @@ public class TabbedLeadOutTests
 
     private static (ExecutionMotion[] Cuts, ExecutionMotion Leadout) Split(OwnedExecution execution)
     {
-        var cuts = execution.Motions.Where(m => m.Layer == LayerType.Display && !m.Rapid).ToArray();
+        var cuts = execution.Motions.Where(m => m.Layer == LayerType.Cut && !m.Rapid).ToArray();
         Assert.NotEmpty(cuts);
         return (cuts, Assert.Single(execution.Motions.Where(m => m.Layer == LayerType.Leadout)));
     }

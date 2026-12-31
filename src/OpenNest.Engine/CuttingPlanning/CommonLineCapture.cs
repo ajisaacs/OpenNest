@@ -244,7 +244,7 @@ internal sealed class CommonLineCapture
             var program = new Program(Mode.Absolute);
             program.Codes.Add(new RapidMove(pierce));
             program.Codes.Add(new LinearMove(entry) { Layer = LayerType.Leadin });
-            program.Codes.Add(new LinearMove(next) { Layer = LayerType.Display });
+            program.Codes.Add(new LinearMove(next));
             var execution = ExecutionMotionReader.ReadSupported(program, location, null, token);
             var result = LeadPathValidator.Check(execution, own, materials, pierceRadius, token);
             if (result.IsComplete && result.IsClear)

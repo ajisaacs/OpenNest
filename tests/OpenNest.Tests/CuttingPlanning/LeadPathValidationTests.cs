@@ -181,7 +181,7 @@ public class LeadPathValidationTests
         Assert.True(result.IsComplete, result.Reason); Assert.True(result.IsClear, result.Reason);
         if (tabs)
         {
-            var cuts = execution.Motions.Where(m => m.Layer == LayerType.Display && !m.Rapid).ToArray();
+            var cuts = execution.Motions.Where(m => m.Layer == LayerType.Cut && !m.Rapid).ToArray();
             var leadout = Assert.Single(execution.Motions.Where(m => m.Layer == LayerType.Leadout));
             Assert.True(cuts[0].Start!.Value.DistanceTo(cuts[^1].End) > 0.1);
             Assert.Equal(cuts[^1].End, leadout.Start);

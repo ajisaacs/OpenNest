@@ -89,10 +89,17 @@ public class ExplicitContourTests
         parameters.TabConfig = new NormalTab { Size = 0.2 };
         var result = new ContourCuttingStrategy { Parameters = parameters }.Apply(Square(false), new Vector(-1, 5));
         var moves = ExecutionMotionReader.Read(result.Program, Vector.Zero, null, default).Motions;
-        var cuts = moves.Where(m => !m.Rapid && m.Layer == LayerType.Display).ToArray();
+        var cuts = moves.Where(m => !m.Rapid && m.Layer == LayerType.Cut).ToArray();
         Assert.True(cuts[0].Start!.Value.DistanceTo(cuts[^1].End) > 0.1);
         Assert.Equal("C5CDFACDE4019AEBFCD4AA304D149DD603313D341311F27C9ECBB4ED940D2204", Fingerprint(result.Program));
     }
+
+    /// <summary>
+    /// The layer's name in a pinned fingerprint. The pins date from when contours were emitted on
+    /// Display, so a cut keeps that name in them.
+    /// </summary>
+    internal static LayerType PinnedName(LayerType layer) =>
+        layer == LayerType.Cut ? LayerType.Display : layer;
 
     internal static Program Square(bool reversed)
     {
@@ -133,7 +140,7 @@ public class ExplicitContourTests
     internal static string Fingerprint(Program program)
     {
         var execution = ExecutionMotionReader.Read(program, Vector.Zero, null, default);
-        var text = string.Join("\n", execution.Motions.Select(m => string.Join("|", m.Rapid, m.Layer,
+        var text = string.Join("\n", execution.Motions.Select(m => string.Join("|", m.Rapid, PinnedName(m.Layer),
             m.Start?.X.ToString("R", CultureInfo.InvariantCulture), m.Start?.Y.ToString("R", CultureInfo.InvariantCulture),
             m.End.X.ToString("R", CultureInfo.InvariantCulture), m.End.Y.ToString("R", CultureInfo.InvariantCulture),
             m.Length.ToString("R", CultureInfo.InvariantCulture))));
