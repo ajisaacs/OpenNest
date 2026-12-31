@@ -26,7 +26,7 @@ changes nesting, cutting or programs. `TreadPlate` (Core) holds the shared rules
 
 A nest is tread plate when its material's name or grade says tread, floor plate, diamond plate or
 checker plate, or A786 (`TreadPlate.IsTreadPlate`); a nest with no material goes by each drawing's
-own. For any other material nothing below appears.
+own. For any other material nothing below appears but one [warning](#warnings-before-posting).
 
 The side matters for a part that comes out different the other way up (`TreadPlate.SideMatters`):
 one that is formed after cutting, etched, or has no [line of symmetry](part-symmetry.md), holes
@@ -66,7 +66,12 @@ sides make it `TREAD SIDES MIXED`. Display-only parts and cut-offs do not count.
 - one plate has parts that need the tread up and parts that need it down;
 - a plate has a part cut tread side up, and the nest's machine is not marked **Cuts tread side up**
   (`MachineConfig.CutsTreadUp`, off by default), or the nest has no machine. A head that cannot
-  follow the tread can crash into it, so this one does not depend on whether the side matters.
+  follow the tread can crash into it, so this one does not depend on whether the side matters;
+- a plate not cut from tread plate has parts with a tread side set, once per plate: the material may
+  be entered wrong, and then none of the others would show.
 
-The last comes from the machine (`PostMachineValues.CutsTreadUp`), so Validate Nest and MCP
+All of them are accepted like any other warning, once per post, as for counterweights cut from scrap
+tread plate, whose side does not matter.
+
+The third comes from the machine (`PostMachineValues.CutsTreadUp`), so Validate Nest and MCP
 `check_nest` leave it to posting.

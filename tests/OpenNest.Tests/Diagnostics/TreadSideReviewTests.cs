@@ -81,14 +81,43 @@ public class TreadSideReviewTests
         NestReportBuilder.Capture(nest, At).Plates[0].Tread;
 
     [Fact]
-    public void OtherMaterial_SaysNothing()
+    public void OtherMaterial_WarnsOncePerPlateOfTheTreadSidesSet_AndLabelsNothing()
     {
-        var nest = NestOf("A36", Bent("PT01", TreadSide.Up), Bent("PT02", TreadSide.Down), Bent("PT03"));
+        var nest = NestOf("A36", Bent("PT03"), Bent("PT01", TreadSide.Up), Flat("PT02", TreadSide.Down));
 
-        Assert.Empty(Warnings(nest, PostMachineValues.None));
+        var warning = Assert.Single(Warnings(nest, PostMachineValues.None));
+        Assert.Contains("a tread side set: 'PT01', 'PT02'.", warning.Message);
+        Assert.Equal(2, warning.PartNumber);
         Assert.Null(PlateLabel(nest));
         Assert.All(PartPrintoutBuilder.Capture(nest, null, At).Parts, part => Assert.Null(part.Tread));
         Assert.All(PartLabelBuilder.Capture(nest, At).Labels, label => Assert.Empty(label.Tread));
+    }
+
+    [Fact]
+    public void OtherMaterial_SaysNothingOfPartsWithNoTreadSide_OrOnlyShown()
+    {
+        var nest = NestOf("A36", Bent("PT01"), Chamfered("PT02"), Bent("PT03", TreadSide.Up));
+        nest.Plates[0].SetDisplayOnly(nest.Plates[0].Parts[2], true);
+
+        Assert.Empty(Warnings(nest, PostMachineValues.None));
+    }
+
+    [Theory]
+    [InlineData("A36", TreadSide.Up)]
+    [InlineData("Floor Plate", TreadSide.Up)]
+    [InlineData("Floor Plate", TreadSide.NotSet)]
+    public void EveryTreadWarning_CanBeAcceptedAndPosted(string grade, TreadSide side)
+    {
+        // Counterweights cut from scrap tread plate: only their weight counts.
+        var weight = Chamfered("WEIGHT");
+        weight.TreadSide = side;
+
+        var report = PostVerificationAnalyzer.AnalyzeForPost(
+            NestOf(grade, weight), null!, machineValues: PostMachineValues.None);
+
+        Assert.Contains(report.Findings, finding => finding.Kind == PostVerificationKind.TreadSide);
+        Assert.False(report.CanPost(risksAcknowledged: false));
+        Assert.True(report.CanPost(risksAcknowledged: true));
     }
 
     [Fact]
@@ -184,7 +213,7 @@ public class TreadSideReviewTests
         Assert.Equal(["TREAD UP", ""], PartLabelBuilder.Capture(nest, At).Labels.Select(label => label.Tread));
 
         nest.Material = new Material("Mild Steel", "A36");
-        Assert.Empty(Warnings(nest, PostMachineValues.None));
+        Assert.Contains("is not tread plate", Assert.Single(Warnings(nest, PostMachineValues.None)).Message);
     }
 
     [Fact]

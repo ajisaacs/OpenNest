@@ -6,7 +6,8 @@ namespace OpenNest.Diagnostics;
 
 /// <summary>
 /// Tread plate that may come out wrong or hurt the machine: a side nobody set, a sheet asked to
-/// lie both ways up, and tread up under a head not known to follow it. See docs/tread-plate.md.
+/// lie both ways up, tread up under a head not known to follow it, and tread plate parts in a nest
+/// whose material does not say so. See docs/tread-plate.md.
 /// </summary>
 internal static class TreadSideReview
 {
@@ -30,6 +31,23 @@ internal static class TreadSideReview
                 "Some parts need the tread up and others down, but the sheet can lie only one way. Tread up: "
                 + $"{up}. Tread down: {down}. "
                 + "Flip one kind in the CAD Converter, or nest them on separate plates."));
+
+        AddOtherMaterial(nest, plate, plateNumber, findings);
+    }
+
+    // Without the right material none of the other checks run, the crash warning included.
+    private static void AddOtherMaterial(Nest nest, Plate plate, int plateNumber,
+        List<PostVerificationFinding> findings)
+    {
+        var drawings = TreadPlate.SidesWithoutTreadPlate(nest, plate);
+        if (drawings.Count == 0)
+            return;
+
+        var names = string.Join(", ", drawings.Select(drawing => $"'{drawing.Name}'"));
+        findings.Add(Finding(plate, plateNumber, drawings[0],
+            $"The nest's material is not tread plate, but these parts have a tread side set: {names}. If the "
+            + "sheet is tread plate, set the material in Nest > Edit so the tread side is checked. If it is "
+            + "not, post anyway."));
     }
 
     /// <summary>

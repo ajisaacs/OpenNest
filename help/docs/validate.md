@@ -134,7 +134,10 @@ The extra checks, listed only when they find something:
   with no line of symmetry, or a bent or etched one, whose tread side isn't set, or parts on one plate that need the sheet both ways up. Also any
   part cut tread side up when the machine isn't marked **Cuts tread side up** in
   [Tools > Machine Configuration](machines.md#tread-up), because the head could crash into the
-  tread. Validate Nest doesn't check the machine; posting does.
+  tread. Validate Nest doesn't check the machine; posting does. You're also warned when parts
+  have a tread side set but the nest's material isn't tread plate. If the sheet is tread plate,
+  fix the material in **Nest > Edit**. When the side doesn't matter, such as counterweights cut
+  from scrap, check the box that accepts the warnings and post.
 - **Cut-off overcuts skipped:** the post has no head-height lock codes. A cut-off set
   to overcut the far edge stops at the sheet's nominal edge instead, so an oversize sheet
   keeps its extra strip attached. A cut-off planned from the far edge is cut the other

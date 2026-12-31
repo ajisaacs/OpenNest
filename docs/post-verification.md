@@ -192,7 +192,8 @@ shows the first three check categories, even when there are no findings:
 - **Lead-ins for another process:** the nest's gas, lens or nozzle, or that process's lead-ins
   on the machine, changed after the plate was planned. Plan the cutting again.
 - **Tread side:** tread plate whose tread side is not set where it matters, differs between parts
-  of one plate, or is up on a machine not marked as able to cut it; see
+  of one plate, or is up on a machine not marked as able to cut it, or parts with a tread side set
+  in a nest whose material is not tread plate; see
   [tread plate](tread-plate.md#warnings-before-posting). This line appears in the summary only when
   there is such a finding.
 - **Cut-off overcuts skipped:** a post with no head-height lock codes leaves each head-locked

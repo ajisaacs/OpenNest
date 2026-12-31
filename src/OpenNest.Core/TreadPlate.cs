@@ -178,11 +178,22 @@ namespace OpenNest
 
         /// <summary>The tread plate drawings the plate's sheet is cut into, each once.</summary>
         internal static IReadOnlyList<Drawing> DrawingsCutFrom(Nest nest, Plate plate) =>
+            DrawingsOn(plate).Where(drawing => IsTreadPlate(nest, drawing)).ToList();
+
+        /// <summary>
+        /// The plate's drawings that name a tread side though they are not cut from tread plate,
+        /// each once.
+        /// </summary>
+        internal static IReadOnlyList<Drawing> SidesWithoutTreadPlate(Nest nest, Plate plate) =>
+            DrawingsOn(plate)
+                .Where(drawing => drawing.TreadSide != TreadSide.NotSet && !IsTreadPlate(nest, drawing))
+                .ToList();
+
+        private static IEnumerable<Drawing> DrawingsOn(Plate plate) =>
             plate.CutParts
                 .Select(part => part?.BaseDrawing)
-                .Where(drawing => drawing is { IsCutOff: false } && IsTreadPlate(nest, drawing))
-                .Distinct<Drawing>(ReferenceEqualityComparer.Instance)
-                .ToList();
+                .Where(drawing => drawing is { IsCutOff: false })
+                .Distinct<Drawing>(ReferenceEqualityComparer.Instance);
 
         private static TreadSide SideOf(string word) =>
             word.StartsWith("u", StringComparison.OrdinalIgnoreCase) ? TreadSide.Up : TreadSide.Down;
