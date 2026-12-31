@@ -33,6 +33,23 @@ A **\*** after the name means the nest has changes you haven't saved. Closing it
 OpenNest, then asks whether to save them: **Yes** saves, **No** throws the changes
 away, and **Cancel** keeps the nest open.
 
+## Open a recent nest {#recent-nests}
+
+Press ++r++, or choose **File > Recent Nests...**, to see the nests you opened or saved
+lately, newest first. Each shows a picture of its first plate with parts, and its name.
+Click a nest to see where it is saved and when you last used it. Double-click it, or press
+++enter++, to open it. If it is already open, OpenNest shows its tab.
+
+- **Browse...** opens the usual **Open** window instead.
+- Right-click a nest and choose **Remove from List**, or press ++delete++, to take it off
+  the list. The nest itself isn't deleted.
+- OpenNest keeps the last 30 nests used on this PC. Nests on the
+  [nest server](nest-server.md) are listed only while this PC uses that server.
+- The picture is from the last time you opened or saved the nest on this PC.
+
+++r++ does nothing while you type in a text or number box or pick from a list. Click the
+plate first.
+
 ## Undo a change {#undo}
 
 **Edit > Undo** (++ctrl+z++) takes back the last change to the nest, and **Edit > Redo**

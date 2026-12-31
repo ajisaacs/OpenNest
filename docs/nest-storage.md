@@ -77,6 +77,27 @@ removes the selected entry at once (it is not undone by Cancel) and is unavailab
 for the server in use. **Tools > Options > Nest Server** edits the same list as a grid
 ([below](#deploying-with-compose)).
 
+## Recent nests (desktop)
+
+File > Recent Nests, or R, lists the last 30 nests this PC opened or saved, in either mode,
+as pictures with their names. `RecentNests` (`OpenNest.Data`) keeps them per PC under
+`%APPDATA%\OpenNest\RecentNests`: `recent.json` and one PNG per nest. Nothing is sent to
+the server.
+
+- A nest is a file path, or a server address and record ID. A server's nest is listed only
+  while that server is in use in Database mode, because a save would otherwise go to
+  another server. Files are always listed.
+- Opening one reads the current file or server revision, as File > Open does. A nest whose
+  tab is still open is shown instead of being opened twice.
+- The name and picture (the first plate with parts) are from this PC's last open or save, so
+  a change saved elsewhere shows after the nest is opened here.
+- The list never blocks an open or save: files that cannot be read or written are ignored,
+  and a nest that cannot be drawn is listed without a picture.
+- R is left to text and number boxes, drop-down lists, editable grids and open menus
+  (`MainForm.TakesLetters`).
+
+The Avalonia desktop does not have this list yet.
+
 ## Wire contract
 
 `OpenNest.Data.NestRecord` is the metadata DTO shared by the client

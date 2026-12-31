@@ -21,7 +21,7 @@ namespace OpenNest.Forms
         // Past Packages while it is open.
         private PastPackagesForm pastPackagesForm;
 
-        private void LoadNest(Nest nest, FormWindowState windowState = FormWindowState.Maximized,
+        private EditNestForm LoadNest(Nest nest, FormWindowState windowState = FormWindowState.Maximized,
             Guid remoteId = default, string serverUrl = null, int remoteRevision = 0)
         {
             // The view follows the application's scheme, not the one the file was saved under.
@@ -41,7 +41,27 @@ namespace OpenNest.Forms
             editForm.Show();
             editForm.PlateView.ZoomToFit();
             if (remoteId != Guid.Empty)
+            {
                 _ = editForm.HoldStatus.RefreshAfterSaveAsync();
+                RememberServerNest(editForm, serverUrl);
+            }
+            return editForm;
+        }
+
+        /// <summary>Opens a .nest file in its own tab, whatever the storage mode.</summary>
+        private void OpenNestFile(string path)
+        {
+            var reader = new NestReader(path) { BestFitStore = BestFitCacheStore.Shared };
+            RememberFile(LoadNest(reader.Read()), path);
+            ShowNestWarnings(reader);
+        }
+
+        /// <summary>Opens a nest read from the nest server in its own tab, bound to its record.</summary>
+        private void LoadServerNest(Nest nest, NestReader reader, NestCurrentSnapshot snapshot)
+        {
+            LoadNest(nest, remoteId: snapshot.Metadata.Id, serverUrl: snapshot.ServerUrl,
+                remoteRevision: snapshot.Metadata.Revision);
+            ShowNestWarnings(reader);
         }
 
         /// <summary>Rereads every open nest's holds, e.g. after the storage mode or ledger changed.</summary>
@@ -68,6 +88,7 @@ namespace OpenNest.Forms
                 shown.MarkSaved();
                 releaseTabs.Remove(shown);
                 _ = shown.HoldStatus.RefreshAfterSaveAsync();
+                RememberServerNest(shown, NestStorage.Settings.ServerUrl);
                 return;
             }
             var windowState = ActiveMdiChild?.WindowState ?? FormWindowState.Maximized;
@@ -94,21 +115,11 @@ namespace OpenNest.Forms
             {
                 using var dlg = new OpenFileDialog { Filter = NestFormat.FileFilter, Multiselect = true };
                 if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    var reader = new NestReader(dlg.FileName) { BestFitStore = BestFitCacheStore.Shared };
-                    var nest = reader.Read();
-                    LoadNest(nest);
-                    ShowNestWarnings(reader);
-                }
+                    OpenNestFile(dlg.FileName);
                 return;
             }
 
-            await storage.OpenAsync((nest, reader, snapshot) =>
-            {
-                LoadNest(nest, remoteId: snapshot.Metadata.Id, serverUrl: snapshot.ServerUrl,
-                    remoteRevision: snapshot.Metadata.Revision);
-                ShowNestWarnings(reader);
-            });
+            await storage.OpenAsync(LoadServerNest);
         }
 
         private void ShowNestWarnings(NestReader reader)
@@ -238,10 +249,31 @@ namespace OpenNest.Forms
         {
             if (storage.IsSaving || RefuseSaveDuringRelease(form))
                 return;
+            var savedBefore = form.Document.LastSaveDate;
             if (NestStorage.Settings.Mode == NestStorageMode.File)
+            {
                 form.Save();
+                RememberSavedFile(form, savedBefore);
+            }
             else
+            {
                 await storage.SaveAsync(form);
+                RememberSavedToServer(form, savedBefore);
+            }
+        }
+
+        // A save that was canceled or failed leaves the last save's date as it was.
+        private void RememberSavedFile(EditNestForm form, DateTime savedBefore)
+        {
+            if (form.Document.LastSaveDate != savedBefore)
+                RememberFile(form, form.Document.LastSavePath);
+        }
+
+        // The storage settings are locked while a save runs, so the server is still the one saved to.
+        private void RememberSavedToServer(EditNestForm form, DateTime savedBefore)
+        {
+            if (!form.IsDisposed && form.Document.LastSaveDate != savedBefore)
+                RememberServerNest(form, NestStorage.Settings.ServerUrl);
         }
 
         private async void SaveAs_Click(object sender, EventArgs e)
@@ -249,10 +281,17 @@ namespace OpenNest.Forms
             var form = activeForm;
             if (form == null || storage.IsSaving || RefuseSaveDuringRelease(form))
                 return;
+            var savedBefore = form.Document.LastSaveDate;
             if (NestStorage.Settings.Mode == NestStorageMode.File)
+            {
                 form.SaveAs();
+                RememberSavedFile(form, savedBefore);
+            }
             else
+            {
                 await storage.SaveAsAsync(form);
+                RememberSavedToServer(form, savedBefore);
+            }
         }
 
         private void Storage_StateChanged(object sender, EventArgs e)

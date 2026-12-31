@@ -108,6 +108,8 @@ namespace OpenNest.Forms
             }
             if (ProcessUndoKeys(keyData))
                 return true;
+            if (inspected == null && ProcessRecentNestsKey(msg, keyData))
+                return true;
             // In a text box the clipboard keys cut, copy and paste its text, not parts.
             if (IsClipboardKey(keyData) && KeepsOwnUndo(FocusedControl()))
                 return false;
@@ -150,6 +152,7 @@ namespace OpenNest.Forms
             var exitIndex = mnuFile.DropDownItems.IndexOf(mnuFileExit);
             mnuFile.DropDownItems.Insert(exitIndex, new ToolStripSeparator());
             mnuFile.DropDownItems.Insert(exitIndex, storageModeMenu);
+            InitializeRecentNestsMenu();
             InitializeAlignMenu();
             InitializeHelpMenu();
             UpdateOverlapMenu();
@@ -386,10 +389,7 @@ namespace OpenNest.Forms
                 if (!string.Equals(Path.GetExtension(path), NestFormat.FileExtension, StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                var reader = new NestReader(path) { BestFitStore = BestFitCacheStore.Shared };
-                var nest = reader.Read();
-                LoadNest(nest);
-                ShowNestWarnings(reader);
+                OpenNestFile(path);
             }
         }
 

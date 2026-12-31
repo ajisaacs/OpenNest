@@ -43,12 +43,12 @@ namespace OpenNest.Forms.Commands
         public bool IsBusy => IsSaving || IsOpening;
 
         /// <summary>
-        /// Lets the user pick a saved nest and reads its current revision; <paramref name="load"/>
-        /// receives the nest with its current metadata applied, the reader for its warnings,
-        /// and the snapshot that identifies the remote copy.
+        /// Lets the user pick a saved nest, then opens it as
+        /// <see cref="OpenAsync(Guid, Action{Nest, NestReader, NestCurrentSnapshot})"/> does.
         /// </summary>
         public async Task OpenAsync(Action<Nest, NestReader, NestCurrentSnapshot> load)
         {
+            Guid id;
             try
             {
                 var repository = NestStorage.CreateRepository();
@@ -59,9 +59,29 @@ namespace OpenNest.Forms.Commands
                 };
                 if (dlg.ShowDialog(owner) != DialogResult.OK)
                     return;
+                id = dlg.SelectedId;
+            }
+            catch (Exception ex)
+            {
+                ShowError("open", ex);
+                return;
+            }
+            await OpenAsync(id, load);
+        }
 
+        /// <summary>
+        /// Reads the current revision of the saved nest <paramref name="id"/>;
+        /// <paramref name="load"/> receives the nest with its current metadata applied, the
+        /// reader for its warnings, and the snapshot that identifies the remote copy.
+        /// </summary>
+        public async Task OpenAsync(Guid id, Action<Nest, NestReader, NestCurrentSnapshot> load)
+        {
+            try
+            {
+                var repository = NestStorage.CreateRepository();
+                var serverUrl = NestStorage.Settings.ServerUrl;
                 SetOpening(true);
-                var snapshot = await NestHistorySession.ReadCurrentAsync(repository, dlg.SelectedId, serverUrl);
+                var snapshot = await NestHistorySession.ReadCurrentAsync(repository, id, serverUrl);
                 using var stream = new MemoryStream(snapshot.Archive);
                 var reader = new NestReader(stream) { BestFitStore = BestFitCacheStore.Shared };
                 var nest = reader.Read();

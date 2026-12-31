@@ -46,6 +46,9 @@ namespace OpenNest.Forms
 
         public Nest Nest => Document.Nest;
 
+        /// <summary>What Recent Nests lists this nest as; null until it is opened from or saved to storage.</summary>
+        internal RecentNest RecentNest { get; set; }
+
         /// <summary>The nest's MaterialLedger holds; shown only for saved server nests.</summary>
         public readonly NestHoldStatus HoldStatus;
 
