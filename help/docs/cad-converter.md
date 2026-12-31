@@ -57,7 +57,8 @@ nest: what you see in the preview is what will be cut.
       and radius, so if you import it again the bends come back with it.
     - **View > Original** shows the file's geometry as it was read, before any cleanup, faded
       behind the current drawing, so you can compare it with what will be cut. **View >
-      Labels** numbers each entity.
+      Labels** numbers each entity. **View > Symmetry** shows the part's lines of symmetry; see
+      [Symmetry](#symmetry).
 9. **Accept** adds every drawing in the list to the nest. **Cancel** adds none.
 
 ## Choose what's cut {#entities}
@@ -282,6 +283,21 @@ A laser can't cut a clean hole smaller than the material is thick, such as a .20
   on screen as display only. To cut one again, right-click it and choose **Cut**, then
   exclude its cross.
 - Keyed holes are flagged but not marked: a drill can't make the key.
+
+## Symmetry {#symmetry}
+
+Click **View > Symmetry** to check whether the part is the same on both sides. Each line of
+symmetry is drawn across the part in purple, as a centerline, and the top left corner of the
+preview says how many there are, or **No line of symmetry**. It stays on as you go through the
+list, and follows along as you change what's cut. Click it again to turn it off.
+
+- Only what's cut counts: the outline, holes and slits, not etch marks or text.
+- Edges and holes may be off by up to 0.005 in (0.1 mm), less on parts under about 5 in across.
+- The bend lines are compared too. When they don't match across a line, because a bend is off to
+  one side or goes the other way, that line is fainter and the note says so: the flat part is
+  the same turned over, but the formed part isn't.
+- A round part is symmetric about any line through its center, so two are shown.
+- [Separate](#separate) a file with several parts first; it's checked as one drawing.
 
 ## Part number label {#label-box}
 

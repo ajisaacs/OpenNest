@@ -309,6 +309,7 @@ namespace OpenNest.Forms
             CheckSimplifiable(item);
             RefreshSeparable(item);
             RefreshHoleTable();
+            RefreshSymmetry();
         }
 
         // How many arcs Simplify could make of the shown drawing's lines.
@@ -375,6 +376,7 @@ namespace OpenNest.Forms
             RefreshLabelBox(null);
             entityView1.Invalidate();
             RefreshHoleTable();
+            RefreshSymmetry();
             RefreshSeparable(null);
             ShowDrawing(null);
         }
@@ -393,6 +395,7 @@ namespace OpenNest.Forms
             RefreshBreakoffs(item);
             RefreshTabbedCutouts(item);
             RefreshHoleTable();
+            RefreshSymmetry();
             RefreshSeparable(item);
             staleProgram = true;
         }
@@ -451,6 +454,7 @@ namespace OpenNest.Forms
             entityView1.SelectedBendIndex = -1;
             filterPanel.LoadItem(item.Entities, item.Bends);
             RefreshDimensions(item);
+            RefreshSymmetry();
             entityView1.Invalidate();
         }
 
@@ -475,6 +479,7 @@ namespace OpenNest.Forms
             ShowEntities(item);
             entityView1.Bends = item.Bends;
             filterPanel.LoadItem(item.Entities, item.Bends);
+            RefreshSymmetry();
             entityView1.Invalidate();
         }
 
@@ -662,6 +667,7 @@ namespace OpenNest.Forms
             entityView1.Bends = item.Bends;
             filterPanel.LoadItem(item.Entities, item.Bends);
             RefreshDimensions(item);
+            RefreshSymmetry();
             entityView1.Invalidate();
         }
 
@@ -1234,6 +1240,7 @@ namespace OpenNest.Forms
             entityView1.Texts = item.Texts;
             filterPanel.LoadItem(item.Entities, item.Bends);
             RefreshDimensions(item);
+            RefreshSymmetry();
             entityView1.Invalidate();
             staleProgram = true;
             lblEntityCount.Text = $"{item.EntityCount} entities";
@@ -1394,6 +1401,7 @@ namespace OpenNest.Forms
             lblEntityCount.Text = $"{entities.Count} entities";
             ClearSimplifiable();
             RefreshHoleTable();
+            RefreshSymmetry();
         }
 
         private HoleTableForm holeTable;

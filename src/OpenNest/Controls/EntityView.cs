@@ -165,6 +165,7 @@ namespace OpenNest.Controls
                 DrawEntity(e.Graphics, entity, pen);
             }
 
+            DrawSymmetryLines(e.Graphics);
             DrawSelection(e.Graphics);
             DrawTexts(e.Graphics);
             DrawFileDimensions(e.Graphics);
@@ -212,6 +213,7 @@ namespace OpenNest.Controls
             e.Graphics.SmoothingMode = SmoothingMode.HighSpeed;
             DrawRulers(e.Graphics);
             DrawDimensionHint(e.Graphics);
+            DrawSymmetrySummary(e.Graphics);
         }
 
         protected override void OnMouseLeave(EventArgs e)

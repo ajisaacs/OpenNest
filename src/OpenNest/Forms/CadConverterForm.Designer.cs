@@ -60,6 +60,7 @@ namespace OpenNest.Forms
             viewMenu = new System.Windows.Forms.ContextMenuStrip(components);
             mnuShowOriginal = new System.Windows.Forms.ToolStripMenuItem();
             mnuShowLabels = new System.Windows.Forms.ToolStripMenuItem();
+            mnuShowSymmetry = new System.Windows.Forms.ToolStripMenuItem();
             tabProgram = new System.Windows.Forms.TabPage();
             programEditor = new OpenNest.Controls.ProgramEditorControl();
             bottomPanel1 = new OpenNest.Controls.BottomPanel();
@@ -528,7 +529,7 @@ namespace OpenNest.Forms
             // 
             // viewMenu
             // 
-            viewMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuShowOriginal, mnuShowLabels });
+            viewMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { mnuShowOriginal, mnuShowLabels, mnuShowSymmetry });
             viewMenu.Name = "viewMenu";
             // 
             // mnuShowOriginal
@@ -546,6 +547,14 @@ namespace OpenNest.Forms
             mnuShowLabels.CheckOnClick = true;
             mnuShowLabels.CheckedChanged += OnLabelsChanged;
             mnuShowLabels.ToolTipText = "Number each entity";
+            // 
+            // mnuShowSymmetry
+            // 
+            mnuShowSymmetry.Name = "mnuShowSymmetry";
+            mnuShowSymmetry.Text = "Symmetry";
+            mnuShowSymmetry.CheckOnClick = true;
+            mnuShowSymmetry.CheckedChanged += OnShowSymmetryChanged;
+            mnuShowSymmetry.ToolTipText = "Check the part for symmetry and show its lines of symmetry";
             // 
             // tabProgram
             // 
@@ -682,6 +691,7 @@ namespace OpenNest.Forms
         private System.Windows.Forms.ContextMenuStrip viewMenu;
         private System.Windows.Forms.ToolStripMenuItem mnuShowOriginal;
         private System.Windows.Forms.ToolStripMenuItem mnuShowLabels;
+        private System.Windows.Forms.ToolStripMenuItem mnuShowSymmetry;
         private System.Windows.Forms.Label lblQty;
         private System.Windows.Forms.Label lblCust;
         private Controls.BottomPanel bottomPanel1;
