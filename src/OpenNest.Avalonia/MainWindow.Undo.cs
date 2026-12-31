@@ -39,8 +39,11 @@ namespace OpenNest.Avalonia
         private void OnHistoryChanged(NestTab tab)
         {
             RebuildTabStrip();
-            if (tab == tabs.Active)
-                UpdateUndoMenu();
+            if (tab != tabs.Active)
+                return;
+            UpdateUndoMenu();
+            // A move from the keyboard or a menu changes the selection's bounds and nothing else.
+            UpdateStatus();
         }
 
         /// <summary>
