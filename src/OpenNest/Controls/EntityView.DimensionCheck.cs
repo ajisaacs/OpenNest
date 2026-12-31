@@ -1,4 +1,6 @@
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using OpenNest.Dimensions;
 using OpenNest.Geometry;
 
 namespace OpenNest.Controls
@@ -9,14 +11,13 @@ namespace OpenNest.Controls
         private const float CheckedSpanMarkerRadius = 4f;
         private static readonly Color CheckedSpanColor = Color.FromArgb(255, 200, 90);
 
-        private (Vector From, Vector To)? checkedSpan;
+        private MeasuredSpan? checkedSpan;
 
         /// <summary>
-        /// The two points the dimension selected in the Dimension Check measures between (a
-        /// curve's center and a point on it for a radius or diameter), drawn over the geometry;
-        /// null draws nothing.
+        /// The line the dimension selected in the Dimension Check was measured along, drawn over
+        /// the geometry; null draws nothing.
         /// </summary>
-        public (Vector From, Vector To)? CheckedSpan
+        public MeasuredSpan? CheckedSpan
         {
             get => checkedSpan;
             set
@@ -37,6 +38,15 @@ namespace OpenNest.Controls
             g.DrawLine(pen, from, to);
             DrawCheckedSpanMarker(g, pen, from);
             DrawCheckedSpanMarker(g, pen, to);
+            if (span.Feature != span.To)
+                DrawCheckedSpanFeature(g, to, span.Feature);
+        }
+
+        // Ties the line's end to the measured point it is level with.
+        private void DrawCheckedSpanFeature(Graphics g, PointF to, Vector feature)
+        {
+            using var pen = new Pen(CheckedSpanColor) { DashStyle = DashStyle.Dash };
+            g.DrawLine(pen, to, PointWorldToGraph(feature));
         }
 
         private static void DrawCheckedSpanMarker(Graphics g, Pen pen, PointF center) =>

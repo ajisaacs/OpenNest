@@ -159,8 +159,9 @@ file. Once you pick a part on the **Drawing** tab, only the dimensions on that p
   0.250. OpenNest takes a scale
   from the drawing's dimension style, or from three or more typed sizes that are all off by
   the same simple ratio, such as a half.
-- Click a row to see what was measured: the two points, and the line between them, are
-  marked on the preview, and the drawing's dimension gets heavier.
+- Click a row to see what was measured: a yellow line on the preview runs the way the
+  dimension measures, right across the hole for a diameter, and the drawing's dimension gets
+  heavier. A thin dashed line leads to the second point when it's off to one side.
 - On the preview, each of the drawing's dimensions has the color of its result, even with the
   window closed:
     - **Light blue** matches.

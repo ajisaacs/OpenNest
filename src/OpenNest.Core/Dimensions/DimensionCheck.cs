@@ -60,6 +60,12 @@ namespace OpenNest.Dimensions
         /// </summary>
         public double? Drawn { get; internal init; }
 
+        /// <summary>
+        /// The line <see cref="Drawn"/> was measured along, to mark on the drawing. Null when
+        /// its points are not on the geometry.
+        /// </summary>
+        public MeasuredSpan? Span { get; internal init; }
+
         /// <summary>Why the dimension was not verified; null when it was.</summary>
         public string Reason { get; internal init; }
 
@@ -311,6 +317,8 @@ namespace OpenNest.Dimensions
                 (reading.Drawn, reading.Reason) = Measure(dimension, geometry, datums);
             if (MeasuresFromNowhere(reading, datums))
                 (reading.Drawn, reading.Reason) = (null, NoDatum);
+            if (reading.Drawn != null)
+                reading.Span = MeasuredSpan.Of(dimension, datums.AnchorOf(dimension));
             return reading;
         }
 
@@ -570,6 +578,7 @@ namespace OpenNest.Dimensions
             Says = says,
             Measured = reading.Measured,
             Drawn = reading.Drawn,
+            Span = reading.Span,
             IsReference = reading.Stated?.IsReference ?? false,
             Scale = status == DimensionStatus.Matches && DimensionScale.IsScale(reading.Scale)
                 ? reading.Scale
@@ -588,6 +597,7 @@ namespace OpenNest.Dimensions
             Says = says,
             Measured = measured,
             Drawn = reading.Drawn,
+            Span = reading.Span,
             Reason = reason,
         };
     }

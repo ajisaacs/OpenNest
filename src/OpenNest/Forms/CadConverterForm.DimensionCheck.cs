@@ -42,7 +42,7 @@ namespace OpenNest.Forms
         private void MarkFinding(DimensionFinding finding)
         {
             entityView1.CheckedFinding = finding;
-            entityView1.CheckedSpan = SpanOf(finding);
+            entityView1.CheckedSpan = finding?.Span;
         }
 
         // Shows the current file's findings in the open window and flags the button when a
@@ -80,12 +80,6 @@ namespace OpenNest.Forms
                     "Compare the dimensions on the drawing with what its geometry measures");
             }
         }
-
-        // The points a finding measured between; null when nothing was measured on this geometry.
-        private static (Geometry.Vector, Geometry.Vector)? SpanOf(DimensionFinding finding) =>
-            finding is { Measured: not null }
-                ? (finding.Dimension.First, finding.Dimension.Second)
-                : null;
 
         // Accepting drawings whose dimensions disagree with their geometry is asked about every
         // time: the parts are cut as drawn.

@@ -23,6 +23,9 @@ namespace OpenNest.Dimensions
         /// </summary>
         public double? Drawn { get; set; }
 
+        /// <summary>The line it was measured along; null when it could not be measured.</summary>
+        public MeasuredSpan? Span { get; set; }
+
         /// <summary>
         /// The horizontal and vertical distances an aligned dimension may stand for, as drawn;
         /// empty for any other.
@@ -81,6 +84,7 @@ namespace OpenNest.Dimensions
                 Says = Says,
                 Stated = Stated,
                 Drawn = Drawn * resize,
+                Span = Span?.Moved(transform),
                 SpansAlongAxes = SpansAlongAxes.Select(span => span * resize).ToList(),
                 Factor = Factor / resize,
                 StatesScale = StatesScale,

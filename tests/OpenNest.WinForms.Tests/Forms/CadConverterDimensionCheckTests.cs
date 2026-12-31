@@ -122,6 +122,32 @@ public class CadConverterDimensionCheckTests
         form.Close();
     });
 
+    [Fact]
+    public void SelectingAHeightBetweenOppositeCorners_MarksItVertically() =>
+        ArchUnitsTests.RunSta(() =>
+    {
+        using var form = new CadConverterForm();
+        Show(form);
+        form.LoadDrawings([Part()]);
+        var view = Field<EntityView>(form, "entityView1");
+        var item = Field<FileListControl>(form, "fileList").SelectedItem!;
+        item.DimensionFindings = DimensionCheck.Run(
+            [Linear(new Vector(0, 6), new Vector(10, 0), System.Math.PI / 2, "6.00")],
+            item.Entities);
+        Field<Button>(form, "btnDimensionCheck").PerformClick();
+        var table = Assert.Single(form.OwnedForms.OfType<DimensionCheckForm>());
+
+        table.Controls.OfType<DataGridView>().Single().Rows[0].Selected = true;
+
+        var span = Assert.NotNull(view.CheckedSpan);
+        Assert.Equal(new Vector(0, 6), span.From);
+        Assert.Equal(new Vector(0, 0), span.To);
+        Assert.Equal(new Vector(10, 0), span.Feature);
+        using var bitmap = new Bitmap(view.Width, view.Height);
+        view.DrawToBitmap(bitmap, new Rectangle(Point.Empty, view.Size));
+        form.Close();
+    });
+
     [Theory]
     [InlineData(false, 1, true)]
     [InlineData(true, 1, false)]

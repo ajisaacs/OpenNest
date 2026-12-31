@@ -190,8 +190,12 @@ means nothing was checked, and the summary says so in words (`DimensionCheckText
   be cut, never allowing for a scale) and the status, differing ones in red, then the ones not
   verified, then the matches. One drawn to a scale reads `Half size (drawn at 1:2)`. A wrong value
   whose file states a scale says what it measures at that scale: `Differs: 20.000 at 1:2`.
-  Selecting a row draws what was measured over the view: the two points and the line between
-  them, or a curve's center and the point on it. The dimension itself is drawn heavier.
+  Selecting a row draws the line that was measured over the view (`DimensionFinding.Span`), as
+  long as the size: along the direction a linear or ordinate dimension measures, straight between
+  the points of an aligned one, across the circle for a diameter and from the center for a
+  radius. When a linear dimension's points are not in line, a thin dashed line joins the end to
+  the second point. An ordinate's line starts level with its feature at the datum its set
+  measures from. The dimension itself is drawn heavier.
 - The view draws each of [the file's own dimensions](dimensions.md#the-files-own-dimensions) in
   the color of its result, whether or not the window is open, and the window's rows use the same
   colors (`DimensionCheckColors`): light blue matches, red differs, orange matches at a scale,
