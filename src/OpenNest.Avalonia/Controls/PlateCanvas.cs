@@ -121,8 +121,10 @@ namespace OpenNest.Avalonia.Controls
         /// </summary>
         public Func<string, object, Undo.ChangeScope> BeginChangeHandler { get; set; }
 
-        /// <summary>The material the plate is cut from, for the tread side tag; unset shows none.</summary>
-        public Func<Material> SheetMaterial { get; set; }
+        /// <summary>The nest whose material the plate is cut from, for the tread side tag; unset shows none.</summary>
+        public Func<Nest> SheetNest { get; set; }
+
+        private readonly TreadSideLabel treadSideLabel = new();
 
         /// <summary>The nest's settings that cut-offs regenerate with after an edit.</summary>
         public CutOffSettings CutOffSettings { get; set; } = new();
@@ -333,7 +335,7 @@ namespace OpenNest.Avalonia.Controls
             var options = Options;
             var visible = view.VisibleWorld();
             scene.Sheet = PlateOverlays.Sheet(plate);
-            scene.Tread = TreadPlate.LabelFor(SheetMaterial?.Invoke(), shown);
+            scene.Tread = treadSideLabel.For(SheetNest?.Invoke(), shown);
             if (plate.Outline is { } outline)
             {
                 scene.SheetOutline = SkiaFigures.Polygons(new[] { PlateOverlays.PlaceOutline(plate, outline.Points) }

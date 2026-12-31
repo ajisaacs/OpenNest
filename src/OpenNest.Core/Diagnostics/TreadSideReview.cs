@@ -10,24 +10,25 @@ namespace OpenNest.Diagnostics;
 internal static class TreadSideReview
 {
     /// <summary>What the nest alone shows about one plate.</summary>
-    public static void Add(Material material, Plate plate, int plateNumber,
-        List<PostVerificationFinding> findings)
+    public static void Add(Nest nest, Plate plate, int plateNumber, List<PostVerificationFinding> findings)
     {
-        if (!TreadPlate.IsTreadPlate(material))
+        if (!TreadPlate.IsTreadPlate(nest.Material))
             return;
 
-        var drawings = TreadPlate.DrawingsCutFrom(plate);
-        foreach (var drawing in drawings.Where(drawing =>
-            drawing.TreadSide == TreadSide.NotSet && TreadPlate.SideMatters(drawing)))
+        var drawings = TreadPlate.DrawingsCutFrom(plate)
+            .Where(drawing => TreadPlate.SideMatters(drawing, nest.Units))
+            .ToList();
+        foreach (var drawing in drawings.Where(drawing => drawing.TreadSide == TreadSide.NotSet))
             findings.Add(Finding(plate, plateNumber, drawing,
                 $"'{drawing.Name}' comes out wrong if the tread is on the other side, and its tread side is "
                 + "not set. Set it in the drawing's properties."));
 
-        var sides = TreadPlate.SidesThatMatter(drawings);
-        if (sides.Contains(TreadSide.Up) && sides.Contains(TreadSide.Down))
+        var up = Names(drawings, TreadSide.Up);
+        var down = Names(drawings, TreadSide.Down);
+        if (up.Length > 0 && down.Length > 0)
             findings.Add(new(PostVerificationKind.TreadSide, plateNumber, null, null,
                 "Some parts need the tread up and others down, but the sheet can lie only one way. Tread up: "
-                + $"{Names(drawings, TreadSide.Up)}. Tread down: {Names(drawings, TreadSide.Down)}. "
+                + $"{up}. Tread down: {down}. "
                 + "Flip one kind in the CAD Converter, or nest them on separate plates."));
     }
 
@@ -63,6 +64,6 @@ internal static class TreadSideReview
 
     private static string Names(IEnumerable<Drawing> drawings, TreadSide side) =>
         string.Join(", ", drawings
-            .Where(drawing => drawing.TreadSide == side && TreadPlate.SideMatters(drawing))
+            .Where(drawing => drawing.TreadSide == side)
             .Select(drawing => $"'{drawing.Name}'"));
 }

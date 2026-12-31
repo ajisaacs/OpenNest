@@ -29,7 +29,7 @@ namespace OpenNest.Avalonia
             Tab = tab;
             Canvas.ViewChanged += (_, _) => ViewChanged?.Invoke(this, EventArgs.Empty);
             Canvas.BeginChangeHandler = (label, key) => tab.Undo.BeginChange(label, key);
-            Canvas.SheetMaterial = () => tab.Document.Nest?.Material;
+            Canvas.SheetNest = () => tab.Document.Nest;
             tab.Undo.SwapIn = SwapIn;
             // Deleting parts changes the plate and drawing counts the lists show.
             tab.Undo.Changed += (_, _) => RefreshCounts();

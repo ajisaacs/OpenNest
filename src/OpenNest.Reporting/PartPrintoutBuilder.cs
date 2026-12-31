@@ -165,7 +165,7 @@ public static class PartPrintoutBuilder
             Marks = NestReportGeometry.CaptureMarks(drawing.Program!, new Vector(), context),
             Formed = drawing.IsFormed,
             Flipped = drawing.IsFlipped,
-            Tread = TreadPlate.LabelFor(NestMaterial(nest, drawing), drawing),
+            Tread = TreadPlate.LabelFor(NestMaterial(nest, drawing), nest.Units, drawing),
         };
     }
 

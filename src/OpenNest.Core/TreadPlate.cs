@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using OpenNest.Converters;
 using OpenNest.Geometry;
+using OpenNest.Symmetry;
 
 namespace OpenNest
 {
@@ -75,17 +77,27 @@ namespace OpenNest
 
         /// <summary>
         /// Whether cutting the drawing with the tread on the other side makes a different part: it
-        /// is formed after cutting, or etched.
+        /// is formed after cutting, etched, or has no line of symmetry.
         /// </summary>
-        public static bool SideMatters(Drawing drawing) => drawing.IsFormed || IsEtched(drawing);
+        public static bool SideMatters(Drawing drawing, Units units)
+        {
+            if (drawing.IsFormed)
+                return true;
+            if (drawing.Program == null)
+                return false;
+
+            var geometry = ConvertProgram.ToGeometry(drawing.Program);
+            return geometry.Exists(entity => SpecialLayers.IsMark(entity.Layer))
+                || !SymmetryFinder.Find(geometry, null, SymmetryFinder.ToleranceFor(units)).Lines.Any();
+        }
 
         /// <summary>
         /// What a report says of the drawing cut from <paramref name="material"/>: its tread side,
         /// or that it is not set when it matters. Null when there is nothing to say, as for any
         /// material but tread plate.
         /// </summary>
-        public static string LabelFor(Material material, Drawing drawing) =>
-            IsTreadPlate(material) && (drawing.TreadSide != TreadSide.NotSet || SideMatters(drawing))
+        public static string LabelFor(Material material, Units units, Drawing drawing) =>
+            IsTreadPlate(material) && (drawing.TreadSide != TreadSide.NotSet || SideMatters(drawing, units))
                 ? Label(drawing.TreadSide)
                 : null;
 
@@ -94,13 +106,23 @@ namespace OpenNest
         /// plate view say it; null when there is nothing to say. Parts that come out the same
         /// either way up follow the others.
         /// </summary>
-        public static string LabelFor(Material material, Plate plate)
+        public static string LabelFor(Material material, Units units, Plate plate) =>
+            LabelFor(material, plate, drawing => SideMatters(drawing, units));
+
+        /// <summary>
+        /// <see cref="LabelFor(Material, Units, Plate)"/> with the answers of
+        /// <see cref="SideMatters"/> supplied, for a view that remembers them between repaints.
+        /// </summary>
+        public static string LabelFor(Material material, Plate plate, Func<Drawing, bool> sideMatters)
         {
             if (!IsTreadPlate(material))
                 return null;
 
             var drawings = DrawingsCutFrom(plate);
-            var sides = SidesThatMatter(drawings);
+            var sides = drawings
+                .Where(sideMatters)
+                .Select(drawing => drawing.TreadSide)
+                .ToHashSet();
             if (sides.Contains(TreadSide.Up) && sides.Contains(TreadSide.Down))
                 return MixedLabel;
             if (sides.Contains(TreadSide.NotSet))
@@ -127,15 +149,7 @@ namespace OpenNest
                 .Distinct<Drawing>(ReferenceEqualityComparer.Instance)
                 .ToList();
 
-        /// <summary>The tread sides of the drawings that come out different the other way up.</summary>
-        internal static IReadOnlySet<TreadSide> SidesThatMatter(IEnumerable<Drawing> drawings) =>
-            drawings.Where(SideMatters).Select(drawing => drawing.TreadSide).ToHashSet();
-
-        private static bool IsEtched(Drawing drawing) =>
-            drawing.Program != null
-            && ConvertProgram.ToGeometry(drawing.Program).Any(entity => SpecialLayers.IsMark(entity.Layer));
-
         private static TreadSide SideOf(string word) =>
-            word.StartsWith("u", System.StringComparison.OrdinalIgnoreCase) ? TreadSide.Up : TreadSide.Down;
+            word.StartsWith("u", StringComparison.OrdinalIgnoreCase) ? TreadSide.Up : TreadSide.Down;
     }
 }

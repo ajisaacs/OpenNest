@@ -337,7 +337,7 @@ public static class PostVerificationAnalyzer
             // Every other lead: a part moved since planning can leave one in a neighbor.
             PlacedLeadReview.Add(plate, plateNumber, findings, fixedMotions, reportedLeads, cancellationToken);
             // Tread plate cut from the wrong side comes out mirrored.
-            TreadSideReview.Add(nest.Material, plate, plateNumber, findings);
+            TreadSideReview.Add(nest, plate, plateNumber, findings);
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new PostVerificationReport(findings);

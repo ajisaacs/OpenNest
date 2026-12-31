@@ -63,7 +63,8 @@ public class TreadSideTagTests
     {
         using var view = NewView(TreadSide.Up);
         using var plain = Draw(view);
-        view.SheetMaterial = () => new Material("Mild Steel", grade);
+        var nest = new Nest { Material = new Material("Mild Steel", grade) };
+        view.SheetNest = () => nest;
         using var tagged = Draw(view);
 
         Assert.Equal(expected, Differs(plain, tagged));

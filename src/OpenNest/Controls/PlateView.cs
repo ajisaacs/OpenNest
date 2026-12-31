@@ -12,6 +12,7 @@ using OpenNest.Actions;
 using OpenNest.Collections;
 using OpenNest.CommonLines;
 using OpenNest.CutOffs;
+using OpenNest.Desktop.Rendering;
 using OpenNest.Diagnostics;
 using OpenNest.Engine;
 using OpenNest.Engine.Fill;
@@ -215,9 +216,11 @@ namespace OpenNest.Controls
         internal Func<Nest> ClampNest { get; set; }
 
         /// <summary>
-        /// The material the plate is cut from, for the tread side tag; null shows no tag.
+        /// The nest whose material the plate is cut from, for the tread side tag; null shows no tag.
         /// </summary>
-        internal Func<Material> SheetMaterial { get; set; }
+        internal Func<Nest> SheetNest { get; set; }
+
+        private readonly TreadSideLabel treadSideLabel = new();
 
         /// <summary>
         /// Plate &gt; Arrange &gt; Join Common Line for the selected parts, offered on the part
@@ -1066,8 +1069,7 @@ namespace OpenNest.Controls
                 GrainIndicator.Draw(e.Graphics, GrainIndicator.Bounds(this, DisplayPlate),
                     DisplayPlate.GrainAngle, grainIndicatorHot, enabled: CanTurnGrain);
             }
-            if (DisplayPlate != null
-                && TreadPlate.LabelFor(SheetMaterial?.Invoke(), DisplayPlate) is { } tread)
+            if (treadSideLabel.For(SheetNest?.Invoke(), DisplayPlate) is { } tread)
                 TreadSideTag.Draw(e.Graphics, this, DisplayPlate, tread);
 
             base.OnPaint(e);
@@ -1148,7 +1150,7 @@ namespace OpenNest.Controls
                 CanEditClamps = null;
                 ReadOnlyCheck = null;
                 ClampNest = null;
-                SheetMaterial = null;
+                SheetNest = null;
                 JoinCommonLineCommand = null;
                 RemoveCommonLineCommand = null;
                 overlapOverlay?.Dispose();

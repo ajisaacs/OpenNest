@@ -2,7 +2,8 @@
 
 **View > Symmetry** in the CAD Converter checks the shown part for mirror symmetry and draws each
 line of symmetry as a centerline, with the result in words in the preview's corner. It only shows:
-nothing is stored on the drawing or in a `.nest`, and nesting and cutting do not read it.
+nothing is stored on the drawing or in a `.nest`, and nesting and cutting do not read it. The same
+finder decides which flat [tread plate](tread-plate.md) parts need their tread side set.
 
 `SymmetryFinder` (Core, `Symmetry/`) works on what is cut, as the view's roles, filters and
 exclusions leave it. Etch marks do not count.

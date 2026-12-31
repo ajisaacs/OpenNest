@@ -102,7 +102,7 @@ namespace OpenNest.Forms
             PlateView.ShowRulers = true;
             PlateView.AllowSnowfall = true;
             PlateView.ClampNest = () => Nest;
-            PlateView.SheetMaterial = () => Nest?.Material;
+            PlateView.SheetNest = () => Nest;
 
             InitializeComponent();
             CreatePlateHeader();

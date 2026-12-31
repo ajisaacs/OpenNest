@@ -122,7 +122,7 @@ public static class NestReportBuilder
             CutTime = cutParameters == null ? null : EstimateCutTime(plate, cutParameters, number),
             Weight = Weight(plate.Area(), nest, SheetDensity(nest, catalogDensity)),
             Clamps = CaptureClamps(plate, number),
-            Tread = TreadPlate.LabelFor(nest.Material, plate),
+            Tread = TreadPlate.LabelFor(nest.Material, nest.Units, plate),
         };
     }
 

@@ -25,7 +25,10 @@ A nest is tread plate when its material's name or grade says tread, floor plate,
 checker plate (`TreadPlate.IsTreadPlate`). For any other material nothing below appears.
 
 The side matters for a part that comes out different the other way up (`TreadPlate.SideMatters`):
-one that is formed after cutting, or etched. Labels Plan Cutting etches do not count.
+one that is formed after cutting, etched, or has no [line of symmetry](part-symmetry.md), holes
+included. Labels Plan Cutting etches do not count.
+The plate view remembers each drawing's answer until its program changes (`TreadSideLabel`), since
+finding a line of symmetry can take a quarter second; reports and warnings always look again.
 
 ## Where it shows
 

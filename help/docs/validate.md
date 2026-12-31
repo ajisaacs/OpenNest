@@ -130,8 +130,8 @@ The extra checks, listed only when they find something:
   tab free. Shorten or turn the lead-out, or make the tab bigger.
 - **Lead-ins for another process:** the nest's gas, lens or nozzle, or that process's lead-ins
   on the machine, changed after the plate was planned. Plan the cutting again.
-- **Tread side:**{#tread-side} on [tread plate](cad-converter.md#tread-side), a bent or etched part
-  whose tread side isn't set, or parts on one plate that need the sheet both ways up. Also any
+- **Tread side:**{#tread-side} on [tread plate](cad-converter.md#tread-side), a part
+  with no line of symmetry, or a bent or etched one, whose tread side isn't set, or parts on one plate that need the sheet both ways up. Also any
   part cut tread side up when the machine isn't marked **Cuts tread side up** in
   [Tools > Machine Configuration](machines.md#tread-up), because the head could crash into the
   tread. Validate Nest doesn't check the machine; posting does.

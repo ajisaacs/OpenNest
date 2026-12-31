@@ -40,6 +40,25 @@ public class TreadSideReviewTests
         return drawing;
     }
 
+    // A 4 x 2 plate with one corner cut off: a mirrored copy fits it no way round.
+    private static Drawing Chamfered(string name)
+    {
+        var program = new Program();
+        program.Codes.Add(new RapidMove(0, 0));
+        foreach (var (x, y) in new[] { (4.0, 0.0), (4.0, 2.0), (1.0, 2.0), (0.0, 1.5), (0.0, 0.0) })
+            program.Codes.Add(new LinearMove(x, y));
+        return new Drawing(name, program);
+    }
+
+    // A 4 x 2 plate with a hole on its middle line, or off it by so much.
+    private static Drawing Holed(string name, double off)
+    {
+        var drawing = Flat(name);
+        drawing.Program.Codes.Add(new RapidMove(1.25, 1 + off));
+        drawing.Program.Codes.Add(new ArcMove(1.25, 1 + off, 1, 1 + off, RotationType.CCW));
+        return drawing;
+    }
+
     private static Nest NestOf(string grade, params Drawing[] drawings)
     {
         var nest = new Nest("N26-0001") { Material = new Material("Mild Steel", grade), Thickness = 0.25 };
@@ -86,6 +105,46 @@ public class TreadSideReviewTests
         Assert.Equal(NotSetLabel, PlateLabel(nest));
         Assert.Equal([null, NotSetLabel, NotSetLabel],
             PartPrintoutBuilder.Capture(nest, nest.Drawings.OrderBy(d => d.Name), At).Parts.Select(part => part.Tread));
+    }
+
+    [Fact]
+    public void AFlatPart_NeedsItsSideOnlyWithoutALineOfSymmetry()
+    {
+        var nest = NestOf("Floor Plate", Flat("PT01"), Holed("PT02", 0), Chamfered("PT03"), Holed("PT04", 0.25));
+
+        Assert.Equal([3, 4], Warnings(nest).Select(warning => warning.PartNumber!.Value));
+        Assert.Equal([null, null, NotSetLabel, NotSetLabel],
+            PartPrintoutBuilder.Capture(nest, nest.Drawings.OrderBy(d => d.Name), At).Parts.Select(part => part.Tread));
+    }
+
+    [Theory]
+    [InlineData(Units.Inches, 0)]
+    [InlineData(Units.Millimeters, 0)]
+    [InlineData(Units.Inches, 1)]
+    public void ALineOfSymmetry_IsJudgedInTheNestsUnits(Units units, int warnings)
+    {
+        // 0.002 off is rounding in inches; 0.05 is only in millimeters.
+        var off = warnings == 1 || units == Units.Millimeters ? 0.05 : 0.002;
+        var nest = NestOf("Floor Plate", units == Units.Millimeters
+            ? Scaled(Holed("PT01", off / 25.4))
+            : Holed("PT01", off));
+        nest.Units = units;
+
+        Assert.Equal(warnings, Warnings(nest).Count);
+    }
+
+    private static Drawing Scaled(Drawing drawing)
+    {
+        var program = new Program();
+        foreach (var code in drawing.Program.Codes)
+            program.Codes.Add(code switch
+            {
+                ArcMove arc => new ArcMove(arc.EndPoint * 25.4, arc.CenterPoint * 25.4, arc.Rotation),
+                RapidMove rapid => new RapidMove(rapid.EndPoint * 25.4),
+                LinearMove line => new LinearMove(line.EndPoint * 25.4),
+                _ => throw new InvalidOperationException(),
+            });
+        return new Drawing(drawing.Name, program);
     }
 
     [Fact]

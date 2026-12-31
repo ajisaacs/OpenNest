@@ -614,7 +614,9 @@ public static class PartLabelBuilder
 
     /// <summary>The label's tread side; a side not set says nothing to someone holding the part.</summary>
     internal static string Tread(Material? material, Drawing drawing) =>
-        drawing.TreadSide == TreadSide.NotSet ? "" : TreadPlate.LabelFor(material, drawing) ?? "";
+        drawing.TreadSide != TreadSide.NotSet && TreadPlate.IsTreadPlate(material)
+            ? TreadPlate.Label(drawing.TreadSide)
+            : "";
 
     /// <summary>"16 ga (0.0598") Steel A36": the thickness, then the material.</summary>
     internal static string MaterialText(Nest nest, string thicknessName) =>
