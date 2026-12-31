@@ -26,7 +26,8 @@ namespace OpenNest.Engine.Fill
         /// Pushes movingParts to the first contact with the work-area edge, another part, a
         /// clamp keep-out or, on an outlined sheet, the edge of its usable material. A part
         /// that already overlaps another is not held by the material it is in, only by that
-        /// part's walls still ahead of it, such as the far side of a cutout.
+        /// part's walls still ahead of it, such as the far side of a cutout. One that starts
+        /// closer than the part spacing can slide along or away but never gets closer.
         /// </summary>
         public static double Push(List<Part> movingParts, Plate plate, PushDirection direction) =>
             Push(movingParts, plate, SpatialQuery.DirectionToOffset(direction, 1.0));
@@ -40,15 +41,38 @@ namespace OpenNest.Engine.Fill
         private static double Push(List<Part> movingParts, Plate plate, Vector direction)
         {
             var obstacleParts = plate.Parts.Where(p => !movingParts.Contains(p)).ToList();
-            var overlaps = new HashSet<(Part Moving, Part Obstacle)>();
+            var contours = new Dictionary<Part, NativeContours>();
+            var startGaps = new Dictionary<(Part Moving, Part Obstacle), double>();
             foreach (var obstacle in obstacleParts)
                 foreach (var moving in movingParts)
-                    if (SharesMaterial(obstacle, moving))
-                        overlaps.Add((moving, obstacle));
+                    if (GapInsideSpacing(moving, obstacle, plate.PartSpacing, contours) is { } gap)
+                        startGaps.Add((moving, obstacle), gap);
 
             return Push(movingParts, plate.WorkArea(), direction, Jobs.InteractiveOutline.Of(plate),
-                new ObstacleSet(obstacleParts, plate.PartSpacing) { Overlaps = overlaps },
+                new ObstacleSet(obstacleParts, plate.PartSpacing) { StartGaps = startGaps },
                 ZoneObstacles(plate));
+        }
+
+        // Material this far apart less than the spacing still counts as resting at it: a gap
+        // between arcs is measured up to two chord tolerances short.
+        private const double RestingSlack = 4 * NativeContours.ChordTolerance;
+
+        /// <summary>The gap between two parts that start closer than the spacing, zero for ones
+        /// that touch and negative for ones that share material. Null for parts the spacing
+        /// already separates.</summary>
+        private static double? GapInsideSpacing(Part moving, Part obstacle, double spacing,
+            Dictionary<Part, NativeContours> contours)
+        {
+            if (SharesMaterial(obstacle, moving))
+                return -1;
+            if (obstacle.BaseDrawing.IsCutOff
+                || !SpacingBounds(moving.BoundingBox, spacing).Intersects(obstacle.BoundingBox)
+                || Contours(moving, contours) is not { } movingContours
+                || Contours(obstacle, contours) is not { } obstacleContours)
+                return null;
+
+            var gap = movingContours.GapTo(obstacleContours, spacing, out _);
+            return gap < spacing - RestingSlack ? gap : null;
         }
 
         /// <summary>One push of a settling copy, which passes right through any part the
@@ -186,8 +210,9 @@ namespace OpenNest.Engine.Fill
 
             public Box[] Boxes { get; }
 
-            /// <summary>Pairs that share material before the push. Null for none.</summary>
-            public HashSet<(Part Moving, Part Obstacle)> Overlaps { get; init; }
+            /// <summary>The gap of each pair that starts closer than the spacing, negative for
+            /// one that shares material. Null for none.</summary>
+            public Dictionary<(Part Moving, Part Obstacle), double> StartGaps { get; init; }
 
             /// <summary>The shorter of <paramref name="distance"/> and how far
             /// <paramref name="moving"/> travels before it comes within the spacing.</summary>
@@ -243,10 +268,11 @@ namespace OpenNest.Engine.Fill
                     )
                         continue;
 
-                    if (Overlaps?.Contains((moving, parts[i])) == true)
+                    if (StartGaps != null
+                        && StartGaps.TryGetValue((moving, parts[i]), out var startGap))
                     {
                         distance = System.Math.Min(distance,
-                            TravelFromOverlap(moving, parts[i], direction));
+                            TravelFromInsideSpacing(moving, parts[i], direction, startGap));
                         continue;
                     }
 
@@ -286,12 +312,30 @@ namespace OpenNest.Engine.Fill
             }
 
             /// <summary>How far <paramref name="moving"/> travels before it comes within the
-            /// spacing of a wall of <paramref name="obstacle"/> it is not already in.</summary>
-            private double TravelFromOverlap(Part moving, Part obstacle, Vector direction)
+            /// spacing of a wall of <paramref name="obstacle"/> it was clear of, or, when the two
+            /// start apart, closer than <paramref name="startGap"/> to any of it.</summary>
+            private double TravelFromInsideSpacing(Part moving, Part obstacle, Vector direction,
+                double startGap)
+            {
+                var toNewWall = TravelToNewWall(moving, obstacle, direction);
+                if (startGap < 0)
+                    return toNewWall;
+
+                // Just under the gap, so the walls it was measured to do not count as touching.
+                var held = System.Math.Max(0, startGap - RestingSlack) / 2;
+                var toHeldGap = SpatialQuery.DirectionalDistance(
+                    EntitiesAround(moving, obstacle, held),
+                    EntitiesAround(obstacle, moving, held),
+                    direction);
+                // Taking up that slack is no travel: repeated pushes would creep closer.
+                return toHeldGap <= 2 * RestingSlack ? 0 : System.Math.Min(toNewWall, toHeldGap);
+            }
+
+            private double TravelToNewWall(Part moving, Part obstacle, Vector direction)
             {
                 // A cutout too small for the other part is only a gap in the material it crosses.
-                var movingEntities = EntitiesAround(moving, obstacle);
-                var obstacleEntities = EntitiesAround(obstacle, moving);
+                var movingEntities = EntitiesAround(moving, obstacle, halfSpacing);
+                var obstacleEntities = EntitiesAround(obstacle, moving, halfSpacing);
                 var contacts = new SlideContactClassifier(movingEntities, obstacleEntities)
                 {
                     StartsOverlapped = true,
@@ -300,9 +344,9 @@ namespace OpenNest.Engine.Fill
                     movingEntities, obstacleEntities, direction, contacts);
             }
 
-            private List<Entity> EntitiesAround(Part part, Part insert) =>
-                halfSpacing > 0
-                    ? PartGeometry.GetOffsetPartEntities(part, halfSpacing, insert)
+            private static List<Entity> EntitiesAround(Part part, Part insert, double offset) =>
+                offset > 0
+                    ? PartGeometry.GetOffsetPartEntities(part, offset, insert)
                     : PartGeometry.GetPartEntities(part, insert);
         }
 
