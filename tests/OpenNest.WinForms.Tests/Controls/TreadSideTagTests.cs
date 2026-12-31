@@ -32,7 +32,7 @@ public class TreadSideTagTests
     }
 
     [Fact]
-    public void Bounds_SitAboveThePlatesUpperLeftCornerWhenThereIsRoom()
+    public void Bounds_SitAboveThePlatesUpperLeftCornerWhenThereIsRoom() => RunSta(() =>
     {
         using var view = NewView(TreadSide.Up);
         view.ZoomToControlPoint(new Point(view.Width / 2, view.Height / 2), 0.5f);
@@ -42,10 +42,10 @@ public class TreadSideTagTests
 
         Assert.Equal(corner.X, bounds.X, 1f);
         Assert.True(bounds.Bottom < corner.Y, "above the plate");
-    }
+    });
 
     [Fact]
-    public void Bounds_StayInsideTheViewWhenZoomedIn()
+    public void Bounds_StayInsideTheViewWhenZoomedIn() => RunSta(() =>
     {
         using var view = NewView(TreadSide.Up);
         view.ZoomToControlPoint(new Point(view.Width / 2, view.Height / 2), 4f);
@@ -54,12 +54,12 @@ public class TreadSideTagTests
 
         Assert.True(bounds.X >= 0 && bounds.Y >= 0, bounds.ToString());
         Assert.True(bounds.Right <= view.Width && bounds.Bottom <= view.Height, bounds.ToString());
-    }
+    });
 
     [Theory]
     [InlineData("Floor Plate", true)]
     [InlineData("A36", false)]
-    public void TheTag_IsDrawnForTreadPlateOnly(string grade, bool expected)
+    public void TheTag_IsDrawnForTreadPlateOnly(string grade, bool expected) => RunSta(() =>
     {
         using var view = NewView(TreadSide.Up);
         using var plain = Draw(view);
@@ -68,7 +68,11 @@ public class TreadSideTagTests
         using var tagged = Draw(view);
 
         Assert.Equal(expected, Differs(plain, tagged));
-    }
+    });
+
+    // A window made off an STA thread can hang the whole run.
+    private static void RunSta(Action test) =>
+        StaTestThread.Run(test, TimeSpan.FromSeconds(30), "Tread side tag test timed out.");
 
     private static Bitmap Draw(PlateView view)
     {
