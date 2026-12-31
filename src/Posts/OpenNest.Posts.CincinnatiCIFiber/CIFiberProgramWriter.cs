@@ -365,7 +365,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             WritePalletCheck(w);
             // The pallet macro lifts the head to Z1, meaning millimeters: 1 in is past the axis limit.
             CIFiberFormatter.Line(w, "G90 G71");
-            CIFiberFormatter.Line(w, _config.PalletChangeCode.Trim());
+            CIFiberFormatter.Line(w, CIFiberPostConfig.CodeLine(_config.PalletChangeCode).Trim());
             WriteSwapCheck(w);
             CIFiberFormatter.Line(w, nest.Units == Units.Millimeters ? "G90 G71" : "G90 G70");
 
@@ -702,7 +702,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private void WriteRapid(bool raised, Vector target, TextWriter w)
         {
             if (raised && _config.HasHeadRaiseCode())
-                CIFiberFormatter.Line(w, _config.HeadRaiseCode);
+                CIFiberFormatter.Line(w, CIFiberPostConfig.CodeLine(_config.HeadRaiseCode));
             CIFiberFormatter.Line(w, $"G0X{Fmt(target.X)}Y{Fmt(target.Y)}");
         }
 
@@ -786,7 +786,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 foreach (var (_, locks) in contour.HeadLocks.Where(change => change.Before == i))
                 {
                     if (hasLockCodes)
-                        CIFiberFormatter.Line(w, locks ? _config.HeadHeightLockCode : _config.HeadHeightUnlockCode);
+                        CIFiberFormatter.Line(w, CIFiberPostConfig.CodeLine(
+                            locks ? _config.HeadHeightLockCode : _config.HeadHeightUnlockCode));
                     else
                         skippingLockedLeg = locks;
                 }
@@ -891,7 +892,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         private Vector Rounded(Vector point) => new(_fmt.Round(point.X), _fmt.Round(point.Y));
 
-        private static string SkippableLine(string macroName) => $"/L \"{macroName}\"";
+        private static string SkippableLine(string macroName) => CIFiberPostConfig.MacroCall(macroName);
 
         private static string MovePrefix(Motion motion) =>
             motion switch

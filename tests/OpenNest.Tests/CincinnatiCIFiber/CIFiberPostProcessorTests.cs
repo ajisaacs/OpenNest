@@ -630,7 +630,7 @@ public class CIFiberPostProcessorTests
         )!;
 
         Assert.True(config.OneProgramPerSheet);
-        Assert.Equal("L CHANGE_PALLET.NC", config.PalletChangeCode);
+        Assert.Equal("CHANGE_PALLET.NC", config.PalletChangeCode);
         Assert.True(config.PauseBeforePalletChange);
     }
 

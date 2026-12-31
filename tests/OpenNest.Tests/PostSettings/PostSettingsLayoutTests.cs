@@ -82,7 +82,7 @@ public class PostSettingsLayoutTests
             new[]
             {
                 ("ProgramStartMacro", "Program: Start", "PROGRAMSTART.NC"),
-                ("PalletChangeCode", "Program: Pallet change", "L CHANGE_PALLET.NC"),
+                ("PalletChangeCode", "Program: Pallet change", "CHANGE_PALLET.NC"),
                 ("ProgramEndMacro", "Program: End", "PROGRAMEND.NC"),
                 ("LayerCancel", "Each cut: Setup", "L0"),
                 ("LayerSmall", "Each cut: Pierce and cut, small", "L2"),

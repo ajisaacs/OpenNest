@@ -51,6 +51,19 @@ public class HeadRaisePostTests
         Assert.Equal("G0X10.75Y1", lines[lines.IndexOf(raise) + 1]);
     }
 
+    [Theory]
+    [InlineData("L20", "/L \"L20\"")]
+    [InlineData("/L \"L20\"", "/L \"L20\"")]
+    [InlineData("M47", "M47")]
+    [InlineData("L RAISE.NC", "L RAISE.NC")]
+    [InlineData("RAISE.NC", "L RAISE.NC")]
+    public void CiFiberPost_CallsARaiseMacroByName_AndWritesOtherCodesAsTyped(string code, string written)
+    {
+        var lines = CiFiberLines(Nest(markSecond: true), code);
+
+        Assert.Equal(written, lines[lines.IndexOf("G0X10.75Y1") - 1]);
+    }
+
     [Fact]
     public void CiFiberPost_WithoutARaiseCode_LeavesAMarkedRapidToTheCutEndsLift()
     {

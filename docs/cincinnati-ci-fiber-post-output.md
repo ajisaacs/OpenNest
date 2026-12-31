@@ -64,8 +64,9 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   drop looking for a sheet. A segment started at the far edge is two cuts, both pierced at
   that inside point: the locked overcut, then the cut toward the origin, with the
   **Head height: Unlock** code before its `G1`. A segment no longer than the distance is one
-  locked cut from its near end. The control's own macros are `/L "L16"` (lock) and
-  `/L "L15"` (unlock); its skeleton programs lock 10 mm before the far edge the same way.
+  locked cut from its near end. The control's own macros are `L16` (lock) and
+  `L15` (unlock), entered by name like the others and written as `/L "L16"` and `/L "L15"`;
+  its skeleton programs lock 10 mm before the far edge the same way.
   Neither has been tried from OpenNest, so both blocks are blank by default. While either is
   blank the post leaves the locked overcut out, so the cut stops at the nominal
   far edge (oversize stock stays attached there) and pre-post verification warns;
@@ -77,7 +78,7 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   [the cutting planner](cutting-planner.md#safest-route-fallback-when-the-search-runs-out))
   or because it is long (see [the long-rapid safety raise](cutting-planner.md#long-rapid-safety-raise),
   on by default at 12 in), needs no code of its own: `ZHSOFF` lifts the head after every cut, by the
-  material's lift height (see [macro meanings](#macro-meanings)). To go higher, enter an **Extra raise** code; it is
+  material's lift height (see [macro meanings](#macro-meanings)). To go higher, enter an **Extra raise** macro (`L#`) or code; it is
   written just before the marked rapid's `G0`, and for a marked hole call before its hole's first `G0`. The
   block is blank by default, and nothing is written then.
 - Common lines cut once: see [common lines](#common-lines) below.
@@ -176,7 +177,7 @@ small** codes.
 Versions before December 2026 wrote `L2` for every hole and `L4` for every perimeter. Settings saved
 by them still load: `LayerExteriorLeadin` becomes the large condition and `LayerInteriorLeadin` the
 small one, so a saved `L2` now reaches only small contours. The old size limits are dropped, and
-an `M50` saved as the pallet change becomes `L CHANGE_PALLET.NC` (see
+an `M50` saved as the pallet change becomes `CHANGE_PALLET.NC` (see
 [configuration and boundaries](#configuration-and-boundaries)). Every other saved setting is kept, so
 **One program per sheet** stays off where it was saved off, though it is on by default.
 
@@ -334,7 +335,7 @@ V.E.R4=1
   program of several sheets: its macro finds its place by restart number, and those run on from sheet
   to sheet.
 - The sheet's size and weight are written after the change when the next sheet is another layout.
-- The **Pallet change** code is the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is
+- The **Pallet change** code, `CHANGE_PALLET.NC`, is written as the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is
   refused.
 
 Cincinnati's own nesting software writes `L PROGRAMEND_2.NC` and `L PROGRAMSTART_2.NC` between
@@ -396,7 +397,11 @@ Material, Program output, Cutting conditions, Macros) with a material-code table
 validated and saved only when OK is pressed. **Macros** lists every code the post writes in one
 table (`PostCodeGrid`), in program order under **Program**, **Each cut**, **Etching** and **Head height**. Only
 the code can be edited, and the selected row's full help shows below. Any post gets the table by
-marking its text settings with `PostCode`.
+marking its text settings with `PostCode`. **Pallet change** and
+the **Head height** codes take an `L#` macro or a `.NC` program by name: `L16` is written as `/L "L16"` and
+`CHANGE_PALLET.NC` as `L CHANGE_PALLET.NC`. Anything else is written as typed, so a macro with another kind of
+name needs its whole line, such as `/L "ZHSOFF"`. These four are saved as the whole line, because 0.9.0 and
+earlier may share the settings and write the saved text as it is.
 
 The material-code table maps "Mild Steel" to `MSN` and "Stainless Steel" to `SSN`, the
 codes Cincinnati's handbook uses. A nest with no material at all posts with **Default material code** (`MSN`). A nest whose material has no row is refused, and that
@@ -416,7 +421,7 @@ that already has settings needs rows added or removed there.
 - `InchUnitCode` defaults to `1`; `MetricUnitCode` defaults to `0`, which the
   macros read as metric; no metric program has been run. Table limits compare directly with nest dimensions, without unit
   conversion. Do not assume changing the unit code establishes metric support.
-- `PalletChangeCode` defaults to `L CHANGE_PALLET.NC`, which the control's pallet swap button and its
+- `PalletChangeCode` defaults to `CHANGE_PALLET.NC`, which the control's pallet swap button and its
   `PROGRAMEND.NC` run. It checks which pallet is in and swaps it for the other with M50 to M53, with
   the table interlock bypassed while it moves. Settings saved before this default hold the `M50` they
   started with, which loads as the call; an `M50` saved since is kept, unless an older version sharing

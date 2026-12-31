@@ -131,10 +131,13 @@ public class HeadLockedCutOffPostTests
         Assert.DoesNotContain(lines, line => line.EndsWith("Y-60"));
     }
 
-    [Fact]
-    public void CiFiberPost_WritesAndReadsBackTheControlsOwnLockMacros()
+    [Theory]
+    [InlineData("L16", "L15")] // as the other macros are entered
+    [InlineData(" l16 ", "l15")]
+    [InlineData("/L \"L16\"", "/L \"L15\"")]
+    public void CiFiberPost_WritesAndReadsBackTheControlsOwnLockMacros(string lockCode, string unlockCode)
     {
-        var config = new CIFiberPostConfig { HeadHeightLockCode = "/L \"L16\"", HeadHeightUnlockCode = "/L \"L15\"" };
+        var config = new CIFiberPostConfig { HeadHeightLockCode = lockCode, HeadHeightUnlockCode = unlockCode };
         using var stream = new MemoryStream();
 
         new CIFiberPostProcessor(config).Post(Nest(farEdgeFirst: false), stream);

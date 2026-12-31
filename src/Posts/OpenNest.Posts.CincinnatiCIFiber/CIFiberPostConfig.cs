@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using OpenNest.CNC;
 using OpenNest.PostSettings;
@@ -146,7 +147,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// The pallet change program on the control. Its pallet swap button and, when the swap option
         /// is on, its end macro run it too.
         /// </summary>
-        internal const string ChangePalletCall = "L CHANGE_PALLET.NC";
+        internal const string ChangePalletProgram = "CHANGE_PALLET.NC";
+        internal const string ChangePalletCall = "L " + ChangePalletProgram;
 
         /// <summary>The handbook's "Table In", which ends Cincinnati's August 2026 program.</summary>
         internal const string TableInCode = "M50";
@@ -159,13 +161,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// </summary>
         [Description(
             "Swaps the pallets between two sheets of one program: the waiting pallet comes in and the cut sheet goes out. "
-                + "L CHANGE_PALLET.NC is what the control's own pallet swap button runs. UNCONFIRMED between two cut sheets. "
+                + "CHANGE_PALLET.NC is what the control's own pallet swap button runs. UNCONFIRMED between two cut sheets. "
                 + "After the last sheet the end macro swaps them, if the control's pallet swap option is on. Blank refuses a "
-                + "program of several sheets."
+                + "program of several sheets. Enter a program (NAME.NC), a macro (L#), or a whole line."
         )]
         [PostSetting(MacrosSection, 1)]
         [PostCode("Program", "Pallet change", "Swaps the pallets between two sheets")]
-        public string PalletChangeCode { get; set; } = ChangePalletCall;
+        [JsonConverter(typeof(CodeLineConverter))]
+        public string PalletChangeCode { get; set; } = ChangePalletProgram;
 
         /// <summary>
         /// Stop (M00) before each pallet change until the operator presses start. The end macro swaps
@@ -347,12 +350,13 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
         /// <summary>Block that locks the head height before a cut-off overcuts past the far sheet edge.</summary>
         [Description(
-            "Stops height following before a cut-off runs past the far sheet edge. The control's own macro is "
-                + "/L \"L16\", not yet tried from OpenNest. With Lock or Unlock not set, the overcut is left out "
+            "Enter a macro (L#) or a whole line. Stops height following before a cut-off runs past the far sheet edge. The control's own macro is "
+                + "L16, not yet tried from OpenNest. With Lock or Unlock not set, the overcut is left out "
                 + "and the cut stops at the nominal edge, with a warning when posting."
         )]
         [PostSetting(MacrosSection, 11)]
         [PostCode("Head height", "Lock", "Holds the height at the far sheet edge")]
+        [JsonConverter(typeof(CodeLineConverter))]
         public string HeadHeightLockCode { get; set; } = "";
 
         /// <summary>
@@ -360,13 +364,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// the sheet. A cut-off that ends past the edge has no sheet to follow, so it ends locked.
         /// </summary>
         [Description(
-            "Starts height following again, only for a cut-off that starts at the far edge, once it is back "
+            "Enter a macro (L#) or a whole line. Starts height following again, only for a cut-off that starts at the far edge, once it is back "
                 + "over the sheet. A cut-off that ends past the edge ends locked. The control's own macro is "
-                + "/L \"L15\", not yet tried from OpenNest. With Lock or Unlock not set, the overcut is left "
+                + "L15, not yet tried from OpenNest. With Lock or Unlock not set, the overcut is left "
                 + "out and the cut stops at the nominal edge, with a warning when posting."
         )]
         [PostSetting(MacrosSection, 12)]
         [PostCode("Head height", "Unlock", "Follows the sheet again")]
+        [JsonConverter(typeof(CodeLineConverter))]
         public string HeadHeightUnlockCode { get; set; } = "";
 
         /// <summary>
@@ -394,12 +399,13 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// </summary>
         [Description(
             "Optional. The machine already lifts the head after every cut (ZHSOFF), by the material's "
-                + "lift height. Enter a code only to go higher before a rapid Plan Cutting marks: over "
+                + "lift height. Enter a macro (L#) or a whole line only to go higher before a rapid Plan Cutting marks: over "
                 + "parts already cut, or longer than \"Safety raise rapids over\" in Cutting Parameters. "
                 + "Blank writes nothing extra."
         )]
         [PostSetting(MacrosSection, 13)]
         [PostCode("Head height", "Extra raise", "Goes higher before the rapids that need it")]
+        [JsonConverter(typeof(CodeLineConverter))]
         public string HeadRaiseCode { get; set; } = "";
 
         /// <summary>Whether the head-raise block is set.</summary>
@@ -519,6 +525,37 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             return inches > SmallUpToDiameter + SizeTolerance ? LayerMedium : LayerSmall;
         }
 
+        /// <summary>The line that calls one of the machine's macros, such as <c>/L "L4"</c>.</summary>
+        internal static string MacroCall(string name) => $"/L \"{name}\"";
+
+        /// <summary>
+        /// The text written for a pallet change or head height code. A macro's name alone ("L16") and a
+        /// program's ("CHANGE_PALLET.NC") are called like those in the other settings; anything else,
+        /// such as an M code or a whole line, is written as typed.
+        /// </summary>
+        internal static string CodeLine(string code)
+        {
+            if (MacroName.IsMatch(code ?? ""))
+                return MacroCall(code.Trim().ToUpperInvariant());
+            return ProgramName.IsMatch(code ?? "") ? $"L {code.Trim()}" : code;
+        }
+
+        /// <summary>
+        /// The name a whole line calls, when <see cref="CodeLine"/> would write that same line for it;
+        /// otherwise the code unchanged.
+        /// </summary>
+        internal static string CodeName(string line)
+        {
+            var name = CalledName.Match(line ?? "").Groups["name"].Value;
+            return name.Length > 0 && CodeLine(name) == line.Trim() ? name : line;
+        }
+
+        private static readonly Regex CalledName = new(@"^\s*(/L ""(?<name>[^""]+)""|L (?<name>\S+))\s*$", RegexOptions.CultureInvariant);
+
+        private static readonly Regex ProgramName = new(@"^\s*[^\s/""]+\.NC\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Regex MacroName = new(@"^\s*L[0-9]+\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
         /// <summary>
         /// A called program's name without the "L" someone may type in front of it, as the pallet code
         /// needs; written as typed it would give "L L NAME".
@@ -554,7 +591,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
 
             var beforeChangePalletCall = !root.TryGetProperty(nameof(LargeAboveDiameter), out _);
             if (beforeChangePalletCall && config.PalletChangeCode?.Trim() == TableInCode)
-                config.PalletChangeCode = ChangePalletCall;
+                config.PalletChangeCode = ChangePalletProgram;
 
             // Saving writes every setting, so older settings hold the old default whether chosen or not.
             var beforeNewLimit = !root.TryGetProperty(nameof(PauseBeforePalletChange), out _);

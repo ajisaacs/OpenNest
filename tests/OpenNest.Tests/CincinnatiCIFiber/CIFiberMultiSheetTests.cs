@@ -211,6 +211,21 @@ public class CIFiberMultiSheetTests
         Assert.Contains("( Sheet number - 2 )", Post(nest, config));
     }
 
+    [Theory]
+    [InlineData("CHANGE_PALLET.NC", "L CHANGE_PALLET.NC")]
+    [InlineData("L CHANGE_PALLET.NC", "L CHANGE_PALLET.NC")]
+    [InlineData("L30", "/L \"L30\"")]
+    [InlineData("M51", "M51")]
+    public void ThePalletChange_IsCalledByName_AndOtherCodesAreWrittenAsTyped(string code, string written)
+    {
+        var config = OneProgram();
+        config.PalletChangeCode = code;
+
+        var change = SheetChange(Post(NestOf(Sheet(1, 2)), config), 2).ToList();
+
+        Assert.Equal(written, change[change.IndexOf("G90 G71") + 1]);
+    }
+
     [Fact]
     public void AMacroNameTypedWithItsL_IsCalledOnce()
     {

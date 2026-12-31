@@ -595,7 +595,7 @@ public sealed class CIFiberProgramReader
         /// known to use, since the program may come from other settings or other software.
         /// </summary>
         private bool IsPalletChange(string line) =>
-            Same(line, WithoutBlockDelete(_config.PalletChangeCode?.Trim() ?? ""))
+            Same(line, WithoutBlockDelete(CIFiberPostConfig.CodeLine(_config.PalletChangeCode)?.Trim() ?? ""))
             || Same(line, CIFiberPostConfig.ChangePalletCall)
             || Same(line, CIFiberPostConfig.TableInCode);
 
@@ -1309,7 +1309,7 @@ public sealed class CIFiberProgramReader
             if (string.IsNullOrWhiteSpace(code))
                 return 0;
 
-            var wanted = code.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+            var wanted = CIFiberPostConfig.CodeLine(code).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
             var at = index;
             foreach (var line in wanted)
             {

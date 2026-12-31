@@ -515,6 +515,8 @@ public class CIFiberReaderTests
     [InlineData("L CHANGE_PALLET.NC", "M50")]
     [InlineData("/L CHANGE_PALLET.NC", "M50")]
     [InlineData("N0100 L CHANGE_PALLET.NC", "L CHANGE_PALLET.NC")]
+    [InlineData("L SWAP.NC", "SWAP.NC")]
+    [InlineData("/L \"L30\"", "L30")]
     [InlineData("/M51", "/M51")]
     [InlineData("/L \"SWAP\"", "/L \"SWAP\"")]
     public void EitherPalletChange_StartsTheNextSheet_WhateverTheSettingIs(string change, string setting)

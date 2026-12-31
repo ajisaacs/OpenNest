@@ -423,9 +423,42 @@ public class CIFiberConditionTests
         var chosen = CIFiberPostConfig.FromJson(OldSettings.Replace("\"M50\"", "\"M51\""));
         var blank = CIFiberPostConfig.FromJson(OldSettings.Replace("\"M50\"", "\"\""));
 
-        Assert.Equal("L CHANGE_PALLET.NC", old.PalletChangeCode);
+        Assert.Equal("CHANGE_PALLET.NC", old.PalletChangeCode);
         Assert.Equal("M51", chosen.PalletChangeCode);
         Assert.Equal("", blank.PalletChangeCode);
+    }
+
+    // An older version sharing the settings writes the saved text as it is, so it has to be the line.
+    [Theory]
+    [InlineData("CHANGE_PALLET.NC", "L CHANGE_PALLET.NC", "CHANGE_PALLET.NC")]
+    [InlineData("L CHANGE_PALLET.NC", "L CHANGE_PALLET.NC", "CHANGE_PALLET.NC")]
+    [InlineData("L16", "/L \"L16\"", "L16")]
+    [InlineData("/L \"L16\"", "/L \"L16\"", "L16")]
+    [InlineData("/L \"RAISE\"", "/L \"RAISE\"", "/L \"RAISE\"")]
+    [InlineData("/L SWAP.NC", "/L SWAP.NC", "/L SWAP.NC")]
+    [InlineData("M51", "M51", "M51")]
+    [InlineData("M47\nG4X1", "M47\nG4X1", "M47\nG4X1")]
+    [InlineData("", "", "")]
+    [InlineData(null, null, null)]
+    public void PalletAndHeadHeightCodes_AreSavedAsTheLine_AndLoadedAsTheName(string entered, string saved, string loaded)
+    {
+        static string[] Codes(CIFiberPostConfig c) =>
+            [c.PalletChangeCode, c.HeadHeightLockCode, c.HeadHeightUnlockCode, c.HeadRaiseCode];
+        var post = new CIFiberPostProcessor(new CIFiberPostConfig
+        {
+            PalletChangeCode = entered,
+            HeadHeightLockCode = entered,
+            HeadHeightUnlockCode = entered,
+            HeadRaiseCode = entered,
+        });
+
+        var json = post.SerializeConfig();
+        post.LoadConfig(json);
+
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        foreach (var name in new[] { "PalletChangeCode", "HeadHeightLockCode", "HeadHeightUnlockCode", "HeadRaiseCode" })
+            Assert.Equal(saved, document.RootElement.GetProperty(name).GetString());
+        Assert.All(Codes(post.Config), code => Assert.Equal(loaded, code));
     }
 
     [Fact]
