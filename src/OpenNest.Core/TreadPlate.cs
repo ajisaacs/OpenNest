@@ -23,16 +23,19 @@ namespace OpenNest
                 + @"|\bcheckered\b|\bA-?786\b",
             Options);
 
-        // The words after a side that take it back: "UP OR DOWN", "UP & DOWN" name no side.
+        // The words after a side that take it back: "UP OR DOWN", "UP & DOWN" name no side. A second
+        // "TREAD SIDE DOWN" is left to be read as well, so that the two disagree.
         private const string OtherSide =
-            @"(?!\s*\)?\s*(/|,|&|\+|-|or\b|and\b)\s*(tread\s+)?(side\s+)?(up|down|dn)\b)";
+            @"(?!\s*\)?\s*(/|,|&|\+|-|or\b|and\b)\s*(side\s+)?(up|down|dn)\b)";
 
         // "TREAD SIDE UP" may run over lines and take a mark or IS before the side. Without SIDE,
-        // "TREAD UP" must be on one line and have no number after it, as "STAIR TREAD, UP 90" has.
+        // "TREAD UP" must be on one line and have no number after it, as a bend note has. An angle
+        // after either is a bend's. "NOT TO SCALE" takes nothing back.
         private static readonly Regex SideNote = new(
-            @"(?<!\b(not|never|don't)\b[^.,;\n]{0,30})(?<!\bstair\s+)\btread([\s-]*plate)?"
+            @"(?<!\b(not|never|don['’]t)\b(?!\s+(to\s+)?scale\b)[^.,;\n]{0,30})(?<!\bstair\s+)\btread([\s-]*plate)?"
                 + @"([\s-]+side(\s+is)?[\s:,(-]+(?<side>up|down|dn)\b"
-                + @"|[ \t]*[:-]?[ \t]*\b(?<side>up|down|dn)\b(?!\s*(r\s*)?[.\d]))"
+                + @"|[ \t]*[:-]?[ \t]*\b(?<side>up|down|dn)\b(?![ \t]*(r[ \t]*)?\.?\d))"
+                + @"(?![ \t]*\d+(\.\d+)?[ \t]*(°|deg))"
                 + OtherSide,
             Options);
 

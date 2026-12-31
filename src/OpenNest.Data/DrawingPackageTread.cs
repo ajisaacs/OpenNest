@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace OpenNest.Data;
@@ -15,10 +16,22 @@ internal static class DrawingPackageTread
             return null;
 
         using var reader = new StreamReader(entry.Open());
-        var drawings = JsonNode.Parse(reader.ReadToEnd())?["drawings"] as JsonArray;
+        var drawings = (Parse(reader.ReadToEnd()) as JsonObject)?["drawings"] as JsonArray;
         return (drawings?.FirstOrDefault() as JsonObject)?["treadSide"] is JsonValue side
             && side.TryGetValue(out string? name)
                 ? name
                 : null;
+    }
+
+    private static JsonNode? Parse(string json)
+    {
+        try
+        {
+            return JsonNode.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("The drawing package's nest.json cannot be read.", ex);
+        }
     }
 }

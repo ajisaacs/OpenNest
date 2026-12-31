@@ -126,6 +126,8 @@ public sealed class NestPackagePlan
                     parts[same] = parts[same] with
                     {
                         Quantity = parts[same].Quantity + quantity,
+                        // The side one of them names is the part's, so the other side stays apart.
+                        Drawing = parts[same].Drawing.TreadSide == TreadSide.NotSet ? drawing : parts[same].Drawing,
                         NestNames = parts[same].NestNames.Append(nest.Name ?? "").ToList(),
                         OriginalCustomer = string.Join(", ", parts[same].OriginalCustomer.Split(", ").Append(customer)
                             .Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)),

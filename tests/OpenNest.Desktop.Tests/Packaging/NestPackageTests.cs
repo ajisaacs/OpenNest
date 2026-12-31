@@ -83,6 +83,27 @@ public sealed class NestPackageTests : IDisposable
         return book.Worksheets.Single().RowsUsed().Select(r => string.Join("|", r.CellsUsed().Select(c => c.GetString()))).ToList();
     }
 
+    [Theory]
+    [InlineData("Floor Plate", new[] { TreadSide.NotSet, TreadSide.Up, TreadSide.Down }, new[] { 2, 1 })]
+    [InlineData("Floor Plate", new[] { TreadSide.Up, TreadSide.NotSet, TreadSide.Down }, new[] { 2, 1 })]
+    [InlineData("Floor Plate", new[] { TreadSide.Down, TreadSide.Down, TreadSide.NotSet }, new[] { 3 })]
+    [InlineData("A36", new[] { TreadSide.NotSet, TreadSide.Up, TreadSide.Down }, new[] { 3 })]
+    public void OnTreadPlate_AnOutlineCutBothWaysUp_IsTwoParts(string grade, TreadSide[] sides, int[] quantities)
+    {
+        var nests = sides.Select((side, i) =>
+        {
+            var drawing = Rectangle("1001 A01 PT01");
+            drawing.TreadSide = side;
+            var nest = Job($"N26-000{i + 1}", drawing);
+            nest.Material = new Material("Steel", grade);
+            return nest;
+        }).ToList();
+
+        var plan = NestPackagePlan.Build(nests, new NestPackageOptions { Name = "Job" }, NoMachines);
+
+        Assert.Equal(quantities, plan.Parts.Select(part => (int)part.Quantity));
+    }
+
     [Fact]
     public void Write_KeepsNames_WithAPartListPartsFolderAndReport()
     {
