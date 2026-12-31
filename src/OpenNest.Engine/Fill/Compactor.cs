@@ -24,7 +24,9 @@ namespace OpenNest.Engine.Fill
 
         /// <summary>
         /// Pushes movingParts to the first contact with the work-area edge, another part, a
-        /// clamp keep-out or, on an outlined sheet, the edge of its usable material.
+        /// clamp keep-out or, on an outlined sheet, the edge of its usable material. A part
+        /// that already overlaps another is not held by the material it is in, only by that
+        /// part's walls still ahead of it, such as the far side of a cutout.
         /// </summary>
         public static double Push(List<Part> movingParts, Plate plate, PushDirection direction) =>
             Push(movingParts, plate, SpatialQuery.DirectionToOffset(direction, 1.0));
@@ -35,17 +37,34 @@ namespace OpenNest.Engine.Fill
         public static double Push(List<Part> movingParts, Plate plate, double angle) =>
             Push(movingParts, plate, new Vector(PortableMath.Cos(angle), PortableMath.Sin(angle)));
 
-        private static double Push(List<Part> movingParts, Plate plate, Vector direction,
-            Jobs.InteractiveOutline outline = null)
+        private static double Push(List<Part> movingParts, Plate plate, Vector direction)
         {
-            var obstacleParts = plate.Parts
-                .Where(p => !movingParts.Contains(p) && !IntersectsAny(p, movingParts))
-                .ToList();
+            var obstacleParts = plate.Parts.Where(p => !movingParts.Contains(p)).ToList();
+            var overlaps = new HashSet<(Part Moving, Part Obstacle)>();
+            foreach (var obstacle in obstacleParts)
+                foreach (var moving in movingParts)
+                    if (SharesMaterial(obstacle, moving))
+                        overlaps.Add((moving, obstacle));
 
-            return Push(movingParts, plate.WorkArea(), direction,
-                outline ?? Jobs.InteractiveOutline.Of(plate),
-                new ObstacleSet(obstacleParts, plate.PartSpacing), ZoneObstacles(plate));
+            return Push(movingParts, plate.WorkArea(), direction, Jobs.InteractiveOutline.Of(plate),
+                new ObstacleSet(obstacleParts, plate.PartSpacing) { Overlaps = overlaps },
+                ZoneObstacles(plate));
         }
+
+        /// <summary>One push of a settling copy, which passes right through any part the
+        /// group overlaps.</summary>
+        private static double PushSettling(List<Part> movingParts, Plate plate, Vector direction,
+            Jobs.InteractiveOutline outline) =>
+            Push(movingParts, plate.WorkArea(), direction, outline,
+                new ObstacleSet(ClearOf(movingParts, plate), plate.PartSpacing),
+                ZoneObstacles(plate));
+
+        /// <summary>The plate's other parts that no moving part overlaps.</summary>
+        private static List<Part> ClearOf(List<Part> movingParts, Plate plate) =>
+            plate.Parts
+                .Where(p => !movingParts.Contains(p)
+                    && !movingParts.Any(moving => SharesMaterial(p, moving)))
+                .ToList();
 
         /// <summary>
         /// Moves movingParts one repeat step along <paramref name="direction"/>: the
@@ -167,6 +186,9 @@ namespace OpenNest.Engine.Fill
 
             public Box[] Boxes { get; }
 
+            /// <summary>Pairs that share material before the push. Null for none.</summary>
+            public HashSet<(Part Moving, Part Obstacle)> Overlaps { get; init; }
+
             /// <summary>The shorter of <paramref name="distance"/> and how far
             /// <paramref name="moving"/> travels before it comes within the spacing.</summary>
             public double Travel(Part moving, Vector direction, Vector opposite, double distance)
@@ -221,6 +243,13 @@ namespace OpenNest.Engine.Fill
                     )
                         continue;
 
+                    if (Overlaps?.Contains((moving, parts[i])) == true)
+                    {
+                        distance = System.Math.Min(distance,
+                            TravelFromOverlap(moving, parts[i], direction));
+                        continue;
+                    }
+
                     movingEntities ??=
                         halfSpacing > 0
                             ? (
@@ -255,6 +284,26 @@ namespace OpenNest.Engine.Fill
 
                 return distance;
             }
+
+            /// <summary>How far <paramref name="moving"/> travels before it comes within the
+            /// spacing of a wall of <paramref name="obstacle"/> it is not already in.</summary>
+            private double TravelFromOverlap(Part moving, Part obstacle, Vector direction)
+            {
+                // A cutout too small for the other part is only a gap in the material it crosses.
+                var movingEntities = EntitiesAround(moving, obstacle);
+                var obstacleEntities = EntitiesAround(obstacle, moving);
+                var contacts = new SlideContactClassifier(movingEntities, obstacleEntities)
+                {
+                    StartsOverlapped = true,
+                };
+                return SpatialQuery.DirectionalDistance(
+                    movingEntities, obstacleEntities, direction, contacts);
+            }
+
+            private List<Entity> EntitiesAround(Part part, Part insert) =>
+                halfSpacing > 0
+                    ? PartGeometry.GetOffsetPartEntities(part, halfSpacing, insert)
+                    : PartGeometry.GetPartEntities(part, insert);
         }
 
         /// <summary>True when an obstacle's bounds end at or behind the moving bounds'
@@ -271,27 +320,22 @@ namespace OpenNest.Engine.Fill
             );
         }
 
-        private static bool IntersectsAny(Part candidate, List<Part> parts)
+        private static bool SharesMaterial(Part first, Part second)
         {
-            for (var i = 0; i < parts.Count; i++)
-            {
-                if (!candidate.Intersects(parts[i], out _))
-                    continue;
+            if (!first.Intersects(second, out _))
+                return false;
 
-                // Part.Intersects compares outer perimeters only. A valid insert in a
-                // cutout must remain an obstacle, not be discarded as already overlapping.
-                var a = new ShapeProfile(PartGeometry.GetPartEntities(candidate));
-                var b = new ShapeProfile(PartGeometry.GetPartEntities(parts[i]));
-                if (a.Cutouts.Count == 0 && b.Cutouts.Count == 0)
-                    return true;
-                if (Collision.HasOverlap(
-                    a.Perimeter.ToPolygonWithTolerance(0.001),
-                    b.Perimeter.ToPolygonWithTolerance(0.001),
-                    a.Cutouts.Select(hole => hole.ToPolygonWithTolerance(0.001)).ToList(),
-                    b.Cutouts.Select(hole => hole.ToPolygonWithTolerance(0.001)).ToList()))
-                    return true;
-            }
-            return false;
+            // Part.Intersects compares outer perimeters only. A valid insert in a
+            // cutout must remain an obstacle, not be treated as already overlapping.
+            var a = new ShapeProfile(PartGeometry.GetPartEntities(first));
+            var b = new ShapeProfile(PartGeometry.GetPartEntities(second));
+            if (a.Cutouts.Count == 0 && b.Cutouts.Count == 0)
+                return true;
+            return Collision.HasOverlap(
+                a.Perimeter.ToPolygonWithTolerance(0.001),
+                b.Perimeter.ToPolygonWithTolerance(0.001),
+                a.Cutouts.Select(hole => hole.ToPolygonWithTolerance(0.001)).ToList(),
+                b.Cutouts.Select(hole => hole.ToPolygonWithTolerance(0.001)).ToList());
         }
 
         public static double Push(
@@ -324,9 +368,7 @@ namespace OpenNest.Engine.Fill
             Jobs.InteractiveOutline outline
         )
         {
-            var obstacleParts = plate.Parts
-                .Where(p => !movingParts.Contains(p) && !IntersectsAny(p, movingParts))
-                .ToList();
+            var obstacleParts = ClearOf(movingParts, plate);
             var zones = ZoneObstacles(plate);
 
             return PushBoundingBox(
@@ -459,7 +501,8 @@ namespace OpenNest.Engine.Fill
             );
             double PushOnce(List<Part> trial, PushDirection direction) => boundingBoxesOnly
                 ? PushBoundingBox(trial, plate, direction, outline)
-                : Push(trial, plate, SpatialQuery.DirectionToOffset(direction, 1.0), outline);
+                : PushSettling(trial, plate,
+                    SpatialQuery.DirectionToOffset(direction, 1.0), outline);
             var bestScore = double.MaxValue;
             var bestKeepsSpacing = false;
             Vector[] best = null;

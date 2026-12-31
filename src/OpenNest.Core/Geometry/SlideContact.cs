@@ -606,6 +606,14 @@ namespace OpenNest.Geometry
 
         public Vector StationaryOrigin { get; }
 
+        /// <summary>
+        /// For boundaries that overlap where the slide starts: only a contact the moving
+        /// material was clear of just before it blocks. Material it is already in, and is
+        /// sliding out of or deeper into, does not, and neither does a contact that cannot be
+        /// classified.
+        /// </summary>
+        public bool StartsOverlapped { get; init; }
+
         public static SlideContactClassifier FromLines(
             List<Line> movingLines,
             Vector movingOrigin,
@@ -663,7 +671,10 @@ namespace OpenNest.Geometry
         public SlideContactClassifier At(Vector movingOrigin, Vector stationaryOrigin)
         {
             Prepare();
-            return new SlideContactClassifier(moving, movingOrigin, stationary, stationaryOrigin);
+            return new SlideContactClassifier(moving, movingOrigin, stationary, stationaryOrigin)
+            {
+                StartsOverlapped = StartsOverlapped,
+            };
         }
 
         /// <summary>
@@ -673,7 +684,15 @@ namespace OpenNest.Geometry
         public bool Blocks(Vector movingPoint, Vector stationaryPoint, double dirX, double dirY)
         {
             Prepare();
-            return SlideContact.Blocks(
+            if (!Enters(movingPoint, stationaryPoint, dirX, dirY))
+                return false;
+
+            // Material on both sides of the contact was shared before it was reached.
+            return !StartsOverlapped || !Enters(movingPoint, stationaryPoint, -dirX, -dirY);
+        }
+
+        private bool Enters(Vector movingPoint, Vector stationaryPoint, double dirX, double dirY) =>
+            SlideContact.Blocks(
                 moving,
                 movingPoint - MovingOrigin,
                 stationary,
@@ -681,7 +700,6 @@ namespace OpenNest.Geometry
                 dirX,
                 dirY
             );
-        }
     }
 
     /// <summary>Receives candidate contact events from a directional slide query.</summary>

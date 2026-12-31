@@ -145,7 +145,9 @@ part in the nest. Place or fill parts into a remnant as above.
   shows anything it lands on.
 - ++x++ or ++shift+left++ pushes the selection left until it meets another part or the
   plate edge; ++shift+x++ or ++shift+right++ pushes it right. ++y++ or
-  ++shift+down++ pushes down; ++shift+y++ or ++shift+up++ pushes up.
+  ++shift+down++ pushes down; ++shift+y++ or ++shift+up++ pushes up. A selection that
+  already overlaps a part slides out of it, but still stops at that part's edges ahead,
+  such as the far side of a cutout.
 - Click the middle mouse button to turn the selection 90°. ++shift++ + scroll turns it
   by the rotation increment (**Tools > Set Rotation Increment**, ++f6++); add ++ctrl++
   for a tenth of that.

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Converters;
 using OpenNest.Geometry;
+using OpenNest.Math;
 
 namespace OpenNest
 {
@@ -87,9 +88,14 @@ namespace OpenNest
 
         /// <summary>
         /// Returns all entities (perimeter + cutouts) with spacing offset applied,
-        /// without tessellation. Perimeter is offset outward, cutouts inward.
+        /// without tessellation. Perimeter is offset outward, cutouts inward. With
+        /// <paramref name="insert"/>, cutouts too small to hold it are left out, as solid.
         /// </summary>
-        public static List<Entity> GetOffsetPartEntities(Part part, double spacing)
+        public static List<Entity> GetOffsetPartEntities(
+            Part part,
+            double spacing,
+            Part insert = null
+        )
         {
             var geoEntities = MaterialEntities(part.Program);
             var profile = new ShapeProfile(geoEntities);
@@ -105,6 +111,8 @@ namespace OpenNest
 
             foreach (var cutout in profile.Cutouts)
             {
+                if (insert != null && !CouldHold(cutout, insert))
+                    continue;
                 var inset = cutout.OffsetInward(spacing);
                 if (inset == null)
                     continue;
@@ -130,18 +138,34 @@ namespace OpenNest
 
         /// <summary>
         /// Returns all entities (perimeter + cutouts) at the part's world location,
-        /// without tessellation or spacing offset.
+        /// without tessellation or spacing offset. With <paramref name="insert"/>, cutouts too
+        /// small to hold it are left out, as solid.
         /// </summary>
-        public static List<Entity> GetPartEntities(Part part)
+        public static List<Entity> GetPartEntities(Part part, Part insert = null)
         {
             var geoEntities = MaterialEntities(part.Program);
             var profile = new ShapeProfile(geoEntities);
             var entities = CopyEntitiesAtLocation(profile.Perimeter.Entities, part.Location);
 
             foreach (var cutout in profile.Cutouts)
-                entities.AddRange(CopyEntitiesAtLocation(cutout.Entities, part.Location));
+            {
+                if (insert == null || CouldHold(cutout, insert))
+                    entities.AddRange(CopyEntitiesAtLocation(cutout.Entities, part.Location));
+            }
 
             return entities;
+        }
+
+        /// <summary>
+        /// True when the cutout's bounds are at least as large as the part's as it is turned
+        /// now, so moving the part without turning it could put it inside.
+        /// </summary>
+        private static bool CouldHold(Shape cutout, Part insert)
+        {
+            var hole = cutout.BoundingBox;
+            var part = insert.BoundingBox;
+            return hole.Length >= part.Length - Tolerance.Epsilon
+                && hole.Width >= part.Width - Tolerance.Epsilon;
         }
 
         /// <summary>Clones of <paramref name="source"/>, each offset by <paramref name="location"/>.</summary>
