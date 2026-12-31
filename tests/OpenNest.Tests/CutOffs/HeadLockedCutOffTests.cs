@@ -216,7 +216,7 @@ public class HeadLockedCutOffTests
         HeadHeightLock.EnsurePostable(fromFar, true, "Test");
         var refusal = Assert.Throws<InvalidOperationException>(() => HeadHeightLock.EnsurePostable(fromFar, false, "Test"));
         Assert.Contains("head-height lock and unlock codes", refusal.Message);
-        Assert.Contains("\"Head height lock\" and \"Head height unlock\" in the Test post settings", refusal.Message);
+        Assert.Contains("lock and unlock codes. Enter them in the Test post settings", refusal.Message);
         Assert.True(HeadHeightLock.CanSkipLockedLeg(Assert.Single(TestHelpers.CutOffParts(toward.Plates[0], toward.Plates[0].CutOffs[0])).Program));
         Assert.False(HeadHeightLock.CanSkipLockedLeg(Assert.Single(TestHelpers.CutOffParts(fromFar.Plates[0], fromFar.Plates[0].CutOffs[0])).Program));
     }

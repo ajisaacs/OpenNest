@@ -128,7 +128,7 @@ be long, over a warped sheet: `PostPart` marks each of its rapids longer than th
 `LongRapidRaiseDistance` (the first measured from the plate origin) with `HeadRaise.SafetyMarker`,
 and both posts give the rapid on from the last mark to the first part the safety raise when it is
 that long (`GrainMarks.ArrivalNeedsSafetyRaise`), since Plan Cutting measured that part's arrival
-from the machine's start. CI Fiber writes its **Head raise** block there when one is set. Pre-post
+from the machine's start. CI Fiber writes its **Extra raise** code there when one is set. Pre-post
 verification walks the same route: when the post writes them
 (`IPostVerificationSupport.WritesGrainMarks`), the grain marks come first, their rapids are checked against the clamp zones and the first part's
 arrival is checked from where they end.

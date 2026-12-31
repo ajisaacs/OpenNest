@@ -21,7 +21,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     [PostSettingsSection(
         SheetsSection,
         1,
-        Description = "How a nest with more than one sheet is written, and the code that swaps pallets."
+        Description = "How a nest with more than one sheet is written. The pallet change code is under Macros."
     )]
     [PostSettingsSection(
         MaterialSection,
@@ -36,12 +36,12 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     [PostSettingsSection(
         ConditionsSection,
         4,
-        Description = "Which cutting condition each contour gets, by its size: small (L2), medium (L3) or large (L4). Cut-offs and common-line cuts always use large."
+        Description = "Which cutting condition each contour gets, by its size: small (L2), medium (L3) or large (L4). Cut-offs and common-line cuts always use large. The codes are under Macros."
     )]
     [PostSettingsSection(
         MacrosSection,
         5,
-        Description = "Controller subroutines called around each contour and at program start and end. They must exist on the machine."
+        Description = "The codes a program calls, in the order it uses them. Click a code to change it. Each must exist on the machine."
     )]
     public class CIFiberPostConfig
     {
@@ -157,14 +157,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// never written there. Blank writes no pallet change, so a program of several sheets is
         /// refused.
         /// </summary>
-        [DisplayName("Pallet change code")]
         [Description(
             "Swaps the pallets between two sheets of one program: the waiting pallet comes in and the cut sheet goes out. "
                 + "L CHANGE_PALLET.NC is what the control's own pallet swap button runs. UNCONFIRMED between two cut sheets. "
                 + "After the last sheet the end macro swaps them, if the control's pallet swap option is on. Blank refuses a "
                 + "program of several sheets."
         )]
-        [PostSetting(SheetsSection, 1)]
+        [PostSetting(MacrosSection, 1)]
+        [PostCode("Program", "Pallet change", "Swaps the pallets between two sheets")]
         public string PalletChangeCode { get; set; } = ChangePalletCall;
 
         /// <summary>
@@ -178,7 +178,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 + "sheet is loaded and the area is clear. This pallet change does not wait for Pallet Ready, so clear this only "
                 + "when every sheet is sure to be loaded in time."
         )]
-        [PostSetting(SheetsSection, 2)]
+        [PostSetting(SheetsSection, 1)]
         public bool PauseBeforePalletChange { get; set; } = true;
 
         /// <summary>
@@ -190,7 +190,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             "Write a comment at the top of a program of several sheets saying the sheet change has not been tried on the "
                 + "machine. Clear it once it has."
         )]
-        [PostSetting(SheetsSection, 3)]
+        [PostSetting(SheetsSection, 2)]
         public bool NoteUntriedSheetChange { get; set; } = true;
 
         /// <summary>
@@ -217,7 +217,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
                 + "run the first program with the laser off. The head goes wherever the last program started, so after a "
                 + "program started somewhere else, post once with this cleared and set the head at the corner by hand."
         )]
-        [PostSetting(SheetsSection, 4)]
+        [PostSetting(SheetsSection, 3)]
         public bool StartAtLastZero { get; set; }
 
         /// <summary>
@@ -253,27 +253,27 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         public double SmallUpToDiameter { get; set; } = 0.375;
 
         /// <summary>Skippable global subroutine with the large contour cutting parameters.</summary>
-        [DisplayName("Large contour condition (L4)")]
         [Description(
             "Large contour cutting parameters. Called before the lead-in of a large contour, and for cut-offs and "
                 + "common-line cuts."
         )]
-        [PostSetting(ConditionsSection, 2)]
+        [PostSetting(MacrosSection, 6)]
+        [PostCode("Each cut", "Pierce and cut, large", "Contours over the large limit, and cut-offs")]
         public string LayerLarge { get; set; } = "L4";
 
         /// <summary>Skippable global subroutine with the medium contour cutting parameters.</summary>
-        [DisplayName("Medium contour condition (L3)")]
         [Description(
             "Medium contour cutting parameters. Called before the lead-in of a medium contour, as in Cincinnati's "
                 + "calibration program."
         )]
-        [PostSetting(ConditionsSection, 3)]
+        [PostSetting(MacrosSection, 5)]
+        [PostCode("Each cut", "Pierce and cut, medium", "Contours between the two limits")]
         public string LayerMedium { get; set; } = "L3";
 
         /// <summary>Skippable global subroutine with the small contour cutting parameters.</summary>
-        [DisplayName("Small contour condition (L2)")]
         [Description("Small contour cutting parameters. Called before the lead-in of a small contour.")]
-        [PostSetting(ConditionsSection, 4)]
+        [PostSetting(MacrosSection, 4)]
+        [PostCode("Each cut", "Pierce and cut, small", "Contours up to the small limit")]
         public string LayerSmall { get; set; } = "L2";
 
         /// <summary>
@@ -281,92 +281,92 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// called before the rapid to it and once more before the end macro. The pierce itself is in
         /// the condition macro.
         /// </summary>
-        [DisplayName("Cut setup (L0)")]
         [Description(
             "Gets the next cut ready (pierce heights, focus, head lift). The pierce itself is in L2, L3 "
                 + "and L4. Called before the rapid to each through-cut and before the end macro."
         )]
-        [PostSetting(MacrosSection, 0)]
+        [PostSetting(MacrosSection, 3)]
+        [PostCode("Each cut", "Setup", "Gets the next cut ready")]
         public string LayerCancel { get; set; } = "L0";
 
         /// <summary>
         /// Skippable global subroutine for the cool point, called after each lead-in where Cincinnati's
         /// programs call it: the laser goes off and on again there when the material asks for it.
         /// </summary>
-        [DisplayName("Cool point (L6)")]
         [Description(
             "Called after the lead-in of each cut. For a material with the cool point on, the laser goes off there for the "
                 + "material's delay and on again; for others it does nothing."
         )]
-        [PostSetting(MacrosSection, 1)]
+        [PostSetting(MacrosSection, 7)]
+        [PostCode("Each cut", "Cool point", "Beam off, a wait, beam on, if the material asks")]
         public string LayerCut { get; set; } = "L6";
 
         /// <summary>Skippable global subroutine at the end of each contour: laser and gas off, compensation canceled, head lifted.</summary>
-        [DisplayName("Cut end (ZHSOFF)")]
         [Description(
             "Called at the end of each contour and etch mark: laser and gas off, compensation canceled, and the head lifted by "
                 + "the material's lift height."
         )]
-        [PostSetting(MacrosSection, 2)]
+        [PostSetting(MacrosSection, 8)]
+        [PostCode("Each cut", "End of cut", "Beam and gas off, lifts the head; also ends a mark")]
         public string LayerCutEnd { get; set; } = "ZHSOFF";
 
         /// <summary>
         /// Skippable global subroutine with the etch (marking) setup, written before an etch mark's
         /// rapid in place of <see cref="LayerCancel"/>.
         /// </summary>
-        [DisplayName("Etch setup (L1)")]
         [Description(
             "Etch setup (mark height, focus, head lift). Called before the rapid to each etch mark, in place of L0."
         )]
-        [PostSetting(MacrosSection, 3)]
+        [PostSetting(MacrosSection, 9)]
+        [PostCode("Etching", "Setup", "Gets the next mark ready")]
         public string LayerEtchStart { get; set; } = "L1";
 
         /// <summary>Skippable global subroutine that runs the etch (marking), written after the rapid to the mark.</summary>
-        [DisplayName("Etch (L7)")]
         [Description(
             "Lowers the head and turns the laser on with the material's marking power and speed, with no pierce. Called after "
                 + "the rapid to each etch mark, before its moves."
         )]
-        [PostSetting(MacrosSection, 4)]
+        [PostSetting(MacrosSection, 10)]
+        [PostCode("Etching", "Etch", "Marks the part, with no pierce")]
         public string LayerEtch { get; set; } = "L7";
 
         /// <summary>External program called once at program start.</summary>
-        [DisplayName("Start macro")]
         [Description("Program called once at the start (L name). It takes the head's position as the sheet's zero.")]
-        [PostSetting(MacrosSection, 5)]
+        [PostSetting(MacrosSection, 0)]
+        [PostCode("Program", "Start", "Takes the head's position as the sheet's zero")]
         public string ProgramStartMacro { get; set; } = "PROGRAMSTART.NC";
 
         /// <summary>External program called after the last sheet.</summary>
-        [DisplayName("End macro")]
         [Description(
             "Program called after the last sheet (L name). It raises the head, and swaps the pallets "
                 + "when the control's pallet swap option is on and the waiting pallet is marked ready."
         )]
-        [PostSetting(MacrosSection, 6)]
+        [PostSetting(MacrosSection, 2)]
+        [PostCode("Program", "End", "Raises the head, then swaps pallets if that is on")]
         public string ProgramEndMacro { get; set; } = "PROGRAMEND.NC";
 
         /// <summary>Block that locks the head height before a cut-off overcuts past the far sheet edge.</summary>
-        [DisplayName("Head height lock")]
         [Description(
             "Stops height following before a cut-off runs past the far sheet edge. The control's own macro is "
-                + "/L \"L16\", not yet tried from OpenNest. Blank (either box) = not set: the overcut is left out "
+                + "/L \"L16\", not yet tried from OpenNest. With Lock or Unlock not set, the overcut is left out "
                 + "and the cut stops at the nominal edge, with a warning when posting."
         )]
-        [PostSetting(MacrosSection, 7)]
+        [PostSetting(MacrosSection, 11)]
+        [PostCode("Head height", "Lock", "Holds the height at the far sheet edge")]
         public string HeadHeightLockCode { get; set; } = "";
 
         /// <summary>
         /// Block that releases the head height lock when a cut-off started at the far edge is back over
         /// the sheet. A cut-off that ends past the edge has no sheet to follow, so it ends locked.
         /// </summary>
-        [DisplayName("Head height unlock")]
         [Description(
             "Starts height following again, only for a cut-off that starts at the far edge, once it is back "
                 + "over the sheet. A cut-off that ends past the edge ends locked. The control's own macro is "
-                + "/L \"L15\", not yet tried from OpenNest. Blank (either box) = not set: the overcut is left "
+                + "/L \"L15\", not yet tried from OpenNest. With Lock or Unlock not set, the overcut is left "
                 + "out and the cut stops at the nominal edge, with a warning when posting."
         )]
-        [PostSetting(MacrosSection, 8)]
+        [PostSetting(MacrosSection, 12)]
+        [PostCode("Head height", "Unlock", "Follows the sheet again")]
         public string HeadHeightUnlockCode { get; set; } = "";
 
         /// <summary>
@@ -376,9 +376,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         [DisplayName("Lock before edge (in)")]
         [Description(
             "How far before the far sheet edge the head height is locked, in inches, so a sheet that is "
-                + "a little short is still under the nozzle. Used only when both lock boxes are filled in."
+                + "a little short is still under the nozzle. Used only when Lock and Unlock are both set."
         )]
-        [PostSetting(MacrosSection, 9, Minimum = 0, Maximum = 12, DecimalPlaces = 3)]
+        [PostSetting(MacrosSection, 14, Minimum = 0, Maximum = 12, DecimalPlaces = 3)]
         public double HeadHeightLockDistance
         {
             get => _headHeightLockDistance;
@@ -392,14 +392,14 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// already cut, or a long rapid (<see cref="OpenNest.CNC.HeadRaise"/>). Blank by default: the
         /// cut end macro already lifts the head after every cut, by the material's lift height.
         /// </summary>
-        [DisplayName("Head raise")]
         [Description(
             "Optional. The machine already lifts the head after every cut (ZHSOFF), by the material's "
                 + "lift height. Enter a code only to go higher before a rapid Plan Cutting marks: over "
                 + "parts already cut, or longer than \"Safety raise rapids over\" in Cutting Parameters. "
                 + "Blank writes nothing extra."
         )]
-        [PostSetting(MacrosSection, 10)]
+        [PostSetting(MacrosSection, 13)]
+        [PostCode("Head height", "Extra raise", "Goes higher before the rapids that need it")]
         public string HeadRaiseCode { get; set; } = "";
 
         /// <summary>Whether the head-raise block is set.</summary>

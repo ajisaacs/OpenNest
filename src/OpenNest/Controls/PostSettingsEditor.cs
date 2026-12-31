@@ -142,12 +142,40 @@ namespace OpenNest.Controls
 
             AddSpanning(grid, new HorizontalLine { Height = 8, Dock = DockStyle.Fill });
 
-            foreach (var field in section.Fields)
+            AddCodes(grid, section.Fields.Where(field => field.Code != null).ToList(), sectionIndex);
+            foreach (var field in section.Fields.Where(field => field.Code == null))
                 AddField(grid, field, sectionIndex);
 
             page.Controls.Add(grid);
             page.Resize += (_, _) => UpdateWrapWidths(page);
             return page;
+        }
+
+        /// <summary>The section's codes in one table, with the selected row's full help below it.</summary>
+        private void AddCodes(TableLayoutPanel grid, IReadOnlyList<PostSettingsField> codes, int sectionIndex)
+        {
+            if (codes.Count == 0)
+                return;
+
+            var table = new PostCodeGrid(config, codes) { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
+            var help = WrapLabel("", SystemColors.ControlText);
+            help.AccessibleName = "Code help";
+            help.Margin = new Padding(3, 6, 3, 4);
+            // Room for the longest help, so the settings below do not move as rows are selected.
+            help.MinimumSize = new System.Drawing.Size(0, Font.Height * 5);
+
+            void ShowHelp() =>
+                help.Text = table.SelectedField is { } field
+                    ? field.Label + "\n" + field.Description
+                    : "Select a row to see what its code does.";
+
+            table.SelectionChanged += (_, _) => ShowHelp();
+            AddSpanning(grid, table);
+            AddSpanning(grid, help);
+            ShowHelp();
+
+            foreach (var field in codes)
+                readers.Add((field, sectionIndex, () => table.CodeOf(field)));
         }
 
         private void AddField(TableLayoutPanel grid, PostSettingsField field, int sectionIndex)

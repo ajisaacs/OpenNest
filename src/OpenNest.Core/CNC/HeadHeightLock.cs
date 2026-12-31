@@ -118,8 +118,8 @@ namespace OpenNest.CNC
                             throw new ArgumentException(
                                 "it starts its cut at the far sheet edge with the head height locked, but the "
                                 + $"{postName} post has no head-height lock and unlock codes. Enter them in "
-                                + $"\"Head height lock\" and \"Head height unlock\" in the {postName} post "
-                                + "settings, or plan the cut-off again so it is cut toward the far edge.");
+                                + $"the {postName} post settings, "
+                                + "or plan the cut-off again so it is cut toward the far edge.");
                 },
                 name => name);
     }

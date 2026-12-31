@@ -83,6 +83,145 @@ public class PostSettingsEditorTests
         });
     }
 
+    [Fact]
+    public void CodeTable_ListsCodesUnderHeadings_AndOnlyTheCodeCanBeEdited()
+    {
+        RunCodes(new CodeConfig(), (_, _, grid) =>
+        {
+            Assert.Equal(["Program", "Start", "End", "Each cut", "Setup"], Column(grid, 0));
+            Assert.Equal(["", "BEGIN", "", "", "L0"], Column(grid, 1));
+            Assert.False(grid.AllowUserToAddRows || grid.AllowUserToDeleteRows);
+            foreach (DataGridViewRow row in grid.Rows)
+                foreach (DataGridViewCell cell in row.Cells)
+                    Assert.Equal(row.Tag == null || cell.ColumnIndex != 1, cell.ReadOnly);
+        });
+    }
+
+    [Fact]
+    public void CodeTable_AppliesTheEditInProgress_AndKeepsTheOtherCodes()
+    {
+        var config = new CodeConfig();
+        RunCodes(config, (form, editor, grid) =>
+        {
+            grid.Focus();
+            grid.CurrentCell = grid.Rows[4].Cells[1];
+            grid.BeginEdit(true);
+            grid.EditingControl.Text = "/L \"L16\"";
+            grid.NotifyCurrentCellDirty(true);
+
+            Assert.True(editor.TryApply(out var error), error);
+        });
+
+        Assert.Equal("/L \"L16\"", config.Setup);
+        Assert.Equal("BEGIN", config.Start);
+        Assert.Equal("", config.End);
+        Assert.Equal(3, config.Count);
+    }
+
+    [Fact]
+    public void AnotherSettingThatIsWrong_LeavesTheCodesUnchanged()
+    {
+        var config = new CodeConfig();
+        RunCodes(config, (_, editor, grid) =>
+        {
+            grid.Rows[4].Cells[1].Value = "CHANGED";
+            var sizes = All<DataGridView>(editor).Single(table => table is not PostCodeGrid);
+            sizes.Rows[0].Cells[1].Value = "wide";
+            Assert.False(editor.TryApply(out string _));
+        });
+
+        Assert.Equal("L0", config.Setup);
+    }
+
+    [Fact]
+    public void CodeTable_ClearedCode_AppliesBlank()
+    {
+        var config = new CodeConfig();
+        RunCodes(config, (_, editor, grid) =>
+        {
+            grid.Focus();
+            grid.CurrentCell = grid.Rows[1].Cells[1];
+            grid.BeginEdit(true);
+            grid.EditingControl.Text = "";
+            grid.NotifyCurrentCellDirty(true);
+            Assert.True(editor.TryApply(out var error), error);
+        });
+
+        Assert.Equal("", config.Start);
+    }
+
+    [Fact]
+    public void CodeTable_ShowsTheSelectedRowsHelp()
+    {
+        RunCodes(new CodeConfig(), (_, editor, grid) =>
+        {
+            var help = Find<Label>(editor, "Code help");
+
+            grid.CurrentCell = grid.Rows[4].Cells[1];
+            Assert.Equal("Each cut: Setup\nGets the cut ready.", help.Text);
+            grid.CurrentCell = grid.Rows[3].Cells[0];
+            Assert.StartsWith("Select a row", help.Text);
+        });
+    }
+
+    [Fact]
+    public void CodeTable_IsAsTallAsItsRows()
+    {
+        RunCodes(new CodeConfig(), (form, _, grid) =>
+        {
+            var rows = grid.ColumnHeadersHeight + 2
+                + grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible);
+            Assert.Equal(rows, grid.Height);
+            form.Width = 420;
+            Application.DoEvents();
+            Assert.Equal(rows + SystemInformation.HorizontalScrollBarHeight, grid.Height);
+            Assert.Equal(grid.Rows.Count, grid.DisplayedRowCount(false));
+        });
+    }
+
+    private static IEnumerable<string> Column(DataGridView grid, int column) =>
+        grid.Rows.Cast<DataGridViewRow>().Select(row => (string)row.Cells[column].Value);
+
+    private static void RunCodes(CodeConfig config, Action<Form, PostSettingsEditor, PostCodeGrid> body) =>
+        Run(() =>
+        {
+            using var form = new Form { ClientSize = new System.Drawing.Size(860, 600) };
+            var editor = new PostSettingsEditor(config, PostSettingsLayout.TryBuild(typeof(CodeConfig)))
+            {
+                Dock = DockStyle.Fill,
+            };
+            form.Controls.Add(editor);
+            form.Show();
+            Application.DoEvents();
+            body(form, editor, All<PostCodeGrid>(editor).Single());
+        });
+
+    public sealed class CodeConfig
+    {
+        [Description("Starts the program.")]
+        [PostSetting("Codes", 0)]
+        [PostCode("Program", "Start", "Starts")]
+        public string Start { get; set; } = "BEGIN";
+
+        [Description("Ends the program.")]
+        [PostSetting("Codes", 1)]
+        [PostCode("Program", "End", "Ends")]
+        public string End { get; set; }
+
+        [Description("Gets the cut ready.")]
+        [PostSetting("Codes", 2)]
+        [PostCode("Each cut", "Setup", "Readies")]
+        public string Setup { get; set; } = "L0";
+
+        [Description("A number beside the codes.")]
+        [PostSetting("Codes", 3)]
+        public int Count { get; set; } = 3;
+
+        [Description("Rows with a number.")]
+        [PostSetting("Codes", 4)]
+        public List<SampleRow> Sizes { get; set; } = new() { new() { Name = "Steel", Size = 1 } };
+    }
+
     private static PostSettingsEditor NewEditor(SampleConfig config)
     {
         var editor = new PostSettingsEditor(config, PostSettingsLayout.TryBuild(typeof(SampleConfig)))

@@ -46,7 +46,7 @@ public class PostSettingsLayoutTests
         Assert.Equal(
             new[]
             {
-                "OneProgramPerSheet", "PalletChangeCode", "PauseBeforePalletChange", "NoteUntriedSheetChange",
+                "OneProgramPerSheet", "PauseBeforePalletChange", "NoteUntriedSheetChange",
                 "StartAtLastZero",
             },
             sheets.Select(f => f.Name)
@@ -55,7 +55,7 @@ public class PostSettingsLayoutTests
 
         var conditions = sections[4].Fields;
         Assert.Equal(
-            new[] { "LargeAboveDiameter", "SmallUpToDiameter", "LayerLarge", "LayerMedium", "LayerSmall" },
+            new[] { "LargeAboveDiameter", "SmallUpToDiameter" },
             conditions.Select(f => f.Name)
         );
         Assert.Contains("UNCONFIRMED", conditions[1].Description);
@@ -72,6 +72,57 @@ public class PostSettingsLayoutTests
     }
 
     [Fact]
+    public void CIFiberConfig_ListsEveryCodeInProgramOrder()
+    {
+        var sections = PostSettingsLayout.TryBuild(typeof(CIFiberPostConfig));
+        var macros = sections.Single(s => s.Name == "Macros").Fields;
+        var codes = macros.Where(f => f.Code != null).ToList();
+
+        Assert.Equal(
+            new[]
+            {
+                ("ProgramStartMacro", "Program: Start", "PROGRAMSTART.NC"),
+                ("PalletChangeCode", "Program: Pallet change", "L CHANGE_PALLET.NC"),
+                ("ProgramEndMacro", "Program: End", "PROGRAMEND.NC"),
+                ("LayerCancel", "Each cut: Setup", "L0"),
+                ("LayerSmall", "Each cut: Pierce and cut, small", "L2"),
+                ("LayerMedium", "Each cut: Pierce and cut, medium", "L3"),
+                ("LayerLarge", "Each cut: Pierce and cut, large", "L4"),
+                ("LayerCut", "Each cut: Cool point", "L6"),
+                ("LayerCutEnd", "Each cut: End of cut", "ZHSOFF"),
+                ("LayerEtchStart", "Etching: Setup", "L1"),
+                ("LayerEtch", "Etching: Etch", "L7"),
+                ("HeadHeightLockCode", "Head height: Lock", ""),
+                ("HeadHeightUnlockCode", "Head height: Unlock", ""),
+                ("HeadRaiseCode", "Head height: Extra raise", ""),
+            },
+            codes.Select(f => (f.Name, f.Label, (string)f.GetValue(new CIFiberPostConfig()))));
+        Assert.All(codes, f => Assert.False(string.IsNullOrWhiteSpace(f.Code.Summary), f.Name));
+        Assert.Equal("HeadHeightLockDistance", Assert.Single(macros, f => f.Code == null).Name);
+        Assert.DoesNotContain(sections.Where(s => s.Name != "Macros").SelectMany(s => s.Fields), f => f.Code != null);
+    }
+
+    [Fact]
+    public void PostCode_OnASettingThatIsNotText_IsIgnored()
+    {
+        var fields = PostSettingsLayout.TryBuild(typeof(CodeConfig)).Single().Fields;
+
+        Assert.Equal("Start", fields[0].Code.When);
+        Assert.Null(fields[1].Code);
+    }
+
+    private sealed class CodeConfig
+    {
+        [PostSetting("Codes", 0)]
+        [PostCode("Program", "Start", "Starts")]
+        public string Start { get; set; } = "";
+
+        [PostSetting("Codes", 1)]
+        [PostCode("Program", "Count", "Not a code")]
+        public int Count { get; set; }
+    }
+
+    [Fact]
     public void CIFiberConfig_DescribesWhatTheMachinesMacrosDo()
     {
         var fields = PostSettingsLayout.TryBuild(typeof(CIFiberPostConfig))
@@ -79,7 +130,7 @@ public class PostSettingsLayoutTests
             .ToDictionary(f => f.Name);
 
         // L0 readies the next cut; the pierce is in the condition macros.
-        Assert.Equal("Cut setup (L0)", fields["LayerCancel"].Label);
+        Assert.Contains("The pierce itself is in L2, L3", fields["LayerCancel"].Description);
         // A blank head raise leaves the rapid to the lift at the end of the cut before it.
         Assert.Contains("lifts the head", fields["HeadRaiseCode"].Description);
         Assert.DoesNotContain("refused", fields["HeadRaiseCode"].Description);

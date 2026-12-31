@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Windows.Forms;
 using OpenNest.Controls;
@@ -38,6 +39,8 @@ namespace OpenNest.Forms
                 settingsEditor.BringToFront();
                 ClientSize = new System.Drawing.Size(760, 560);
                 MinimumSize = new System.Drawing.Size(620, 420);
+                if (sections.Any(section => section.Fields.Any(field => field.Code != null)))
+                    FitCodeTable();
                 MaximizeBox = true;
                 return;
             }
@@ -49,6 +52,17 @@ namespace OpenNest.Forms
             );
 
             propertyGrid.SelectedObject = postProcessor.Config;
+        }
+
+        /// <summary>Opens large enough to show a code table whole, where the screen has the room.</summary>
+        private void FitCodeTable()
+        {
+            const int screenMargin = 40;
+            ClientSize = new System.Drawing.Size(920, 760);
+            var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
+            Size = new System.Drawing.Size(
+                System.Math.Min(Width, screen.Width - screenMargin),
+                System.Math.Min(Height, screen.Height - screenMargin));
         }
 
         private void okButton_Click(object sender, EventArgs e)

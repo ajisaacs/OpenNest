@@ -58,12 +58,12 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   called, so it needs no lead-in; Cincinnati's calibration program starts its open cuts the same way.
 - A head-locked cut-off overcut (see
   [automatic cutoffs](automatic-scrap-cutoffs.md#head-locked-overcut-at-the-far-edge))
-  writes the `Head height lock` block **Lock before edge** (0.4 in by default) inside the
+  writes the **Head height: Lock** code **Lock before edge** (0.4 in by default) inside the
   nominal far edge, so a sheet a little short is still under the nozzle, then one `G1` to
   the overcut's end and `/L "ZHSOFF"`. It never unlocks past the edge, where the head would
   drop looking for a sheet. A segment started at the far edge is two cuts, both pierced at
   that inside point: the locked overcut, then the cut toward the origin, with the
-  `Head height unlock` block before its `G1`. A segment no longer than the distance is one
+  **Head height: Unlock** code before its `G1`. A segment no longer than the distance is one
   locked cut from its near end. The control's own macros are `/L "L16"` (lock) and
   `/L "L15"` (unlock); its skeleton programs lock 10 mm before the far edge the same way.
   Neither has been tried from OpenNest, so both blocks are blank by default. While either is
@@ -77,7 +77,7 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   [the cutting planner](cutting-planner.md#safest-route-fallback-when-the-search-runs-out))
   or because it is long (see [the long-rapid safety raise](cutting-planner.md#long-rapid-safety-raise),
   on by default at 12 in), needs no code of its own: `ZHSOFF` lifts the head after every cut, by the
-  material's lift height (see [macro meanings](#macro-meanings)). To go higher, enter a `Head raise` block; it is
+  material's lift height (see [macro meanings](#macro-meanings)). To go higher, enter an **Extra raise** code; it is
   written just before the marked rapid's `G0`, and for a marked hole call before its hole's first `G0`. The
   block is blank by default, and nothing is written then.
 - Common lines cut once: see [common lines](#common-lines) below.
@@ -124,9 +124,9 @@ The post picks the condition macro by each contour's size, whether it is a hole 
 
 | Size | Macro | Setting |
 |---|---|---|
-| Over **Large contours above** (0.9 in) | `L4` | **Large contour condition** |
-| Between the two limits | `L3` | **Medium contour condition** |
-| Up to **Small contours up to** (0.375 in) | `L2` | **Small contour condition** |
+| Over **Large contours above** (0.9 in) | `L4` | **Pierce and cut, large** |
+| Between the two limits | `L3` | **Pierce and cut, medium** |
+| Up to **Small contours up to** (0.375 in) | `L2` | **Pierce and cut, small** |
 
 A contour at a limit, or up to 0.002 in over it, gets the smaller condition, so rounded coordinates do
 not split holes of one size. Its size (`CIFiberContourSize`) goes by the
@@ -170,8 +170,8 @@ up to 4 in long with `L2` and no lead-in; this post keeps `L4` for long open cut
 The size limits were once saved as `LargeAboveSize` and `SmallUpToSize` (before that `FastAboveSize`
 and `SlowUpToSize`) and measured a contour's narrow width. Those saved limits are dropped for the
 defaults above, and a **Large contours above** saved at its first default, 0.75, becomes 0.9 (also a 0.75 chosen since, if an
-older version sharing the settings saves them again). `LayerFast` and `LayerSlow` still load as **Large contour condition** and **Small
-contour condition**.
+older version sharing the settings saves them again). `LayerFast` and `LayerSlow` still load as the **Pierce and cut, large** and **Pierce and cut,
+small** codes.
 
 Versions before December 2026 wrote `L2` for every hole and `L4` for every perimeter. Settings saved
 by them still load: `LayerExteriorLeadin` becomes the large condition and `LayerInteriorLeadin` the
@@ -320,7 +320,7 @@ V.E.R4=1
   `CHANGE_PALLET.NC` would return without swapping. **The checks after it** end the program unless the
   other pallet is now in: going by the control's logic, a swap interrupted at the wrong moment can bring
   the same pallet back and return as usual. Either way the next sheet would be cut on top of the last.
-  They hold for any **Pallet change code**, so a code that does not swap the two pallets stops there.
+  They hold for any **Pallet change** code, so a code that does not swap the two pallets stops there.
   A stop turns the fume extraction off (`M71`) and leaves `V.E.R3` at the last sheet's last cut.
 - **`G71`** is there because `CHANGE_PALLET.NC` lifts the head to `Z1`, meaning millimeters. In inches
   that is past the axis limit. `G70` puts an inch program back; a millimeter one gets `G71`.
@@ -334,7 +334,7 @@ V.E.R4=1
   program of several sheets: its macro finds its place by restart number, and those run on from sheet
   to sheet.
 - The sheet's size and weight are written after the change when the next sheet is another layout.
-- **Pallet change code** is the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is
+- The **Pallet change** code is the `L CHANGE_PALLET.NC` line. Blank, a program of several sheets is
   refused.
 
 Cincinnati's own nesting software writes `L PROGRAMEND_2.NC` and `L PROGRAMSTART_2.NC` between
@@ -393,7 +393,10 @@ for macro names, material mappings, unit codes, precision, and table limits.
 The post is named for the machine family; table size belongs in configuration.
 In the desktop app these settings open in a sectioned editor (Machine, Sheets,
 Material, Program output, Cutting conditions, Macros) with a material-code table; values are
-validated and saved only when OK is pressed.
+validated and saved only when OK is pressed. **Macros** lists every code the post writes in one
+table (`PostCodeGrid`), in program order under **Program**, **Each cut**, **Etching** and **Head height**. Only
+the code can be edited, and the selected row's full help shows below. Any post gets the table by
+marking its text settings with `PostCode`.
 
 The material-code table maps "Mild Steel" to `MSN` and "Stainless Steel" to `SSN`, the
 codes Cincinnati's handbook uses. A nest with no material at all posts with **Default material code** (`MSN`). A nest whose material has no row is refused, and that
@@ -518,7 +521,7 @@ settings' macro names, unit codes and material codes:
   `PROGRAMEND_2.NC` around each sheet, `G70` and `G71` (coordinates are converted to the program's units until a macro puts them back), no `L6` (the lead-in ends
   where the path first reaches the point it closes on) and a missing `ZHSOFF`. A line it does not
   understand becomes a warning with its line number; only a file with no motion at all is refused.
-- The configured **Head height lock** and **unlock** blocks, and `G32`/`G33` (read as lock and
+- The configured **Head height** **Lock** and **Unlock** codes, and `G32`/`G33` (read as lock and
   unlock), mark the cut they touch (`HeadHeightLocked`): a lock between cuts marks the next cut, an
   unlock between cuts the last. The rebuilt nest leaves such cuts out rather than cut a far-edge
   overcut unlocked.
@@ -538,8 +541,8 @@ another CAM system's post settings and output for the same machine, and a code l
 | 3 | Do the lines between two sheets work on the machine? | Worked out from the control's macros; Cincinnati's own nesting software calls `PROGRAMEND_2.NC` and `PROGRAMSTART_2.NC`, which were not on it. | One program per sheet, so none are written. With that off, see [one program for every sheet](#one-program-for-every-sheet). | Keep **One program per sheet** on. |
 | 4 | Answered: `CHANGE_PALLET.NC` swaps the pallets, and `PROGRAMEND.NC` calls it when the control's swap option is on and the pallet is marked ready. | The macro files and the control's logic. | With **One program per sheet** off, the call between sheets, and none after the last. | |
 | 5 | Answered: `G141` need not be written. | The condition macros and `L7` select it, and `ZHSOFF` cancels it. | Never written. | |
-| 6 | Is the lift after each cut enough for a long rapid over cut parts? | `ZHSOFF` lifts the head by the material's lift height, 0.25 to 1 in in the library. `M104 Z2.0`, which another CAM system writes, is in none of the macros. | The lift is the raise: a marked rapid is written with no extra code. The lift runs while the rapid starts moving. | Enter a higher raise in **Head raise**. |
-| 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. They are in none of the macros, and [not the controller's standard codes](#answered-from-the-controller-manual). The macros stop height following with `Z[DIST_CTRL OFF NO_MOVE]` and start it with `M20`. | Never written. **Head height lock** and **unlock** are blank, so the post leaves the locked overcut out. | Try `/L "L16"` and `/L "L15"`, the control's own macros, on scrap; make them the defaults once they have worked. |
+| 6 | Is the lift after each cut enough for a long rapid over cut parts? | `ZHSOFF` lifts the head by the material's lift height, 0.25 to 1 in in the library. `M104 Z2.0`, which another CAM system writes, is in none of the macros. | The lift is the raise: a marked rapid is written with no extra code. The lift runs while the rapid starts moving. | Enter a code in **Extra raise**, under Macros. |
+| 7 | Are `G32` and `G33` defined on this machine? | Another CAM system's program writes them around a cut-off. They are in none of the macros, and [not the controller's standard codes](#answered-from-the-controller-manual). The macros stop height following with `Z[DIST_CTRL OFF NO_MOVE]` and start it with `M20`. | Never written. The **Head height** **Lock** and **Unlock** codes are blank, so the post leaves the locked overcut out. | Try `/L "L16"` and `/L "L15"`, the control's own macros, on scrap; make them the defaults once they have worked. |
 | 8 | Is 9999 the limit for restart labels? | Samples: labels and `V.E.R3` count up through the sheet. Handbook: 0 to 9999. Labels must be unique, as [the manual's jump rule](#answered-from-the-controller-manual) shows. | Count up through the program; more than 9999 is refused. | None expected. |
 | 9 | Answered: what `PROGRAMSTART.NC`, `PROGRAMEND.NC` and `CHANGE_PALLET.NC` contain. | The macro files; see [one program for every sheet](#one-program-for-every-sheet). | Start and end macros once a program. | |
 

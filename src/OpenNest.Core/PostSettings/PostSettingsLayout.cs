@@ -60,10 +60,11 @@ namespace OpenNest.PostSettings
             Columns = columns ?? Array.Empty<PostSettingsColumn>();
             SuggestionsTable = setting?.SuggestionsTable;
             SuggestionsColumn = setting?.SuggestionsColumn;
-            Label =
-                property.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName
-                ?? property.Name;
             Description = property.GetCustomAttribute<DescriptionAttribute>()?.Description ?? "";
+            Code = kind == PostSettingKind.Text ? property.GetCustomAttribute<PostCodeAttribute>() : null;
+            Label = Code != null
+                ? $"{Code.Group}: {Code.When}"
+                : property.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName ?? property.Name;
 
             var (min, max) = DefaultRange(kind);
             Minimum = setting != null && !double.IsNaN(setting.Minimum) ? setting.Minimum : min;
@@ -96,6 +97,9 @@ namespace OpenNest.PostSettings
         public string Label { get; }
 
         public string Description { get; }
+
+        /// <summary>The text field's row in its section's code table; null when it is shown as a box.</summary>
+        public PostCodeAttribute Code { get; }
 
         public double Minimum { get; }
 

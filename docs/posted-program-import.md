@@ -74,7 +74,7 @@ Code: `src/OpenNest.Core/CNC/Reading/` (model, nest builder, comparison) and eac
   the paths may already be offset by the kerf.
 - Every head raise in the program is marked on the rapid before that cut (`HeadRaise`), so
   posting the nest unchanged raises where the program did. The CI Fiber post writes no raise while its
-  **Head raise** block is blank, leaving those rapids to the machine's lift after every cut.
+  **Extra raise** code is blank, leaving those rapids to the machine's lift after every cut.
   `PostedNestBuildOptions.MarkHeadRaises = false` leaves them out.
 
 ### Planning a rebuilt nest

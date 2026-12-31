@@ -231,7 +231,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             if (string.IsNullOrWhiteSpace(_config.PalletChangeCode))
                 throw new InvalidOperationException(
                     "One program cannot cut several sheets without a pallet change: the next sheet would be "
-                        + "cut on top of the last. Set \"Pallet change code\", or turn on \"One program per sheet\"."
+                        + "cut on top of the last. Set \"Pallet change\" under Macros in the post "
+                        + "settings, or turn on \"One program per sheet\"."
                 );
         }
 
