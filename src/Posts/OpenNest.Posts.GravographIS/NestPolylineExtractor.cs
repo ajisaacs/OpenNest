@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.CNC;
+using OpenNest.Converters;
 using OpenNest.Geometry;
 
 namespace OpenNest.Posts.GravographIS
@@ -96,7 +97,16 @@ namespace OpenNest.Posts.GravographIS
                 return;
             // A display perimeter's tail is never cut; an unplanned one is refused.
             program = DisplayPerimeterTail.ForPosting(program, DisplayPerimeterTail.PartName(part));
+            Walk(program, part.Location, sink);
+        }
 
+        /// <summary>
+        /// Adds the polylines of <paramref name="program"/>, whose origin is at
+        /// <paramref name="offset"/> on the plate, and of the sub-programs it calls: a round hole
+        /// with a lead-in is a call to one placed at the hole's center.
+        /// </summary>
+        private void Walk(Program program, Vector offset, List<LayeredPolyline> sink)
+        {
             // The walk below treats Motion.EndPoint as absolute. Convert a working
             // copy to absolute mode so G91 programs (the form OpenNest's UI writes)
             // produce correct geometry. Cloning keeps part.Program untouched.
@@ -106,7 +116,6 @@ namespace OpenNest.Posts.GravographIS
                 program.Mode = Mode.Absolute;
             }
 
-            var offset = part.Location;
             var pos = new Vector(0, 0);
             List<Vector> current = null;
             var currentLayer = LayerType.Cut;
@@ -119,34 +128,48 @@ namespace OpenNest.Posts.GravographIS
                 switch (code)
                 {
                     case RapidMove rapid:
-                    {
-                        FlushCurrent(sink, ref current, currentLayer);
-                        pos = rapid.EndPoint;
-                        break;
-                    }
+                        {
+                            FlushCurrent(sink, ref current, currentLayer);
+                            pos = rapid.EndPoint;
+                            break;
+                        }
+
+                    case SubProgramCall { Program: { } called } call:
+                        {
+                            FlushCurrent(sink, ref current, currentLayer);
+                            Walk(called, offset + call.Offset, sink);
+                            pos = call.Offset + ConvertMode.EndPosition(called);
+                            break;
+                        }
 
                     case LinearMove linear:
-                    {
-                        StartOrSplit(
-                            sink,
-                            ref current,
-                            ref currentLayer,
-                            linear.Layer,
-                            pos + offset
-                        );
-                        var end = linear.EndPoint;
-                        current.Add(end + offset);
-                        pos = end;
-                        break;
-                    }
+                        {
+                            StartOrSplit(
+                                sink,
+                                ref current,
+                                ref currentLayer,
+                                linear.Layer,
+                                pos + offset
+                            );
+                            var end = linear.EndPoint;
+                            current.Add(end + offset);
+                            pos = end;
+                            break;
+                        }
 
                     case ArcMove arc:
-                    {
-                        StartOrSplit(sink, ref current, ref currentLayer, arc.Layer, pos + offset);
-                        TessellateArc(pos, arc, offset, ArcChordToleranceInches, current);
-                        pos = arc.EndPoint;
-                        break;
-                    }
+                        {
+                            StartOrSplit(
+                                sink,
+                                ref current,
+                                ref currentLayer,
+                                arc.Layer,
+                                pos + offset
+                            );
+                            TessellateArc(pos, arc, offset, ArcChordToleranceInches, current);
+                            pos = arc.EndPoint;
+                            break;
+                        }
                 }
             }
 
