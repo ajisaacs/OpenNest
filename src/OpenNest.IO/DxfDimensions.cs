@@ -89,7 +89,7 @@ namespace OpenNest.IO
                 DimensionRadius radius => (
                     SourceDimensionKind.Radius,
                     Point(radius.DefinitionPoint),
-                    Point(radius.AngleVertex),
+                    Point(PointOnTheArc(radius)),
                     0
                 ),
                 // A diameter is stored as the two ends of the diameter line.
@@ -114,6 +114,12 @@ namespace OpenNest.IO
                 ),
                 _ => (SourceDimensionKind.Ordinate, Vector.Zero, Vector.Zero, 0),
             };
+
+        // SolidWorks leaves the point on the arc at 0,0 when the leader was redrawn by hand, as to
+        // point at two arcs. Read as a point, it would measure whatever is drawn at 0,0, often the
+        // corner of the sheet's border. The center still tells which view the dimension is on.
+        private static XYZ PointOnTheArc(DimensionRadius radius) =>
+            radius.AngleVertex.Equals(XYZ.Zero) ? radius.DefinitionPoint : radius.AngleVertex;
 
         // The direction an ordinate measures along: X or Y of the axes it was drawn in, which
         // the file gives as the negative of their angle from the drawing's own.

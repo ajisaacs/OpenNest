@@ -39,8 +39,9 @@ namespace OpenNest.Dimensions
         public Vector First { get; init; }
 
         /// <summary>
-        /// The second measured point; for a radius or diameter, a point on the curve; for an
-        /// ordinate, the feature it measures to.
+        /// The second measured point; for a radius or diameter, a point on the curve, or the
+        /// center again for a radius whose file gives no such point; for an ordinate, the
+        /// feature it measures to.
         /// </summary>
         public Vector Second { get; init; }
 

@@ -5,6 +5,8 @@ using ACadSharp.Tables;
 using ACadSharp.XData;
 using CSMath;
 using OpenNest.Dimensions;
+using OpenNest.Geometry;
+using CadArc = ACadSharp.Entities.Arc;
 using CadCircle = ACadSharp.Entities.Circle;
 using CadLine = ACadSharp.Entities.Line;
 
@@ -129,6 +131,71 @@ public class SourceDimensionImportTests
         var hole = Assert.Single(dimensions, d => d.Kind == SourceDimensionKind.Diameter);
         Assert.Equal(0, hole.First.DistanceTo(new Geometry.Vector(3, 2)), 9);
         Assert.Equal(0.75, hole.First.DistanceTo(hole.Second), 9);
+    }
+
+    // A sheet whose border starts at 0,0, around a 12 x 8 plate with a rounded corner and a hole.
+    private static CadDocument SheetWithARoundedPlate()
+    {
+        var doc = new CadDocument();
+        AddOutline(doc, new(0, 0, 0), new(34, 0, 0), new(34, 22, 0), new(0, 22, 0));
+        AddOutline(doc, new(24, 1, 0), new(33, 1, 0), new(33, 3, 0), new(24, 3, 0));
+        doc.Entities.Add(new CadLine(new XYZ(4, 8, 0), new XYZ(16, 8, 0)));
+        doc.Entities.Add(new CadLine(new XYZ(16, 8, 0), new XYZ(16, 15, 0)));
+        doc.Entities.Add(new CadArc
+        {
+            Center = new XYZ(15, 15, 0),
+            Radius = 1,
+            StartAngle = 0,
+            EndAngle = System.Math.PI / 2,
+        });
+        doc.Entities.Add(new CadLine(new XYZ(15, 16, 0), new XYZ(4, 16, 0)));
+        doc.Entities.Add(new CadLine(new XYZ(4, 16, 0), new XYZ(4, 8, 0)));
+        doc.Entities.Add(new CadCircle { Center = new XYZ(7, 12, 0), Radius = 1 });
+        return doc;
+    }
+
+    private static void AddOutline(CadDocument doc, params XYZ[] points)
+    {
+        for (var i = 0; i < points.Length; i++)
+            doc.Entities.Add(new CadLine(points[i], points[(i + 1) % points.Length]));
+    }
+
+    private static DimensionRadius CornerRadius(XYZ onTheArc) => new()
+    {
+        DefinitionPoint = new XYZ(15, 15, 0),
+        AngleVertex = onTheArc,
+    };
+
+    private static DrawingViews Views(CadImportResult result) =>
+        DrawingViews.Find(
+            result.Entities,
+            result.SourceDimensions.SelectMany(dimension => dimension.ModelPoints).ToList());
+
+    [Fact]
+    public void RadiusWithNoPointOnTheArc_DoesNotMakeTheSheetThePart()
+    {
+        var doc = SheetWithARoundedPlate();
+        doc.Entities.Add(CornerRadius(XYZ.Zero));
+
+        var result = ImportFile(doc);
+
+        var part = Views(result).Proposed;
+        Assert.Equal(12, part.Bounds.Length, 9);
+        Assert.Equal(8, part.Bounds.Width, 9);
+        Assert.Equal(1, result.CheckDimensions().NotVerified);
+    }
+
+    [Fact]
+    public void RadiusWithAPointOnTheArc_KeepsIt()
+    {
+        var doc = SheetWithARoundedPlate();
+        doc.Entities.Add(CornerRadius(new XYZ(16, 15, 0)));
+
+        var result = ImportFile(doc);
+
+        var radius = Assert.Single(result.SourceDimensions);
+        Assert.Equal(0, radius.Second.DistanceTo(new Vector(16, 15)), 9);
+        Assert.Equal(1, result.CheckDimensions().Verified);
     }
 
     [Fact]

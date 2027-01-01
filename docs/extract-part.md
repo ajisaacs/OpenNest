@@ -147,7 +147,9 @@ the block inserts not yet brought in, one list an insert.
 
 `ModelPoints` leaves out dimensions in a block or a layout import did not read, whose
 coordinates are their own, angles, whose points are not read, and ordinates, whose datum can
-lie far from the part.
+lie far from the part. A radius whose point on the arc is 0,0 counts by its center alone:
+SolidWorks saves one so when its leader was redrawn by hand, and 0,0 is often the corner of the
+border, which would then look dimensioned and be offered as the part.
 
 The proposal is a first guess. On a sample of customer drawings it was the part in about two of
 three; it misses when the face view is not a closed outline (a view shortened with break lines)
