@@ -52,9 +52,12 @@ from parts, so only gaps wider than that are cut.
 
 ## Import one
 
-1. Open a file above and download it (**Download raw file**).
-2. In OpenNest, open **Tools > Machine Configuration...** and click **Import...**.
-3. Pick the file, check the values, then click **Save**.
+1. In OpenNest, open **Tools > Machine Configuration...** and click **Import...**. It opens on
+   these files, which are installed with OpenNest.
+2. Pick the file, check the values, then click **Save**.
+
+If a file isn't there, your version is older than the file: open it above, download it
+(**Download raw file**) and pick it from where you saved it.
 
 Importing always adds a new machine; it never replaces one you have.
 

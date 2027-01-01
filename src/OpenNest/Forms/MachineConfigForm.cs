@@ -25,6 +25,12 @@ namespace OpenNest.Forms
 
         private static readonly string[] CutOffDirectionOptions = Enum.GetNames<CutDirection>();
 
+        /// <summary>The installed ready-made machines (the repository's <c>machines/</c>).</summary>
+        internal static readonly string MachineLibraryDirectory =
+            Path.Combine(AppContext.BaseDirectory, "Machines");
+
+        private static readonly Guid ImportDialogId = new("5f0c7a52-3b1e-4c0e-9a55-6d2f8e7b1c34");
+
         private readonly IDataProvider _provider;
         private readonly IReadOnlyList<IPostProcessor> _posts;
         private readonly HashSet<Guid> _pendingDeletes = new();
@@ -1912,15 +1918,24 @@ namespace OpenNest.Forms
             MarkDirty();
         }
 
+        /// <summary>
+        /// The Import dialog, opened on the ready-made machines when they are installed. An update
+        /// replaces that folder, so the dialog remembers its folder apart from the other file
+        /// dialogs (Export must never start there) and does not leave it as the working folder.
+        /// </summary>
+        internal static OpenFileDialog CreateImportDialog(string libraryDirectory) =>
+            new()
+            {
+                Filter = "JSON files (*.json)|*.json",
+                Title = "Import Machine Configuration",
+                InitialDirectory = Directory.Exists(libraryDirectory) ? libraryDirectory : "",
+                ClientGuid = ImportDialogId,
+                RestoreDirectory = true,
+            };
+
         private void Import_Click(object sender, EventArgs e)
         {
-            using (
-                var dialog = new OpenFileDialog
-                {
-                    Filter = "JSON files (*.json)|*.json",
-                    Title = "Import Machine Configuration",
-                }
-            )
+            using (var dialog = CreateImportDialog(MachineLibraryDirectory))
             {
                 if (dialog.ShowDialog() != DialogResult.OK)
                     return;

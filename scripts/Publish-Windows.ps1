@@ -67,6 +67,9 @@ try {
         'Help/index.html', 'Help/topics.json',
         'LICENSE', 'build-info.json'
     )
+    $machines = @(Get-ChildItem machines -Filter *.json | ForEach-Object { "Machines/$($_.Name)" })
+    if ($machines.Count -eq 0) { throw 'No machine files found in machines/.' }
+    $required += $machines
     foreach ($file in $required) {
         if (-not (Test-Path (Join-Path $package $file) -PathType Leaf)) { throw "Package missing $file" }
     }

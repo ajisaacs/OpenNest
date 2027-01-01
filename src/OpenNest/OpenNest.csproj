@@ -13,6 +13,10 @@
     <Content Include="Configurations\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- The ready-made machines Machine Configuration's Import opens on. -->
+    <Content Include="..\..\machines\*.json" Link="Machines\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenNest.Api\OpenNest.Api.csproj" />
