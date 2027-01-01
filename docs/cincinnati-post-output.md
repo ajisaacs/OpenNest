@@ -76,8 +76,9 @@ nest: an incremental part program stays incremental after posting.
 
 Within a part (and within each hole sub-program) the post writes etch features
 before cut features, keeping each group in program order (`FeatureUtils.ClassifyAndOrder`).
-It also inserts a rapid to a contour's return point when the contour opens without
-one, and drops rapids with nothing to cut. Part sub-programs add a rapid to each
+When a program opens with a cut and no rapid, the post inserts a rapid to the
+program's origin, where that cut starts (after a hole call, to the point where the
+contour closes). It drops rapids with nothing to cut. Part sub-programs add a rapid to each
 part's toolpath corner and back, and smart rapids blend rapids off the straight line.
 The post declares that it preserves the placed order to
 [pre-post verification](post-verification.md#selected-post-and-cut-order)

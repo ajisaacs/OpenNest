@@ -120,13 +120,6 @@ public sealed class CincinnatiPartSubprogramWriter
     }
 
     /// <summary>
-    /// If the program has no leading rapid, inserts a synthetic rapid at the
-    /// last motion endpoint (the contour return point). This ensures the feature
-    /// writer knows the true pierce location and preserves the first contour segment.
-    /// </summary>
-    internal static void EnsureLeadingRapid(Program pgm) => FeatureUtils.InsertLeadingRapid(pgm.Codes);
-
-    /// <summary>
     /// Scans all plates and assigns each non-cutoff part the sub-program for its posted
     /// toolpath: parts share a sub-program only when their normalized programs, lead-ins
     /// included, post identically under the same drawing name. Part programs are copied,
@@ -154,13 +147,6 @@ public sealed class CincinnatiPartSubprogramWriter
                 var bbox = pgm.BoundingBox();
                 pgm.Offset(-bbox.Location.X, -bbox.Location.Y);
 
-                // If the program has no leading rapid, the feature writer
-                // will use the first motion endpoint as the pierce point,
-                // losing the first contour segment. Insert a synthetic rapid
-                // at the contour's return point (last motion endpoint) so
-                // the full contour is preserved.
-                EnsureLeadingRapid(pgm);
-
                 var name = part.BaseDrawing.Name;
                 var holes = DisplayPerimeterTail.HasTail(part.Program);
                 var key = name + "\n" + (holes ? "HOLES\n" : "") + ProgramToCanonical(pgm);
@@ -182,18 +168,15 @@ public sealed class CincinnatiPartSubprogramWriter
     /// The absolute copy a hole sub-program is written from: suppressed moves left uncut and
     /// a leading rapid ensured. <see cref="Write"/> then puts its etch features first.
     /// </summary>
-    internal static Program PostedHole(Program hole)
-    {
-        var absolute = PostedCopy(hole);
-        EnsureLeadingRapid(absolute);
-        return absolute;
-    }
+    internal static Program PostedHole(Program hole) => PostedCopy(hole);
 
-    // An absolute copy with suppressed moves left uncut, as the post writes it.
+    // An absolute copy as the post writes it: suppressed moves left uncut, and a rapid to where
+    // the first cut starts, added while the codes are still in the program's own frame.
     private static Program PostedCopy(Program program)
     {
         var copy = FeatureUtils.ToAbsoluteCopy(program);
         var codes = FeatureUtils.RemoveSuppressed(copy.Codes);
+        FeatureUtils.InsertLeadingRapid(codes);
         copy.Codes.Clear();
         copy.Codes.AddRange(codes);
         return copy;

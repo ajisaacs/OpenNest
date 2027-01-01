@@ -379,10 +379,11 @@ public static class FeatureUtils
     /// <summary>
     /// If the first contour motion has no rapid before it, the feature writer would
     /// pierce at that motion's endpoint and lose the first segment. Inserts a synthetic
-    /// rapid at the contour's return point (the last motion endpoint) just before it.
-    /// Hole calls ahead of it are self-contained features and stay in place: a program
-    /// that opens with a hole call followed by a rapid needs no synthetic rapid, which
-    /// would otherwise post an empty pierce.
+    /// rapid to where the contour starts: the program's origin, so the codes must still be in
+    /// the program's own frame. Hole calls ahead of it are self-contained features and stay in
+    /// place, but leave the start undefined, so the contour is then taken to be closed. A closed
+    /// contour starts at its own return point. A program that opens with a hole call followed by a
+    /// rapid needs no synthetic rapid, which would otherwise post an empty pierce.
     /// </summary>
     public static void InsertLeadingRapid(List<ICode> codes)
     {
@@ -390,8 +391,26 @@ public static class FeatureUtils
         if (firstMotion < 0 || codes[firstMotion] is RapidMove)
             return;
 
-        var lastMotion = (Motion)codes.FindLast(code => code is Motion);
-        codes.Insert(firstMotion, new RapidMove(lastMotion.EndPoint));
+        var followsHoleCall = codes.FindIndex(0, firstMotion, code => code is SubProgramCall) >= 0;
+        var end = ReturnPoint(codes, firstMotion);
+        var closes = end.DistanceTo(Vector.Zero) <= ClosingGap;
+        codes.Insert(firstMotion, new RapidMove(followsHoleCall || closes ? end : Vector.Zero));
+    }
+
+    // A contour that ends this close to its start is closed. It starts where it ends, or a full
+    // circle whose end was rounded past its start would post as the sliver between the two.
+    private const double ClosingGap = 0.001;
+
+    // Where the contour that starts at the given code ends: before the next rapid or hole call.
+    private static Vector ReturnPoint(List<ICode> codes, int start)
+    {
+        var point = Vector.Zero;
+        for (var i = start; i < codes.Count && codes[i] is not (RapidMove or SubProgramCall); i++)
+        {
+            if (codes[i] is Motion motion)
+                point = motion.EndPoint;
+        }
+        return point;
     }
 
     /// <summary>

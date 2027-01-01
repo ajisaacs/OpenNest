@@ -71,7 +71,7 @@ public class CincinnatiPlacedOrderTests
     [Fact]
     public void AContourWithoutALeadingRapid_WithholdsTheDeclaration()
     {
-        // The post pierces it at its return point instead of wherever the tool already is.
+        // The post adds a rapid to the program's origin, where the contour starts.
         var program = new Program();
         program.LineTo(4, 0);
         program.LineTo(4, 4);
