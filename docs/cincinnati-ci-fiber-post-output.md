@@ -405,8 +405,8 @@ the **Head height** codes take an `L#` macro or a `.NC` program by name: `L16` i
 name needs its whole line, such as `/L "ZHSOFF"`. These four are saved as the whole line, because 0.9.0 and
 earlier may share the settings and write the saved text as it is.
 
-The material-code table maps "Mild Steel" to `MSN` and "Stainless Steel" to `SSN`, the
-codes Cincinnati's handbook uses. A nest with no material at all posts with **Default material code** (`MSN`). A nest whose material has no row is refused, and that
+The material-code table maps "Mild Steel" to `MSN`, "Mild Steel, O2" to `MS`, "Stainless Steel"
+to `SSN` and "Aluminum" to `AL`, the codes in the control's library. A nest with no material at all posts with **Default material code** (`MSN`). A nest whose material has no row is refused, and that
 includes steel under another name: the [Cincinnati CL post](cincinnati-post-output.md)'s
 cut libraries call it "Carbon Steel", which has no row here. One name per material keeps
 the gas rows below from being missed for the other name, where the plain row would
@@ -444,6 +444,7 @@ A material cut with more than one gas gets a row per gas, with the gas after a c
 | Material name | Machine code |
 |---|---|
 | Mild Steel | `MSN` |
+| Mild Steel, O2 | `MS` |
 | Mild Steel, Air | `MSA` |
 
 The gas is the nest's [cut profile](machine-cutting-defaults.md#cut-profiles)'s, else the nest's own
@@ -455,8 +456,8 @@ gives one code whatever the gas, as it did before the post read the gas. Leave t
 and a gas with no row of its own is refused. Case and the spaces around the comma do not matter;
 the gas must be spelled as in Machine Configuration (`N2`, `O2`, `Air`).
 
-The post ships no gas rows, and never builds a code from the gas: `MSA` above is the machine
-owner's reading of the third letter, which Cincinnati has not confirmed (see
+The post ships one gas row, `Mild Steel, O2`, and never builds a code from the gas: `MSA` above is
+the machine owner's reading of the third letter, which Cincinnati has not confirmed (see
 [open questions](#open-questions)).
 
 ### Sheet weight
@@ -584,7 +585,7 @@ Also unconfirmed, but not asked:
   program without it loads, is not known.
 - **Material codes:** the control's library uses `MSN` (mild steel, nitrogen), `MS` (mild steel, oxygen),
   `SSN` (stainless, nitrogen) and `AL` (aluminum, nitrogen), each followed by the thickness in
-  millimeters to one decimal. This post ships rows for `MSN` and `SSN` only (see
+  millimeters to one decimal. This post ships a row for each (see
   [assist gas](#assist-gas)); how the control picks a material from `V.E.MATERIAL` and
   `V.E.THICKNESS` is not known.
 - **Restart on a sheet of another size:** the header's `$IF` lines (see

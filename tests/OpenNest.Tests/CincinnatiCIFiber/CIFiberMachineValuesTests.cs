@@ -71,7 +71,7 @@ public class CIFiberMachineValuesTests
     [InlineData("O2")]
     public void ATableThatNamesNoGas_GivesTheSameCodeForEveryGas(string gas)
     {
-        var lines = Post(NestOf(), new PostMachineValues(gas, 0));
+        var lines = Post(NestOf(), new PostMachineValues(gas, 0), WithCodes(("Mild Steel", "MSN")));
 
         Assert.Equal("V.E.MATERIAL = \"MSN\"", Material(lines));
     }

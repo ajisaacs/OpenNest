@@ -17,8 +17,8 @@ Machine**: the copy, named like `Generic Laser (copy)`, has every setting of the
 ready to rename and change. **Save** keeps it.
 OpenNest also comes with [ready-made machines](https://github.com/ajisaacs/OpenNest/tree/master/machines)
 for some Cincinnati lasers and a Hypertherm plasma: click **Import...**, pick one and click
-**Save**. Check its values before you cut, and read the notes on that page: the Cincinnati
-CI Fiber needs material codes added to its post for aluminum and for mild steel cut with oxygen.
+**Save**. Check its values before you cut, and read the notes on that page: if you saved the
+Cincinnati CI Fiber post's settings in an earlier version, they need two material codes added.
 Each thickness can have a **Name / Gauge**, such as `16 ga`, shown beside its value in
 the list and in the **Thickness** list of [Edit Nest](nest-settings.md#nest-info), which
 gives a nest that name. In Database mode every PC shares one set of machines

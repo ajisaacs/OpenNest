@@ -35,9 +35,10 @@ times include cooling and the dwell before the cut.
   Where the library leaves the cutting kerf at 0, the file has its general kerf. Acceleration and rapid
   speed are the control's axis limits, so real times will be somewhat longer. Leads are straight, like
   those in the vendor's own programs.
-- **CI Fiber material codes:** before you post mild steel cut with oxygen, add a row `Mild Steel, O2`
-  with code `MS` to the post's material codes. Without it the program names the nitrogen library. For
-  aluminum, add `Aluminum` with code `AL`; the post refuses it until then.
+- **CI Fiber material codes:** the post comes with a code for each material here. If its settings were
+  saved in version 0.9.0 or earlier, they keep their own list: add `Mild Steel, O2` with code `MS`, or
+  mild steel cut with oxygen names the nitrogen library, and `Aluminum` with code `AL`, or the post
+  refuses it.
 - **HPR260XD:** kerf, feeds and pierce times come from the Hypertherm Phoenix post for the amperage
   each nest is cut with, so pick the amperage in the status bar; the values here are the post's
   defaults. Part and edge spacing follow Hypertherm's separations. Enter your table's rapid speed

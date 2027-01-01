@@ -30,7 +30,9 @@
   "HeadRaiseCode": "",
   "MaterialCodes": {
     "Mild Steel": "MSN",
-    "Stainless Steel": "SSN"
+    "Mild Steel, O2": "MS",
+    "Stainless Steel": "SSN",
+    "Aluminum": "AL"
   },
   "DefaultMaterialCode": "MSN"
 }

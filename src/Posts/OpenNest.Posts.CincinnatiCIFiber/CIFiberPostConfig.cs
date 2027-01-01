@@ -441,7 +441,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private Dictionary<string, string> _materialCodes = new(StringComparer.OrdinalIgnoreCase)
         {
             ["Mild Steel"] = "MSN",
+            ["Mild Steel, O2"] = "MS",
             ["Stainless Steel"] = "SSN",
+            ["Aluminum"] = "AL",
         };
 
         private static Dictionary<string, string> IgnoreCase(Dictionary<string, string> map)

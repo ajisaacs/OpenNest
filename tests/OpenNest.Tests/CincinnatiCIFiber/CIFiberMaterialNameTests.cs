@@ -69,6 +69,24 @@ public class CIFiberMaterialNameTests
         Assert.Equal("SSN", For(source).ResolveMaterialCode("Stainless Steel"));
     }
 
+    [Theory]
+    [MemberData(nameof(Configs))]
+    public void MildSteel_CutWithOxygen_MapsToMS(string source)
+    {
+        var config = For(source);
+
+        Assert.Equal("MS", config.ResolveMaterialCode("Mild Steel", "O2"));
+        Assert.Equal("MSN", config.ResolveMaterialCode("Mild Steel", "N2"));
+        Assert.Equal("MSN", config.ResolveMaterialCode("Mild Steel"));
+    }
+
+    [Theory]
+    [MemberData(nameof(Configs))]
+    public void Aluminum_MapsToAL(string source)
+    {
+        Assert.Equal("AL", For(source).ResolveMaterialCode("Aluminum", "N2"));
+    }
+
     [Fact]
     public void ShippedJson_MatchesTheBuiltInDefaults()
     {
