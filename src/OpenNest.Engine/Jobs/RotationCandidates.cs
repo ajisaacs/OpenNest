@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenNest.Geometry;
+using OpenNest.Math;
 
 namespace OpenNest.Engine.Jobs;
 
@@ -79,21 +80,92 @@ public static class RotationCandidates
         var candidates = new List<double>();
         foreach (var angle in angles)
             RotationPolicy.Automatic.AddAngle(candidates, angle);
-        var result = new List<double>();
-        var outlines = new List<List<Vector>>();
-        foreach (var angle in candidates)
+        return FirstTurns(candidates, TurnsOf(perimeter, candidates, tolerance));
+    }
+
+    /// <summary>
+    /// How <paramref name="perimeter"/> repeats among <paramref name="angles"/>, one turn per
+    /// angle. Only turning counts: a part with one line of symmetry looks different at every
+    /// angle. No turn repeats another when the perimeter is null or cannot be read.
+    /// </summary>
+    internal static OutlineTurn[] OutlineTurns(Shape? perimeter, IReadOnlyList<double> angles) =>
+        perimeter != null && IsUsable(perimeter)
+            ? TurnsOf(perimeter, angles, Tolerance.Epsilon)
+            : angles.Select((_, index) => new OutlineTurn(index, Vector.Zero)).ToArray();
+
+    /// <summary>Whether two perimeters are usable and the same curve in the same place.</summary>
+    internal static bool SamePlace(Shape first, Shape second, double tolerance) =>
+        IsUsable(first) && IsUsable(second) && Matches(
+            first.ToPolygonWithTolerance(tolerance / 4).Vertices,
+            second.ToPolygonWithTolerance(tolerance / 4).Vertices, tolerance);
+
+    private static List<double> FirstTurns(IReadOnlyList<double> angles, OutlineTurn[] turns) =>
+        angles.Where((_, index) => turns[index].First == index).ToList();
+
+    private static OutlineTurn[] TurnsOf(
+        Shape perimeter, IReadOnlyList<double> angles, double tolerance)
+    {
+        PolygonAreaMoments.TryCompute(
+            perimeter.ToPolygonWithTolerance(tolerance / 4).Vertices, out var moments);
+        // An outline off by the tolerance can move a thin part's centroid far more than that.
+        var length = perimeter.Length;
+        var centroidTolerance = tolerance * (2 + length * length / perimeter.Area());
+        var turned = angles
+            .Select(angle => new TurnedOutline(
+                perimeter, moments.Centroid, centroidTolerance, angle))
+            .ToArray();
+        var turns = new OutlineTurn[turned.Length];
+        for (var index = 0; index < turned.Length; index++)
         {
-            var rotated = (Shape)perimeter.Clone();
-            rotated.Rotate(angle);
-            var points = rotated.ToPolygonWithTolerance(tolerance / 4).Vertices;
-            var corner = new Vector(points.Min(p => p.X), points.Min(p => p.Y));
-            var outline = points.Select(p => p - corner).ToList();
-            if (outlines.Any(previous => Matches(previous, outline, tolerance)))
-                continue;
-            outlines.Add(outline);
-            result.Add(angle);
+            var first = 0;
+            while (first < index && (turns[first].First != first
+                || !turned[first].Matches(turned[index], tolerance)))
+                first++;
+            turns[index] = new OutlineTurn(first, turned[index].Corner);
         }
-        return result;
+        return turns;
+    }
+
+    /// <summary>One angle's outline: the index of the first angle giving the same outline (its
+    /// own when none before it does) and its minimum X/Y corner, turned about the origin.</summary>
+    internal readonly record struct OutlineTurn(int First, Vector Corner);
+
+    /// <summary>The perimeter at one angle, flattened only once its box and its centroid's place
+    /// in the box match another angle's: most parts never repeat, and those cost no more.</summary>
+    private sealed class TurnedOutline
+    {
+        private readonly Shape shape;
+        private readonly Box box;
+        private readonly Vector centroid;
+        private readonly double centroidTolerance;
+        private List<Vector>? corners;
+
+        public TurnedOutline(
+            Shape perimeter, Vector centroid, double centroidTolerance, double angle)
+        {
+            this.centroidTolerance = centroidTolerance;
+            shape = (Shape)perimeter.Clone();
+            shape.Rotate(angle);
+            box = shape.BoundingBox;
+            this.centroid = centroid.Rotate(angle) - Corner;
+        }
+
+        public Vector Corner => new(box.Left, box.Bottom);
+
+        public bool Matches(TurnedOutline other, double tolerance) =>
+            System.Math.Abs(box.Length - other.box.Length) <= 2 * tolerance
+            && System.Math.Abs(box.Width - other.box.Width) <= 2 * tolerance
+            && centroid.DistanceTo(other.centroid) <= centroidTolerance
+            && RotationCandidates.Matches(Corners(tolerance), other.Corners(tolerance), tolerance);
+
+        private List<Vector> Corners(double tolerance)
+        {
+            if (corners != null)
+                return corners;
+            var points = shape.ToPolygonWithTolerance(tolerance / 4).Vertices;
+            var corner = new Vector(points.Min(p => p.X), points.Min(p => p.Y));
+            return corners = points.Select(p => p - corner).ToList();
+        }
     }
 
     private static bool IsUsable(Shape perimeter)

@@ -34,6 +34,29 @@ namespace OpenNest.Engine.BestFit
             get { return System.Math.Min(BoundingWidth, BoundingHeight); }
         }
 
+        /// <summary>
+        /// The same pair with part 2 turned to <paramref name="part2Rotation"/>, which gives the
+        /// outline this pair's turn gives. <paramref name="shift"/> is how far the outline at
+        /// this pair's turn lies from the outline at the new one, both turned about the drawing's
+        /// origin.
+        /// </summary>
+        internal BestFitResult AtRepeatedTurn(double part2Rotation, int strategyIndex, Vector shift)
+        {
+            var copy = (BestFitResult)MemberwiseClone();
+            copy.Candidate = new PairCandidate
+            {
+                Drawing = Candidate.Drawing,
+                Part1Rotation = Candidate.Part1Rotation,
+                Part2Rotation = part2Rotation,
+                Part2Offset = Candidate.Part2Offset + shift,
+                StrategyIndex = strategyIndex,
+                TestNumber = Candidate.TestNumber,
+                Spacing = Candidate.Spacing,
+                FromContactLoop = Candidate.FromContactLoop,
+            };
+            return copy;
+        }
+
         public List<Part> BuildParts(Drawing drawing)
         {
             var part1 = Part.CreateAtOrigin(drawing);

@@ -261,14 +261,15 @@ namespace OpenNest.Engine.BestFit
 
         private static Drawing CreatePerimeterDrawing(Drawing source)
         {
-            var entities = ConvertProgram
-                .ToGeometry(source.Program)
-                .WithMarkClearance()
-                .ToList();
-            var profile = new ShapeProfile(entities);
-            var program = ConvertGeometry.ToProgram(profile.Perimeter);
+            var program = ConvertGeometry.ToProgram(PerimeterOf(source));
             return new Drawing(source.Name, program);
         }
+
+        /// <summary>The outline pairs of <paramref name="drawing"/> are evaluated with.</summary>
+        internal static Shape PerimeterOf(Drawing drawing) =>
+            new ShapeProfile(
+                ConvertProgram.ToGeometry(drawing.Program).WithMarkClearance().ToList()
+            ).Perimeter;
 
         /// <summary>
         /// The perimeter drawing's geometry for one evaluation run: the first part, and the

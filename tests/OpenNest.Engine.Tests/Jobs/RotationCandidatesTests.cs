@@ -172,6 +172,17 @@ public class RotationCandidatesTests
         Assert.False(RotationCandidates.Matches(nicked, square, 1e-3));
     }
 
+    /// <summary>A rounding error at the end of a long bar moves its centroid much further than
+    /// it moves its outline.</summary>
+    [Fact]
+    public void RoundedLongBarStillRepeatsAfterAHalfTurn()
+    {
+        var bar = new List<Vector> { new(0, 0), new(60, 0), new(60, 1.000004), new(0, 1) };
+
+        Assert.Single(RotationCandidates.DistinctOutlines(
+            Polygon(bar.ToArray()), new[] { 0, System.Math.PI }));
+    }
+
     [Fact]
     public void OutlineToleranceControlsNearSymmetry()
     {

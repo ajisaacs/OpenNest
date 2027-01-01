@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using OpenNest.Converters;
 using OpenNest.Engine.BestFit.Tiling;
+using OpenNest.Engine.Jobs;
 using OpenNest.Geometry;
 using OpenNest.Math;
 
@@ -83,7 +84,9 @@ namespace OpenNest.Engine.BestFit
         private List<BestFitResult> Evaluate(Drawing drawing, double spacing, double stepSize)
         {
             PerfCounters.CountFindBestFits();
-            var strategies = BuildStrategies(drawing);
+            var angles = GetRotationAngles(drawing);
+            var turns = RotationCandidates.OutlineTurns(OutlineAlone(drawing), angles);
+            var strategies = BuildStrategies(angles);
 
             // Slots in strategy (angle) order, so candidates keep generation order however the
             // workers finish: the stable area sort then breaks ties the same way on every run.
@@ -94,7 +97,9 @@ namespace OpenNest.Engine.BestFit
                 strategies.Count,
                 i =>
                 {
-                    candidateLists[i] = strategies[i].GenerateCandidates(drawing, spacing, stepSize);
+                    candidateLists[i] = turns[i].First == i
+                        ? strategies[i].GenerateCandidates(drawing, spacing, stepSize)
+                        : new List<PairCandidate>();
                 }
             );
 
@@ -104,7 +109,67 @@ namespace OpenNest.Engine.BestFit
                 $"[BestFitFinder] {strategies.Count} strategies, {allCandidates.Count} candidates"
             );
 
-            return WithoutRedundantContactLoop(_evaluator.EvaluateAll(allCandidates));
+            var results = WithRepeatedTurns(
+                _evaluator.EvaluateAll(allCandidates), angles, strategies, turns);
+            return WithoutRedundantContactLoop(results);
+        }
+
+        /// <summary>
+        /// The outline the search slides, or null when the pair check sees more than it, such as
+        /// a lead-in or a rapid beside the part: two turns can then differ though their outlines
+        /// do not.
+        /// </summary>
+        private static Shape OutlineAlone(Drawing drawing)
+        {
+            var material = PartGeometry.MaterialEntities(drawing.Program);
+            if (material.Count == 0)
+                return null;
+
+            var outline = new ShapeProfile(material).Perimeter;
+            var evaluated = PairEvaluator.PerimeterOf(drawing);
+            if (outline == null || evaluated == null
+                || !RotationCandidates.SamePlace(outline, evaluated, Tolerance.Epsilon))
+                return null;
+
+            var moves = drawing.Program.BoundingBox();
+            var box = outline.BoundingBox;
+            return moves.Left >= box.Left - Tolerance.Epsilon
+                && moves.Bottom >= box.Bottom - Tolerance.Epsilon
+                && moves.Right <= box.Right + Tolerance.Epsilon
+                && moves.Top <= box.Top + Tolerance.Epsilon
+                    ? outline
+                    : null;
+        }
+
+        /// <summary>
+        /// Adds the pairs of every angle that repeats an earlier angle's outline, copied from
+        /// that angle's: a symmetric part finds the same pairs at both, so they are searched
+        /// once. They stay in the list because callers need them: a part limited to some
+        /// rotations may only be allowed the repeated one.
+        /// </summary>
+        private static List<BestFitResult> WithRepeatedTurns(
+            List<BestFitResult> results,
+            List<double> angles,
+            List<IBestFitStrategy> strategies,
+            RotationCandidates.OutlineTurn[] turns
+        )
+        {
+            var byStrategy = results.ToLookup(result => result.Candidate.StrategyIndex);
+            var all = new List<BestFitResult>(results.Count);
+
+            for (var i = 0; i < strategies.Count; i++)
+            {
+                var first = turns[i].First;
+                var index = strategies[i].StrategyIndex;
+                var shift = turns[first].Corner - turns[i].Corner;
+                var found = byStrategy[strategies[first].StrategyIndex];
+
+                all.AddRange(first == i
+                    ? found
+                    : found.Select(result => result.AtRepeatedTurn(angles[i], index, shift)));
+            }
+
+            return all;
         }
 
         /// <summary>
@@ -164,9 +229,8 @@ namespace OpenNest.Engine.BestFit
                 .ToList();
         }
 
-        private List<IBestFitStrategy> BuildStrategies(Drawing drawing)
+        private List<IBestFitStrategy> BuildStrategies(List<double> angles)
         {
-            var angles = GetRotationAngles(drawing);
             var strategies = new List<IBestFitStrategy>();
             var index = 1;
 
