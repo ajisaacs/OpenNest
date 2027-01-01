@@ -687,7 +687,12 @@ namespace OpenNest.Geometry
                 if (lastOffsetLine.EndPoint.DistanceTo(offsetLine.StartPoint) > OpenNest.Math.Tolerance.Epsilon)
                     offsetShape.Entities.Add(new Line(lastOffsetLine.EndPoint, offsetLine.StartPoint));
             }
-            else
+            // Lines that run straight on but for the last digits already meet, and an arc between
+            // the same two points would be a full circle.
+            else if (
+                lastOffsetLine.EndPoint.DistanceTo(offsetLine.StartPoint)
+                > OpenNest.Math.Tolerance.Epsilon
+            )
             {
                 var arc = new Arc(
                     line.StartPoint,

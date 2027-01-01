@@ -124,6 +124,33 @@ public class ShapeOffsetTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SidesDrawnInPieces_AddNothingWhereTheyRunStraightOn(bool outward)
+    {
+        // A 6 x 4 rectangle entered mid-side, its long sides in uneven pieces. Turned, the
+        // pieces bend by rounding alone, one way or the other.
+        var corners = new[]
+        {
+            new Vector(2.1, 4), new Vector(0, 4), new Vector(0, 0), new Vector(1.3, 0),
+            new Vector(3.7, 0), new Vector(6, 0), new Vector(6, 4), new Vector(4.9, 4),
+        };
+        for (var degrees = 0; degrees < 360; degrees++)
+        {
+            var turned = corners.Select(c => c.Rotate(Angle.ToRadians(degrees))).ToArray();
+            var shape = new Shape();
+            for (var i = 0; i < turned.Length; i++)
+                shape.Entities.Add(new Line(turned[i], turned[(i + 1) % turned.Length]));
+
+            var offset = outward ? shape.OffsetOutward(0.125) : shape.OffsetInward(0.125);
+
+            // Eight pieces, and a round join at each corner outward.
+            Assert.Equal(outward ? 12 : 8, offset.Entities.Count);
+            Assert.True(SlideContactGeometry.Prepare(offset.Entities).IsResolved);
+        }
+    }
+
     private static Vector ArcPoint(Arc arc, double t)
     {
         var sweep = arc.SweepAngle();

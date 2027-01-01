@@ -112,8 +112,6 @@ namespace OpenNest
             var perimeter = profile.Perimeter.OffsetOutward(spacing);
             if (perimeter != null)
             {
-                if (forPush)
-                    RemoveJointCircles(perimeter.Entities);
                 foreach (var entity in perimeter.Entities)
                     entity.Offset(part.Location);
                 entities.AddRange(perimeter.Entities);
@@ -124,8 +122,6 @@ namespace OpenNest
                 var inset = cutout.OffsetInward(spacing);
                 if (inset == null)
                     continue;
-                if (forPush)
-                    RemoveJointCircles(inset.Entities);
                 // Beside an open outside this may be the rest of it, with its material inward.
                 if (forPush && !profile.Perimeter.IsClosed()
                     && cutout.OffsetOutward(spacing) is { } outset)
@@ -193,25 +189,6 @@ namespace OpenNest
             return spacing > 0
                 ? OffsetEntities(part, profile, spacing, true)
                 : EntitiesAtLocation(part, profile);
-        }
-
-        /// <summary>
-        /// Drops the full circles the offset leaves at a joint where one line runs straight on
-        /// into the next, bent only by rounding: a side cut from its middle, or in pieces. The
-        /// outline closes without one, and with it the slide kernel reads the whole part as
-        /// open and blocks every contact.
-        /// </summary>
-        private static void RemoveJointCircles(List<Entity> outline)
-        {
-            for (var i = outline.Count - 1; i >= 0 && outline.Count > 2; i--)
-            {
-                if (outline[i] is Arc arc
-                    && arc.StartPoint().DistanceTo(arc.EndPoint()) <= Tolerance.Epsilon
-                    && outline[(i + outline.Count - 1) % outline.Count] is Line before
-                    && outline[(i + 1) % outline.Count] is Line after
-                    && before.EndPoint.DistanceTo(after.StartPoint) <= Tolerance.Epsilon)
-                    outline.RemoveAt(i);
-            }
         }
 
         private static ShapeProfile PushProfile(Part part) =>

@@ -151,7 +151,7 @@ public class CompactorGrazingPushTests
     [Fact]
     public void SidesCutInPieces_LetTheOtherPartSlide()
     {
-        // The spacing offset can turn such a joint into a full circle.
+        // The spacing offset must not add a round join there: it would be a full circle.
         for (var step = -8; step <= 8; step++)
         {
             var bend = step * 4e-15;
