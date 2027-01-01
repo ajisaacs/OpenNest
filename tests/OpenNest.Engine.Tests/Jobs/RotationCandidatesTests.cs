@@ -122,6 +122,56 @@ public class RotationCandidatesTests
             RotationPolicy.Automatic.EnumerateAngles()).Count);
     }
 
+    /// <summary>A half turn lays every corner of the channel on one of its own edges.</summary>
+    [Fact]
+    public void ChannelDoesNotRepeatAfterAHalfTurn()
+    {
+        var channel = Polygon(new Vector(0, 0), new Vector(10, 0), new Vector(10, 3),
+            new Vector(8.7, 3), new Vector(8.7, 1), new Vector(1.3, 1), new Vector(1.3, 3),
+            new Vector(0, 3));
+
+        Assert.Equal(4, RotationCandidates.DistinctOutlines(channel,
+            RotationPolicy.Automatic.EnumerateAngles()).Count);
+    }
+
+    /// <summary>Random outlines repeated around a center, each edge split where it likes: the
+    /// repeat is found, and is gone once one corner moves.</summary>
+    [Fact]
+    public void RandomOutlinesRepeatOnlyAtTheirOwnTurn()
+    {
+        var random = new Random(41);
+        for (var run = 0; run < 200; run++)
+        {
+            var repeats = random.Next(2, 9);
+            var sector = Enumerable.Range(0, random.Next(2, 6))
+                .Select(_ => 2 + 6 * random.NextDouble()).ToArray();
+            var corners = Enumerable.Range(0, repeats * sector.Length)
+                .Select(index => new Vector(sector[index % sector.Length], 0)
+                    .Rotate(index * 2 * System.Math.PI / (repeats * sector.Length)))
+                .ToList();
+            var turn = 2 * System.Math.PI / repeats;
+            var split = random.Next(1, corners.Count);
+            corners.Insert(split, (corners[split - 1] + corners[split]) * 0.5);
+
+            Assert.Single(DistinctOf(corners, turn));
+
+            corners[0] *= 1.001;
+            Assert.Equal(2, DistinctOf(corners, turn).Count);
+        }
+    }
+
+    /// <summary>The nick is the only corner the square lacks, so only walking the nicked outline
+    /// finds it.</summary>
+    [Fact]
+    public void NickInOneOutlineIsSeenFromEitherSide()
+    {
+        var square = new List<Vector> { new(0, 0), new(4, 0), new(4, 4), new(0, 4) };
+        var nicked = new List<Vector> { new(0, 0), new(2, 0.01), new(4, 0), new(4, 4), new(0, 4) };
+
+        Assert.False(RotationCandidates.Matches(square, nicked, 1e-3));
+        Assert.False(RotationCandidates.Matches(nicked, square, 1e-3));
+    }
+
     [Fact]
     public void OutlineToleranceControlsNearSymmetry()
     {
@@ -152,6 +202,9 @@ public class RotationCandidatesTests
         Assert.Throws<ArgumentNullException>(() => RotationCandidates.ForShape(RotationPolicy.Automatic, null!));
         Assert.Throws<ArgumentException>(() => RotationCandidates.DistinctOutlines(new Shape(), new[] { 0.0 }));
     }
+
+    private static IReadOnlyList<double> DistinctOf(List<Vector> corners, double turn) =>
+        RotationCandidates.DistinctOutlines(Polygon(corners.ToArray()), new[] { 0, turn });
 
     private static Shape Rectangle() => Polygon(new Vector(0, 0), new Vector(4, 0),
         new Vector(4, 2), new Vector(0, 2));

@@ -59,8 +59,8 @@ public static class RotationCandidates
     /// [0, 2π), deduplicated with a circular tolerance of 1e-7 radians and kept in input order.
     /// Non-finite angles are omitted. No new orientations are introduced; callers requiring
     /// a policy should supply its legal candidates. The perimeter is cloned before rotation.
-    /// Outlines are flattened with chord tolerance tolerance/4 and match when every vertex
-    /// is within tolerance of the other outline's segments in both directions.
+    /// Outlines are flattened with chord tolerance tolerance/4 and match when walking both
+    /// from the same point stays within tolerance all the way round.
     /// This compares only the perimeter, not cutouts or marks.
     /// </summary>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
@@ -119,39 +119,81 @@ public static class RotationCandidates
 
     private static bool IsFinite(Vector point) => double.IsFinite(point.X) && double.IsFinite(point.Y);
 
+    /// <summary>
+    /// Whether two closed outlines wound the same way are the same curve: starting where
+    /// <paramref name="first"/> starts, walking both the same share of the way round stays within
+    /// <paramref name="tolerance"/> at every corner of either. Corners lying on the other's edges
+    /// are not enough, as all of a channel's do after a half turn.
+    /// </summary>
     internal static bool Matches(List<Vector> first, List<Vector> second, double tolerance)
     {
         if (System.Math.Abs(first.Max(p => p.X) - second.Max(p => p.X)) > tolerance
             || System.Math.Abs(first.Max(p => p.Y) - second.Max(p => p.Y)) > tolerance)
             return false;
-        if (first.Count == second.Count
-            && first.Zip(second).All(pair => pair.First.DistanceTo(pair.Second) <= tolerance))
-            return true;
-        return NearSegments(first, second, tolerance) && NearSegments(second, first, tolerance);
+
+        var walked = new ClosedPath(first);
+        var other = new ClosedPath(second);
+        return other.SharesNear(first[0], tolerance)
+            .Any(start => walked.Follows(other, start, tolerance)
+                && other.Follows(walked, -start, tolerance));
     }
 
-    private static bool NearSegments(List<Vector> points, List<Vector> outline, double tolerance)
+    /// <summary>A closed outline by the share of its length walked from its first corner.</summary>
+    private sealed class ClosedPath
     {
-        foreach (var point in points)
+        private readonly List<Vector> corners;
+
+        /// <summary>Share walked at each corner, then 1 back at the first.</summary>
+        private readonly double[] shares;
+
+        public ClosedPath(List<Vector> corners)
         {
-            var near = false;
-            for (var index = 0; index < outline.Count; index++)
-            {
-                var start = outline[index];
-                var edge = outline[(index + 1) % outline.Count] - start;
-                var lengthSquared = edge.X * edge.X + edge.Y * edge.Y;
-                var delta = point - start;
-                var fraction = lengthSquared == 0 ? 0
-                    : System.Math.Clamp((delta.X * edge.X + delta.Y * edge.Y) / lengthSquared, 0, 1);
-                if (point.DistanceTo(start + edge * fraction) <= tolerance)
-                {
-                    near = true;
-                    break;
-                }
-            }
-            if (!near)
-                return false;
+            this.corners = corners;
+            shares = new double[corners.Count + 1];
+            for (var index = 0; index < corners.Count; index++)
+                shares[index + 1] = shares[index] + corners[index].DistanceTo(Corner(index + 1));
+            var length = shares[^1];
+            for (var index = 0; index < shares.Length; index++)
+                shares[index] /= length;
         }
-        return true;
+
+        /// <summary>Whether every corner is where <paramref name="other"/> is after the same walk
+        /// begun at its share <paramref name="start"/>.</summary>
+        public bool Follows(ClosedPath other, double start, double tolerance)
+        {
+            for (var index = 0; index < corners.Count; index++)
+                if (corners[index].DistanceTo(other.PointAt(start + shares[index])) > tolerance)
+                    return false;
+            return true;
+        }
+
+        /// <summary>The shares at which the outline passes <paramref name="point"/>.</summary>
+        public IEnumerable<double> SharesNear(Vector point, double tolerance)
+        {
+            for (var index = 0; index < corners.Count; index++)
+            {
+                var edge = Corner(index + 1) - corners[index];
+                var lengthSquared = edge.X * edge.X + edge.Y * edge.Y;
+                if (lengthSquared == 0)
+                    continue;
+                var delta = point - corners[index];
+                var fraction = System.Math.Clamp(
+                    (delta.X * edge.X + delta.Y * edge.Y) / lengthSquared, 0, 1);
+                if (point.DistanceTo(corners[index] + edge * fraction) <= tolerance)
+                    yield return shares[index] + fraction * (shares[index + 1] - shares[index]);
+            }
+        }
+
+        private Vector PointAt(double share)
+        {
+            share -= System.Math.Floor(share);
+            var found = Array.BinarySearch(shares, share);
+            var index = System.Math.Min(found >= 0 ? found : ~found - 1, corners.Count - 1);
+            var span = shares[index + 1] - shares[index];
+            var fraction = span == 0 ? 0 : (share - shares[index]) / span;
+            return corners[index] + (Corner(index + 1) - corners[index]) * fraction;
+        }
+
+        private Vector Corner(int index) => corners[index % corners.Count];
     }
 }
