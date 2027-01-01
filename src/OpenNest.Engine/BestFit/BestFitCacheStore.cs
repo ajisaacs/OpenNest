@@ -67,6 +67,11 @@ namespace OpenNest.Engine.BestFit
 
         public void Import(Drawing drawing, IReadOnlyList<SavedPairSet> sets)
         {
+            // Turning such a drawing used to bend its first cut, and pairs saved then can overlap.
+            // Nothing in the file tells them from sound ones, so they are computed again instead.
+            if (CanonicalFrame.GetsALeadingRapid(drawing))
+                return;
+
             // Saved pairs are in the canonical frame, so their candidates hold a canonical copy,
             // as computed ones do; the source drawing would rebuild a different pair.
             Drawing canonical = null;

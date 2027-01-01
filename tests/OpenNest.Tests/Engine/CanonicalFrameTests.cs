@@ -1,4 +1,5 @@
 using OpenNest.CNC;
+using OpenNest.Converters;
 using OpenNest.Engine;
 using OpenNest.Geometry;
 using OpenNest.Math;
@@ -111,5 +112,91 @@ public class CanonicalFrameTests
         Assert.Equal(expected.Bottom, rebound[0].BoundingBox.Bottom, precision: 6);
         Assert.Equal(expected.Right, rebound[0].BoundingBox.Right, precision: 6);
         Assert.Equal(expected.Top, rebound[0].BoundingBox.Top, precision: 6);
+    }
+
+    /// <summary>A 10 x 6 L whose cut starts at the origin with no rapid, as converted nests
+    /// have it, set upright so the canonical frame turns it a quarter.</summary>
+    private static Drawing UprightLWithoutARapid(Mode mode)
+    {
+        var pgm = new OpenNest.CNC.Program();
+        var corners = new Vector[]
+        {
+            new(0, 10), new(-2, 10), new(-2, 2), new(-6, 2), new(-6, 0), new(0, 0),
+        };
+        foreach (var corner in corners)
+            pgm.LineTo(corner);
+        pgm.Mode = mode;
+        return new Drawing("L", pgm);
+    }
+
+    [Theory]
+    [InlineData(Mode.Absolute)]
+    [InlineData(Mode.Incremental)]
+    public void AsCanonicalCopy_KeepsTheShapeOfAProgramWithoutALeadingRapid(Mode mode)
+    {
+        var original = UprightLWithoutARapid(mode);
+        original.Source.Angle = Angle.HalfPI;
+
+        var canonical = CanonicalFrame.AsCanonicalCopy(original);
+
+        Assert.Equal(original.Area, canonical.Area, precision: 6);
+        var box = canonical.Program.BoundingBox();
+        Assert.Equal(10.0, box.Length, precision: 6);
+        Assert.Equal(6.0, box.Width, precision: 6);
+        Assert.Equal(6, original.Program.Codes.Count);
+    }
+
+    [Fact]
+    public void AsCanonicalCopy_KeepsTheShapeOfAProgramThatStartsWithAnArc()
+    {
+        var pgm = new OpenNest.CNC.Program();
+        pgm.ArcTo(new Vector(-2, 2), new Vector(-2, 0), RotationType.CCW);
+        foreach (var corner in new Vector[] { new(-9, 2), new(-9, 0), new(0, 0) })
+            pgm.LineTo(corner);
+        var original = new Drawing("rounded", pgm);
+        original.Source.Angle = Angle.HalfPI;
+
+        Assert.Equal(original.Area, CanonicalFrame.AsCanonicalCopy(original).Area, precision: 6);
+    }
+
+    /// <summary>A mark from the origin, off the part, is not turned out of place: the part lands
+    /// where its canonical copy was put.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1.5 * System.Math.PI)]
+    [InlineData(5.0)]
+    public void RebindToOriginal_KeepsThePlaceOfAPartWhoseMarkStartsAtTheOrigin(double turn)
+    {
+        var pgm = new OpenNest.CNC.Program();
+        pgm.Codes.Add(new LinearMove(0, 1) { Layer = LayerType.Scribe });
+        pgm.MoveTo(3, 3);
+        var corners = new Vector[]
+        {
+            new(5, 3), new(5, 11), new(9, 11), new(9, 13), new(3, 13), new(3, 3),
+        };
+        foreach (var corner in corners)
+            pgm.LineTo(corner);
+        var original = new Drawing("marked", pgm);
+        original.Source.Angle = Angle.HalfPI;
+        var placed = Part.CreateAtOrigin(CanonicalFrame.AsCanonicalCopy(original), turn);
+        placed.Offset(20, 30);
+        var expected = CutBox(placed);
+
+        var rebound = CanonicalFrame.RebindToOriginal(new List<Part> { placed }, original);
+
+        var actual = CutBox(rebound[0]);
+        Assert.Equal(expected.Left, actual.Left, precision: 6);
+        Assert.Equal(expected.Bottom, actual.Bottom, precision: 6);
+        Assert.Equal(expected.Right, actual.Right, precision: 6);
+        Assert.Equal(expected.Top, actual.Top, precision: 6);
+    }
+
+    private static Box CutBox(Part part)
+    {
+        var box = ConvertProgram.ToGeometry(part.Program)
+            .Where(entity => entity.Layer == SpecialLayers.Cut)
+            .Select(entity => entity.BoundingBox).ToList().GetBoundingBox();
+        box.Offset(part.Location);
+        return box;
     }
 }

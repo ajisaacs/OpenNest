@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using OpenNest.CNC;
 using OpenNest.Geometry;
@@ -43,6 +44,9 @@ namespace OpenNest.Engine
             var pgm =
                 (drawing.Program.Clone() as OpenNest.CNC.Program) ?? new OpenNest.CNC.Program();
 
+            // The turn moves every code but not the origin the first cut starts from.
+            if (GetsALeadingRapid(drawing))
+                pgm.Codes.Insert(0, new RapidMove(0, 0));
             if (!Tolerance.IsEqualTo(angle, 0))
                 pgm.Rotate(angle, pgm.BoundingBox().Center);
 
@@ -67,6 +71,16 @@ namespace OpenNest.Engine
         }
 
         /// <summary>
+        /// True when the drawing's canonical copy is turned and its program's first move cuts, so
+        /// it starts at the origin with no rapid to say so. Nests converted from other software
+        /// have such programs; imported drawings start with a rapid.
+        /// </summary>
+        internal static bool GetsALeadingRapid(Drawing drawing) =>
+            !Tolerance.IsEqualTo(drawing.Source?.Angle ?? 0.0, 0)
+            && drawing.Program?.Codes.FirstOrDefault(code => code is Motion or SubProgramCall)
+                is LinearMove or ArcMove;
+
+        /// <summary>
         /// Rebinds canonical-frame placed parts to the original drawing while preserving each
         /// part's world footprint.
         ///
@@ -83,6 +97,8 @@ namespace OpenNest.Engine
                 return canonicalParts;
 
             var baseRotation = original.Program.Rotation;
+            // The rapid the canonical copy was given puts the origin in its box.
+            var boxHoldsOrigin = GetsALeadingRapid(original);
             for (var i = 0; i < canonicalParts.Count; i++)
             {
                 var canonical = canonicalParts[i];
@@ -90,7 +106,12 @@ namespace OpenNest.Engine
                     original,
                     Angle.NormalizeRad(canonical.Rotation - baseRotation)
                 );
-                rebound.Offset(canonical.BoundingBox.Location - rebound.BoundingBox.Location);
+                var corner = rebound.BoundingBox.Location;
+                if (boxHoldsOrigin)
+                    corner = new Vector(
+                        System.Math.Min(corner.X, rebound.Location.X),
+                        System.Math.Min(corner.Y, rebound.Location.Y));
+                rebound.Offset(canonical.BoundingBox.Location - corner);
                 rebound.UpdateBounds();
                 canonicalParts[i] = rebound;
             }

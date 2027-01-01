@@ -397,7 +397,9 @@ was saved, and `BestFitCacheStore` drops a set on load unless it matches the
 recomputed angle (within 1e-9 radians, modulo a full turn), since pairs replayed
 in a turned frame can overlap. Sets from files saved before the field existed
 have no angle and are dropped the same way; their pairs are recomputed when
-next needed.
+next needed. Sets are also dropped for a drawing with a canonical angle whose
+program starts cutting at the origin with no rapid: older versions bent the
+first cut of such a part when turning it, so its saved pairs can overlap.
 
 The entries are only a cache: readers may ignore them and writers may omit
 them, at the cost of recomputing pairs. Writers save only sets whose

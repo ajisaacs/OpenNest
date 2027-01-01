@@ -176,6 +176,36 @@ public class BestFitCacheStoreTests
         Assert.Empty(BestFitCache.GetAllForDrawing(drawing));
     }
 
+    /// <summary>Such drawings were once paired with their first cut bent, and the file does not
+    /// say which pairs those are.</summary>
+    [Fact]
+    public void Import_TurnedDrawingWithoutALeadingRapid_IsDropped() =>
+        Assert.Empty(ReloadedWithoutALeadingRapid(0.5));
+
+    /// <summary>A drawing that is not turned was never bent.</summary>
+    [Fact]
+    public void Import_UnturnedDrawingWithoutALeadingRapid_IsKept() =>
+        Assert.Single(ReloadedWithoutALeadingRapid(0));
+
+    private static IEnumerable<object> ReloadedWithoutALeadingRapid(double canonicalAngle)
+    {
+        BestFitCache.Clear();
+        var program = new OpenNest.CNC.Program();
+        foreach (var corner in new Vector[] { new(0, 10), new(-4, 10), new(-4, 0), new(0, 0) })
+            program.LineTo(corner);
+        var drawing = new Drawing("plate", program);
+        drawing.Source.Angle = canonicalAngle;
+        BestFitCache.Populate(drawing, 60, 40, Spacing, new() { MakeResult(drawing, keep: true) });
+        var sets = BestFitCacheStore.Shared.Export(
+            drawing, new HashSet<(double, double, double)> { (60, 40, Spacing) });
+        BestFitCache.Clear();
+
+        BestFitCacheStore.Shared.Import(drawing, sets);
+
+        Assert.Single(sets);
+        return BestFitCache.GetAllForDrawing(drawing).Cast<object>();
+    }
+
     [Fact]
     public void Import_AngleAWholeTurnAway_MatchesTheSameFrame()
     {
