@@ -263,6 +263,33 @@ public class StripWorkAreaTests
         Assert.NotEmpty(result.Plates);
     }
 
+    /// <summary>
+    /// With fixed rotations and room for only one of the two, the part with the higher priority is
+    /// placed, wherever it stands in the job. Equal priorities keep the job's order.
+    /// </summary>
+    [Theory]
+    [InlineData("Lattice", 0, 1, 0, 6)]
+    [InlineData("Strip", 0, 1, 0, 6)]
+    [InlineData("Lattice", 1, 0, 1, 0)]
+    [InlineData("Lattice", 0, 0, 1, 0)]
+    public void FixedRotationParts_ArePlacedByPriority(
+        string strategy, int bigPriority, int smallPriority, int bigPlaced, int smallPlaced)
+    {
+        NestJobPart Part(string id, double length, double width, int quantity, int priority) => new(
+            id, PartGeometrySnapshot.FromProgram(TestDrawingFactory.Rectangle(length, width)),
+            quantity, priority, RotationPolicy.Fixed(0));
+        var stock = new NestPlateStock("sheet", new Size(8, 10), 1, 0, new Spacing(0, 0, 0, 0));
+        var job = new NestJob(
+            [Part("big", 10, 8, 1, bigPriority), Part("small", 2, 1, 6, smallPriority)], [stock],
+            new NestJobOptions(strategy));
+
+        var result = NestingEngineRegistry.Create(strategy).Solve(job);
+
+        LayoutAssert.Valid(job, result);
+        Assert.Equal(bigPlaced, result.Fulfillment.Single(part => part.PartId == "big").Placed);
+        Assert.Equal(smallPlaced, result.Fulfillment.Single(part => part.PartId == "small").Placed);
+    }
+
     /// <summary>Exported dimensions often are a few millionths over the sheet's.</summary>
     [Theory]
     [InlineData("Lattice")]

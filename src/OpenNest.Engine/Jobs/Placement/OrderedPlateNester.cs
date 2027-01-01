@@ -25,7 +25,7 @@ internal sealed class OrderedPlateNester : IPlateNester
         var obstacles = new List<Box>();
         var requirements = request.Parts.ToDictionary(p => p.Id);
         var demand = request.Parts.ToDictionary(p => p.Id, p => p.Quantity);
-        foreach (var requirement in request.Parts)
+        foreach (var requirement in request.Parts.OrderByDescending(part => part.Priority))
         {
             token.ThrowIfCancellationRequested();
             if (!drawings.TryGetValue(requirement.Id, out var drawing))
