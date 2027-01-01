@@ -162,6 +162,86 @@ namespace OpenNest
             return material;
         }
 
+        /// <summary>
+        /// <paramref name="material"/> with every contour that runs on past its own start cut
+        /// back to it. Some converted drawings overrun a closure by a few hundredths, with or
+        /// without a cut back to the start. That leaves the contour open, or two cuts lying on
+        /// each other, and the slide kernel blocks a contact it cannot place on one side of the
+        /// boundary. The overrun follows a cut that is there already, so the outline is the same.
+        /// Material without one is returned unchanged.
+        /// </summary>
+        internal static List<Entity> WithoutOvercuts(this List<Entity> material)
+        {
+            for (var first = 0; first < material.Count; first++)
+            {
+                if (!EntityEndpoints.TryGet(material[first], out var start, out var end))
+                    continue;
+
+                // One contour: entities chained end to start in list order.
+                var last = first;
+                while (end.DistanceTo(start) > Tolerance.ChainTolerance
+                    && last + 1 < material.Count
+                    && EntityEndpoints.TryGet(
+                        material[last + 1], out var nextStart, out var nextEnd)
+                    && nextStart.DistanceTo(end) <= Tolerance.ChainTolerance)
+                {
+                    end = nextEnd;
+                    last++;
+                    var overrun = CutBackTo(material[last - 1], material[last], sameWay: false);
+                    if (overrun != null)
+                    {
+                        material[last - 1] = overrun;
+                        material.RemoveAt(last);
+                        last--;
+                    }
+                }
+
+                if (last > first && end.DistanceTo(start) > Tolerance.ChainTolerance
+                    && CutBackTo(material[last], material[first], sameWay: true) is { } closing)
+                    material[last] = closing;
+
+                first = last;
+            }
+
+            return material;
+        }
+
+        /// <summary><paramref name="cut"/> shortened to where <paramref name="other"/>, running
+        /// over it, starts (the same way) or ends (back over it). Null when it does not.</summary>
+        private static Entity CutBackTo(Entity cut, Entity other, bool sameWay)
+        {
+            EntityEndpoints.TryGet(cut, out var cutStart, out var cutEnd);
+            EntityEndpoints.TryGet(other, out var otherStart, out var otherEnd);
+            var to = sameWay ? otherStart : otherEnd;
+            if (to.DistanceTo(cutStart) <= Tolerance.ChainTolerance
+                || to.DistanceTo(cutEnd) <= Tolerance.ChainTolerance
+                || SlideContactGeometry.DistanceTo(cut, to) > Tolerance.ChainTolerance
+                || SlideContactGeometry.DistanceTo(other, cutEnd) > Tolerance.ChainTolerance)
+                return null;
+
+            switch (cut, other)
+            {
+                case (Line line, Line over):
+                    var along = line.EndPoint - line.StartPoint;
+                    var overAlong = over.EndPoint - over.StartPoint;
+                    var forward = along.X * overAlong.X + along.Y * overAlong.Y > 0;
+                    return forward == sameWay
+                        ? new Line(line.StartPoint, to) { Layer = line.Layer }
+                        : null;
+
+                case (Arc arc, Arc over) when arc.IsReversed == over.IsReversed == sameWay
+                    && arc.Center.DistanceTo(over.Center) <= Tolerance.ChainTolerance:
+                    return new Arc(arc.Center, arc.Radius, arc.StartAngle,
+                        arc.Center.AngleTo(to), arc.IsReversed)
+                    {
+                        Layer = arc.Layer,
+                    };
+
+                default:
+                    return null;
+            }
+        }
+
         private static bool OnCircle(Arc arc, Vector point, double tolerance) =>
             System.Math.Abs(arc.Center.DistanceTo(point) - arc.Radius) <= tolerance;
 

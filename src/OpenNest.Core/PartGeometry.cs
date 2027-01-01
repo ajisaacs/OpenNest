@@ -16,9 +16,16 @@ namespace OpenNest
         /// across it (<see cref="NestingMaterial.ClosedAcrossTab"/>).
         /// </summary>
         internal static List<Entity> MaterialEntities(CNC.Program program) =>
-            ConvertProgram.ToGeometry(program)
+            ClosedMaterial(program, material => material);
+
+        // Overcuts go first: the tab closure would bridge one with a second cut over it.
+        private static List<Entity> ClosedMaterial(
+            CNC.Program program,
+            System.Func<List<Entity>, List<Entity>> prepare
+        ) =>
+            prepare(ConvertProgram.ToGeometry(program)
                 .Where(e => e.Layer != SpecialLayers.Leadin && e.Layer != SpecialLayers.Leadout)
-                .ForNesting()
+                .ForNesting())
                 .ClosedAcrossTab();
 
         public static List<Line> GetPartLines(Part part, double chordTolerance = 0.001)
@@ -88,22 +95,25 @@ namespace OpenNest
 
         /// <summary>
         /// Returns all entities (perimeter + cutouts) with spacing offset applied,
-        /// without tessellation. Perimeter is offset outward, cutouts inward. With
-        /// <paramref name="insert"/>, cutouts too small to hold it are left out, as solid.
+        /// without tessellation. Perimeter is offset outward, cutouts inward.
         /// </summary>
-        public static List<Entity> GetOffsetPartEntities(
+        public static List<Entity> GetOffsetPartEntities(Part part, double spacing) =>
+            OffsetEntities(part, new ShapeProfile(MaterialEntities(part.Program)), spacing, false);
+
+        private static List<Entity> OffsetEntities(
             Part part,
+            ShapeProfile profile,
             double spacing,
-            Part insert = null
+            bool forPush
         )
         {
-            var geoEntities = MaterialEntities(part.Program);
-            var profile = new ShapeProfile(geoEntities);
             var entities = new List<Entity>();
 
             var perimeter = profile.Perimeter.OffsetOutward(spacing);
             if (perimeter != null)
             {
+                if (forPush)
+                    RemoveJointCircles(perimeter.Entities);
                 foreach (var entity in perimeter.Entities)
                     entity.Offset(part.Location);
                 entities.AddRange(perimeter.Entities);
@@ -111,11 +121,15 @@ namespace OpenNest
 
             foreach (var cutout in profile.Cutouts)
             {
-                if (insert != null && !CouldHold(cutout, insert))
-                    continue;
                 var inset = cutout.OffsetInward(spacing);
                 if (inset == null)
                     continue;
+                if (forPush)
+                    RemoveJointCircles(inset.Entities);
+                // Beside an open outside this may be the rest of it, with its material inward.
+                if (forPush && !profile.Perimeter.IsClosed()
+                    && cutout.OffsetOutward(spacing) is { } outset)
+                    inset.Entities.AddRange(outset.Entities);
                 foreach (var entity in inset.Entities)
                     entity.Offset(part.Location);
                 entities.AddRange(inset.Entities);
@@ -138,23 +152,70 @@ namespace OpenNest
 
         /// <summary>
         /// Returns all entities (perimeter + cutouts) at the part's world location,
-        /// without tessellation or spacing offset. With <paramref name="insert"/>, cutouts too
-        /// small to hold it are left out, as solid.
+        /// without tessellation or spacing offset.
         /// </summary>
-        public static List<Entity> GetPartEntities(Part part, Part insert = null)
+        public static List<Entity> GetPartEntities(Part part) =>
+            EntitiesAtLocation(part, new ShapeProfile(MaterialEntities(part.Program)));
+
+        private static List<Entity> EntitiesAtLocation(Part part, ShapeProfile profile)
         {
-            var geoEntities = MaterialEntities(part.Program);
-            var profile = new ShapeProfile(geoEntities);
             var entities = CopyEntitiesAtLocation(profile.Perimeter.Entities, part.Location);
 
             foreach (var cutout in profile.Cutouts)
-            {
-                if (insert == null || CouldHold(cutout, insert))
-                    entities.AddRange(CopyEntitiesAtLocation(cutout.Entities, part.Location));
-            }
+                entities.AddRange(CopyEntitiesAtLocation(cutout.Entities, part.Location));
 
             return entities;
         }
+
+        /// <summary>
+        /// The part's outlines at its world location as a push on the plate meets them, grown by
+        /// <paramref name="spacing"/>: contours that run on past their start are cut back to it
+        /// (<see cref="NestingMaterial.WithoutOvercuts"/>) and, with <paramref name="insert"/>,
+        /// cutouts too small to hold it are left out, as solid.
+        /// </summary>
+        internal static List<Entity> GetPushEntities(Part part, double spacing, Part insert = null)
+        {
+            var profile = PushProfile(part);
+            if (insert != null)
+                profile.Cutouts.RemoveAll(cutout => !CouldHold(cutout, insert));
+            return spacing > 0
+                ? OffsetEntities(part, profile, spacing, true)
+                : EntitiesAtLocation(part, profile);
+        }
+
+        /// <summary>The outside alone of <see cref="GetPushEntities"/>, or all of it when the
+        /// outside is open: the drawing's other contours can then be the rest of it.</summary>
+        internal static List<Entity> GetPushPerimeterEntities(Part part, double spacing)
+        {
+            var profile = PushProfile(part);
+            if (profile.Perimeter.IsClosed())
+                profile.Cutouts.Clear();
+            return spacing > 0
+                ? OffsetEntities(part, profile, spacing, true)
+                : EntitiesAtLocation(part, profile);
+        }
+
+        /// <summary>
+        /// Drops the full circles the offset leaves at a joint where one line runs straight on
+        /// into the next, bent only by rounding: a side cut from its middle, or in pieces. The
+        /// outline closes without one, and with it the slide kernel reads the whole part as
+        /// open and blocks every contact.
+        /// </summary>
+        private static void RemoveJointCircles(List<Entity> outline)
+        {
+            for (var i = outline.Count - 1; i >= 0 && outline.Count > 2; i--)
+            {
+                if (outline[i] is Arc arc
+                    && arc.StartPoint().DistanceTo(arc.EndPoint()) <= Tolerance.Epsilon
+                    && outline[(i + outline.Count - 1) % outline.Count] is Line before
+                    && outline[(i + 1) % outline.Count] is Line after
+                    && before.EndPoint.DistanceTo(after.StartPoint) <= Tolerance.Epsilon)
+                    outline.RemoveAt(i);
+            }
+        }
+
+        private static ShapeProfile PushProfile(Part part) =>
+            new(ClosedMaterial(part.Program, material => material.WithoutOvercuts()));
 
         /// <summary>
         /// True when the cutout's bounds are at least as large as the part's as it is turned

@@ -85,6 +85,8 @@ public class CompactorCrowdedPushTests
     [InlineData(0)]
     [InlineData(0.1)]
     [InlineData(0.299)]
+    [InlineData(0.29995)]
+    [InlineData(0.299995)]
     public void PushedAtTheWallItIsNear_StaysWhereItIs(double gap)
     {
         var moving = Rectangle(CutoutRight - gap - 20, 40, 20, 2);

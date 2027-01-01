@@ -149,11 +149,57 @@ public class CompactorOverlapPushTests
         }
     }
 
-    [Fact]
-    public void ACopySettledFromTheSamePlace_StillPassesThroughTheFrame()
+    [Theory]
+    [InlineData(SettleOrder.ClosestToCorner, 0)]
+    [InlineData(SettleOrder.HorizontalFirst, 0)]
+    [InlineData(SettleOrder.VerticalFirst, 0)]
+    [InlineData(SettleOrder.ClosestToCorner, 0.3)]
+    [InlineData(SettleOrder.HorizontalFirst, 0.3)]
+    [InlineData(SettleOrder.VerticalFirst, 0.3)]
+    public void ACopyPlacedOverACutoutsSide_SettlesInTheCutoutsCorner(
+        SettleOrder order, double spacing)
     {
         var copy = Rectangle(CutoutRight - 18, 40, 20, 2);
-        var plate = PlateWith(0.3, Frame());
+        var plate = PlateWith(spacing, Frame());
+
+        Compactor.SettlePlacement(
+            new List<Part> { copy }, plate, PushDirection.Left, PushDirection.Down, order: order);
+
+        Assert.Equal(CutoutLeft + spacing, copy.BoundingBox.Left, 6);
+        Assert.Equal(CutoutBottom + spacing, copy.BoundingBox.Bottom, 6);
+    }
+
+    [Theory]
+    [InlineData(8, 30, 0)]
+    [InlineData(8, 30, 0.3)]
+    [InlineData(20, 9, 0)]
+    [InlineData(20, 9, 0.3)]
+    [InlineData(8, 9, 0)]
+    [InlineData(8, 9, 0.3)]
+    public void ACopyPlacedOverTheNearSides_BacksOffThemAndSettlesInTheCorner(
+        double x, double y, double spacing)
+    {
+        foreach (var order in new[]
+            { SettleOrder.ClosestToCorner, SettleOrder.HorizontalFirst, SettleOrder.VerticalFirst })
+        {
+            // In the plate's corner, so there is no room past those sides; cutout 10-50.
+            var frame = Frame();
+            frame.Offset(-FrameLeft, -FrameBottom);
+            var copy = Rectangle(x, y, 20, 2);
+
+            Compactor.SettlePlacement(new List<Part> { copy }, PlateWith(spacing, frame),
+                PushDirection.Left, PushDirection.Down, order: order);
+
+            Assert.Equal(10 + spacing, copy.BoundingBox.Left, 6);
+            Assert.Equal(10 + spacing, copy.BoundingBox.Bottom, 6);
+        }
+    }
+
+    [Fact]
+    public void ACopyPlacedOnASolidPart_SettlesClearOfIt()
+    {
+        var copy = Rectangle(45, 45, 10, 10);
+        var plate = PlateWith(0.3, Rectangle(40, 40, 10, 10));
 
         Compactor.SettlePlacement(
             new List<Part> { copy }, plate, PushDirection.Left, PushDirection.Down);

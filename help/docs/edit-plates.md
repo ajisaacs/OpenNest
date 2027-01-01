@@ -77,6 +77,8 @@ to Fit** leave an outlined plate alone.
 
 ++shift++ + click places the part and pushes it toward the plate's origin corner until it
 meets other parts or the plate edge, fitting it into the shapes of the parts it meets.
+It pushes the way the ++x++ and ++y++ keys do, so a part clicked partly over the side of a
+cutout slides into the cutout and stops at its walls.
 ++ctrl++ + click pushes it the same way but stops square to the other parts' outer edges,
 so it never tucks into a shape. **Clone push placement** in
 [**Tools > Options**](nest-settings.md#options) picks which way both go.

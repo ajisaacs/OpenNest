@@ -263,20 +263,21 @@ namespace OpenNest.Geometry
         /// <summary>
         /// Material directions at a boundary point: an angular sector starting at
         /// <paramref name="start"/> and sweeping CCW by <paramref name="width"/>.
-        /// Concavity is recorded separately at each sector ray: only the supporting
-        /// curve, not an unrelated curve at that corner, can block a tangential slide.
+        /// The curve is recorded separately at each sector ray: only the supporting
+        /// curve, not an unrelated curve at that corner, can block a tangential slide. It is the
+        /// curve's radius, negative where the boundary is concave and zero where it is straight.
         /// Entities wholly inside the incidence tolerance are treated as part of the corner.
         /// </summary>
         internal ContactSide GetMaterialSector(
             Vector point,
             out double start,
             out double width,
-            out bool startConcave,
-            out bool endConcave
+            out double startCurve,
+            out double endCurve
         )
         {
             start = width = 0;
-            startConcave = endConcave = false;
+            startCurve = endCurve = 0;
             if (materialLeft == null)
                 return ContactSide.Unresolved;
 
@@ -354,8 +355,8 @@ namespace OpenNest.Geometry
             start = left ? outAngle : inAngle;
             width = Angle.NormalizeRad((left ? inAngle : outAngle) - start);
 
-            startConcave = IsConcave(entities[left ? outgoing : incoming], left);
-            endConcave = IsConcave(entities[left ? incoming : outgoing], left);
+            startCurve = CurveRadius(entities[left ? outgoing : incoming], left);
+            endCurve = CurveRadius(entities[left ? incoming : outgoing], left);
 
             return
                 width > SlideContact.AngleTolerance
@@ -385,15 +386,17 @@ namespace OpenNest.Geometry
 
         private static bool IsZero(Vector v) => v.X == 0 && v.Y == 0;
 
-        private static bool IsConcave(Entity entity, bool materialLeft)
+        private static double CurveRadius(Entity entity, bool materialLeft)
         {
             // A CCW curve has its center on its left; that center is on the free side
             // (a concave boundary) exactly when material is on the right.
             return entity switch
             {
-                Arc arc => materialLeft == arc.IsReversed,
-                Circle circle => materialLeft == (circle.Rotation == RotationType.CW),
-                _ => false,
+                Arc arc => materialLeft == arc.IsReversed ? -arc.Radius : arc.Radius,
+                Circle circle => materialLeft == (circle.Rotation == RotationType.CW)
+                    ? -circle.Radius
+                    : circle.Radius,
+                _ => 0,
             };
         }
 
@@ -614,6 +617,12 @@ namespace OpenNest.Geometry
         /// </summary>
         public bool StartsOverlapped { get; init; }
 
+        /// <summary>
+        /// The slide passes a rounded place it would graze by no more than drawing rounding
+        /// (<see cref="SlideContact.GrazeDepth"/>).
+        /// </summary>
+        public bool PassesGrazes { get; init; }
+
         public static SlideContactClassifier FromLines(
             List<Line> movingLines,
             Vector movingOrigin,
@@ -674,6 +683,7 @@ namespace OpenNest.Geometry
             return new SlideContactClassifier(moving, movingOrigin, stationary, stationaryOrigin)
             {
                 StartsOverlapped = StartsOverlapped,
+                PassesGrazes = PassesGrazes,
             };
         }
 
@@ -698,7 +708,8 @@ namespace OpenNest.Geometry
                 stationary,
                 stationaryPoint - StationaryOrigin,
                 dirX,
-                dirY
+                dirY,
+                PassesGrazes
             );
     }
 
@@ -827,6 +838,10 @@ namespace OpenNest.Geometry
         // the split ray in the interior of the union.
         internal const double SplitOverlap = 1e-3;
 
+        // Rounded coordinates leave two arcs that should just miss or touch meeting a little
+        // deep, and the tangent there is tilted by far more than TangentSlack on a small radius.
+        internal const double GrazeDepth = 5e-6;
+
         /// <summary>
         /// True when moving along (dirX, dirY) from this contact would push material into
         /// material, or when the contact cannot be classified. False for a near-miss whose
@@ -834,13 +849,16 @@ namespace OpenNest.Geometry
         /// </summary>
         /// <param name="movingPoint">Contact point in the moving entities' own frame.</param>
         /// <param name="stationaryPoint">The same contact in the stationary frame.</param>
+        /// <param name="passGrazes">Do not block where the slide only grazes an outward curve,
+        /// at most <see cref="GrazeDepth"/> deep.</param>
         public static bool Blocks(
             SlideContactGeometry moving,
             Vector movingPoint,
             SlideContactGeometry stationary,
             Vector stationaryPoint,
             double dirX,
-            double dirY
+            double dirY,
+            bool passGrazes = false
         )
         {
             if (moving == null || stationary == null)
@@ -850,15 +868,15 @@ namespace OpenNest.Geometry
                 stationaryPoint,
                 out var stationaryStart,
                 out var stationaryWidth,
-                out var stationaryStartConcave,
-                out var stationaryEndConcave
+                out var stationaryStartCurve,
+                out var stationaryEndCurve
             );
             var movingSide = moving.GetMaterialSector(
                 movingPoint,
                 out var movingStart,
                 out var movingWidth,
-                out var movingStartConcave,
-                out var movingEndConcave
+                out var movingStartCurve,
+                out var movingEndCurve
             );
 
             if (stationarySide == ContactSide.Unresolved || movingSide == ContactSide.Unresolved)
@@ -877,13 +895,24 @@ namespace OpenNest.Geometry
             var movingPieces = Split(movingStart + System.Math.PI, movingWidth);
             var onBoundary = false;
             var rayTolerance = AngleTolerance;
+            System.ReadOnlySpan<(double Angle, double Curve)> rays =
+            [
+                (stationaryStart, stationaryStartCurve),
+                (stationaryStart + stationaryWidth, stationaryEndCurve),
+                (movingStart + System.Math.PI, movingStartCurve),
+                (movingStart + movingWidth + System.Math.PI, movingEndCurve),
+            ];
 
             foreach (var s in stationaryPieces)
             {
                 foreach (var m in movingPieces)
                 {
                     if (!TryHull(s, m, out var hullStart, out var hullWidth))
+                    {
+                        if (passGrazes && Grazes(rays, direction, hullWidth - System.Math.PI))
+                            continue;
                         return true;
+                    }
 
                     // A cone just past a half-plane is a noisy half-plane: widen its
                     // boundary rays by the excess (see TangentSlack).
@@ -892,7 +921,12 @@ namespace OpenNest.Geometry
 
                     var offset = Angle.NormalizeRad(direction - hullStart);
                     if (offset > tolerance && offset < hullWidth - tolerance)
+                    {
+                        if (passGrazes
+                            && Grazes(rays, direction, System.Math.Min(offset, hullWidth - offset)))
+                            continue;
                         return true;
+                    }
 
                     if (
                         offset <= tolerance
@@ -903,11 +937,45 @@ namespace OpenNest.Geometry
                 }
             }
 
-            return onBoundary && (
-                stationaryStartConcave && SameRay(direction, stationaryStart, rayTolerance)
-                || stationaryEndConcave && SameRay(direction, stationaryStart + stationaryWidth, rayTolerance)
-                || movingStartConcave && SameRay(direction, movingStart + System.Math.PI, rayTolerance)
-                || movingEndConcave && SameRay(direction, movingStart + movingWidth + System.Math.PI, rayTolerance));
+            if (onBoundary)
+            {
+                foreach (var (angle, curve) in rays)
+                {
+                    if (curve < 0 && SameRay(direction, angle, rayTolerance))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True when a direction within <paramref name="tilt"/> of the blocked cone's edge only
+        /// skims it, or the two boundaries meet that much past flush: the edge follows outward
+        /// curves, which bend away again after sinking in by
+        /// radius x tilt² / 2 each. A straight edge tilted that much would go on closing in
+        /// along its length, and a hollow one faster still.
+        /// </summary>
+        private static bool Grazes(
+            System.ReadOnlySpan<(double Angle, double Curve)> rays, double direction, double tilt)
+        {
+            var curved = false;
+            var depth = 0.0;
+            foreach (var (angle, curve) in rays)
+            {
+                if (!SameRay(direction, angle, tilt + AngleTolerance))
+                    continue;
+                if (curve < 0 || curve == 0 && !SameRay(direction, angle, AngleTolerance))
+                    return false;
+                if (curve == 0)
+                    continue;
+                curved = true;
+                var own = System.Math.Abs(Angle.NormalizeRad(direction - angle + System.Math.PI)
+                    - System.Math.PI);
+                depth += curve * own * own / 2;
+            }
+
+            return curved && depth <= GrazeDepth;
         }
 
         private static bool SameRay(double a, double b, double tolerance)
