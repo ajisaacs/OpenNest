@@ -39,11 +39,14 @@ namespace OpenNest.IO
         {
             var doc = ReadDocument(path);
             var space = DxfDrawingSpace.Find(doc);
+            var extensions = new List<Entity>();
             // Isolate marks before optimization, including cross-layer circle/arc deduplication.
             var entities = preserveRepairMarks
                 ? ConvertEntities(
-                    space.Entities, name => IsNonCutLayer(name) || IsRepairMarkLayer(name))
-                : ConvertEntities(space.Entities);
+                    space.Entities,
+                    name => IsNonCutLayer(name) || IsRepairMarkLayer(name),
+                    extensions: extensions)
+                : ConvertEntities(space.Entities, extensions: extensions);
             if (preserveRepairMarks)
             {
                 // Keep source marks separate: optimization could merge two ticks or unrelated scribing.
@@ -57,13 +60,14 @@ namespace OpenNest.IO
             {
                 Entities = entities,
                 RawEntities = ConvertEntities(space.Entities, _ => false, optimize: false),
+                CornerExtensions = extensions,
                 BlockParts = DxfBlockParts.Read(space),
                 Document = doc,
                 Layout = space.Layout,
             };
             if (space.IsLayout)
                 result.Warnings.Add(space.Note);
-            if (DxfBlockParts.HoldTheDrawing(result.BlockParts, result.Entities))
+            if (DxfBlockParts.HoldTheDrawing(result.BlockParts, result.Entities, extensions))
                 result.Warnings.Add(DxfBlockParts.Note(result.BlockParts.Count));
             return result;
         }
@@ -176,10 +180,14 @@ namespace OpenNest.IO
             }
         }
 
+        // Optimizing joins lines, so it also takes the extensions of rounded corners off the edges
+        // they would be joined to. Those on their own are added to the given extensions: the
+        // caller drops them once ids are given.
         internal static List<Entity> ConvertEntities(
             IEnumerable<ACadSharp.Entities.Entity> source,
             Func<string, bool> layerFilter = null,
-            bool optimize = true
+            bool optimize = true,
+            List<Entity> extensions = null
         )
         {
             var entities = new List<Entity>();
@@ -241,7 +249,10 @@ namespace OpenNest.IO
 
             if (optimize)
             {
+                var corners = CornerExtensions.Find(lines, arcs);
                 GeometryOptimizer.Optimize(lines);
+                var onTheirOwn = CornerExtensions.Trim(lines, corners);
+                extensions?.AddRange(onTheirOwn);
                 GeometryOptimizer.Optimize(arcs);
                 GeometryOptimizer.Deduplicate(circles);
                 GeometryOptimizer.Deduplicate(circles, arcs);

@@ -397,6 +397,8 @@ Check the part before accepting:
   of a chamfer, are left out of the cut. They turn gray, and **open lines left out** under the
   drawing list says how many. If one is a real cut, such as a slit, right-click it and choose
   **Include**.
+- Where a drawing also extends the edges of a rounded corner to a sharp point, as many do for
+  dimensioning, the radius is cut and the extensions are left out.
 - Closed shapes inside the part are always kept, and so is anything that looks like a notch
   or like a hole with a gap in it.
 - When a closed shape inside takes up more than a third of the part both ways, nothing is left out:

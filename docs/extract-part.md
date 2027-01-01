@@ -95,6 +95,14 @@ the block inserts not yet brought in, one list an insert.
   in it, an outline did not close and the part could not be picked. The chamfer's inner line is
   inside the view, and is [left out](#lines-inside-that-close-nothing) unless it closes.
   A circle of no size, left where a sketch had a point, is dropped too: it would only pierce.
+- **Extended corners.** CAD often carries the edges of a rounded corner on to the sharp corner they
+  would meet in, to have a point to dimension from. Joined to its edge, such an extension took the
+  outline through the sharp corner and left the arc out. `CornerExtensions` finds them before lines
+  are joined, and import leaves them out, in blocks too, without changing the ids of the rest. Only
+  this exact shape counts: from each end of an arc a line runs on, tangent to the arc and in
+  line with an edge of the arc's layer that ends there, and the two meet where no other line ends.
+  `RawEntities` keeps them, as dimensions measure to the sharp corner. An edge drawn whole to the
+  corner, past the arc, is kept: nothing in the file says which of the two is the part's.
 - **Where an outline runs.** Lines are joined end to end in the order of the file. Where others
   are joined to an outline, such as the inner line of a chamfer and its miters, that can end up on
   them, so `OuterBoundary` follows the outside of them all instead:

@@ -10,10 +10,11 @@ namespace OpenNest.IO
     /// </summary>
     public sealed class BlockPart
     {
-        public BlockPart(string name, List<Entity> entities)
+        public BlockPart(string name, List<Entity> entities, List<Entity> cornerExtensions = null)
         {
             Name = name;
             Entities = entities;
+            CornerExtensions = cornerExtensions ?? [];
         }
 
         /// <summary>The name of the block inserted.</summary>
@@ -24,5 +25,11 @@ namespace OpenNest.IO
         /// own: they are never joined with the drawing's lines or another insert's.
         /// </summary>
         public List<Entity> Entities { get; }
+
+        /// <summary>
+        /// The lines that only extend a rounded corner's edges to a point. Import drops them from
+        /// <see cref="Entities"/>.
+        /// </summary>
+        internal List<Entity> CornerExtensions { get; }
     }
 }

@@ -16,6 +16,11 @@ namespace OpenNest.IO
         public List<Entity> RawEntities { get; set; } = new();
 
         /// <summary>
+        /// Those of <see cref="Entities"/> that only extend a rounded corner's edges to a point.
+        /// </summary>
+        public List<Entity> CornerExtensions { get; set; } = new();
+
+        /// <summary>
         /// The geometry of the block inserts that could be the part; import leaves them out
         /// of <see cref="Entities"/>.
         /// </summary>

@@ -112,9 +112,9 @@ namespace OpenNest.IO
                 path, dxf.Entities.Concat(dxf.BlockParts.SelectMany(p => p.Entities)).ToList());
 
             // Only now, so the entities kept have the ids they had when imports kept these.
-            RemoveNeedlessCuts(dxf.Entities);
+            RemoveNeedlessCuts(dxf.Entities, dxf.CornerExtensions);
             foreach (var part in dxf.BlockParts)
-                RemoveNeedlessCuts(part.Entities);
+                RemoveNeedlessCuts(part.Entities, part.CornerExtensions);
 
             return new CadImportResult
             {
@@ -135,8 +135,9 @@ namespace OpenNest.IO
             };
         }
 
-        internal static void RemoveNeedlessCuts(List<Entity> entities)
+        internal static void RemoveNeedlessCuts(List<Entity> entities, List<Entity> extensions)
         {
+            entities.RemoveAll(extensions.Contains);
             GeometryOptimizer.RemoveRepeatedArcs(entities);
             // Left by CAD where a sketch had a point: too small to see, and it would still pierce.
             entities.RemoveAll(entity => entity is Circle { Radius: <= Tolerance.Epsilon });

@@ -38,8 +38,9 @@ namespace OpenNest.IO
         /// <paramref name="entities"/> close no outline. A drawing with an outline of its own
         /// usually keeps only a symbol or a border in such blocks.
         /// </summary>
-        public static bool HoldTheDrawing(List<BlockPart> parts, List<Entity> entities) =>
-            parts.Count > 0 && !ClosesAnOutline(entities);
+        public static bool HoldTheDrawing(
+            List<BlockPart> parts, List<Entity> entities, List<Entity> extensions) =>
+            parts.Count > 0 && !ClosesAnOutline(entities, extensions);
 
         /// <summary>Tells the user what import left out and where to bring it in.</summary>
         public static string Note(int inserts) =>
@@ -66,7 +67,8 @@ namespace OpenNest.IO
         private static BlockPart Expand(Insert insert)
         {
             var block = insert.Block;
-            var entities = Dxf.ConvertEntities(block.Entities);
+            var extensions = new List<Entity>();
+            var entities = Dxf.ConvertEntities(block.Entities, extensions: extensions);
             var basePoint = block.BlockEntity.BasePoint;
             foreach (var entity in entities)
             {
@@ -79,18 +81,19 @@ namespace OpenNest.IO
                 entity.Offset(insert.InsertPoint.X, insert.InsertPoint.Y);
             }
 
-            return new BlockPart(block.Name, entities);
+            return new BlockPart(block.Name, entities, extensions);
         }
 
         // An insert placed nowhere, or grown past what a number holds, closes none either.
-        private static bool HasClosedOutline(BlockPart part) => ClosesAnOutline(part.Entities);
+        private static bool HasClosedOutline(BlockPart part) =>
+            ClosesAnOutline(part.Entities, part.CornerExtensions);
 
         // Import has not cleaned these up yet, and an outline with an arc drawn twice in it can
         // fail to close.
-        private static bool ClosesAnOutline(List<Entity> entities)
+        private static bool ClosesAnOutline(List<Entity> entities, List<Entity> extensions)
         {
             var cuts = entities.Where(EntityRoles.CanOutline).ToList();
-            CadImporter.RemoveNeedlessCuts(cuts);
+            CadImporter.RemoveNeedlessCuts(cuts, extensions);
             return DrawingViews.ClosesAnOutline(cuts);
         }
     }
