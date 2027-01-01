@@ -59,7 +59,7 @@ namespace OpenNest.Geometry
             // Clipping decides the verdict, including containment (one polygon entirely
             // inside another has zero edge crossings). Crossing points never affect it,
             // so this overlap-only path skips them.
-            return OverlapRegions(a, b, holesA, holesB, verdictOnly: true).Count > 0;
+            return Overlaps(TriangulateForClipping(a), TriangulateForClipping(b), holesA, holesB);
         }
 
         /// <summary>
@@ -80,7 +80,9 @@ namespace OpenNest.Geometry
             if (!BoundingBoxesOverlap(a.BoundingBox, b.BoundingBox))
                 return false;
 
-            return OverlapRegions(trianglesA(), trianglesB(), holesA, holesB, verdictOnly: true).Count > 0;
+            var regions = new List<Polygon>();
+            ClipTrianglePairs(trianglesA(), trianglesB(), regions, HasNoHoles(holesA, holesB));
+            return AnySurvives(regions, holesA, holesB);
         }
 
         /// <summary>
@@ -98,7 +100,7 @@ namespace OpenNest.Geometry
             if (!BoundingBoxesOverlap(a.BoundingBox, b.BoundingBox))
                 return false;
 
-            return OverlapRegions(trianglesA(), trianglesB(), null, null, verdictOnly: true).Count > 0;
+            return Overlaps(trianglesA(), trianglesB(), null, null);
         }
 
         /// <summary>
@@ -182,64 +184,104 @@ namespace OpenNest.Geometry
         }
 
         /// <summary>
-        /// Positive-area overlap regions left after hole subtraction: the verdict shared by
-        /// <see cref="Check"/> and <see cref="HasOverlap"/>. Callers apply the polygon-level
-        /// bounding-box pre-filter first.
+        /// Positive-area overlap regions left after hole subtraction, all of them, for
+        /// <see cref="Check"/>. Callers apply the polygon-level bounding-box pre-filter first.
         /// </summary>
         private static List<Polygon> OverlapRegions(
             Polygon a,
             Polygon b,
             List<Polygon> holesA,
-            List<Polygon> holesB,
-            bool verdictOnly = false
-        ) => OverlapRegions(TriangulateForClipping(a), TriangulateForClipping(b), holesA, holesB, verdictOnly);
+            List<Polygon> holesB
+        )
+        {
+            var regions = new List<Polygon>();
+            ClipTrianglePairs(
+                TriangulateForClipping(a), TriangulateForClipping(b), regions, stopAtFirst: false);
+            return regions.Count > 0 ? SubtractHoles(regions, holesA, holesB) : regions;
+        }
 
         /// <summary>
-        /// <see cref="OverlapRegions(List{Polygon}, List{Polygon}, List{Polygon}, List{Polygon}, bool)"/>
-        /// over <see cref="TriangulateForClipping"/> triangles: the same pairs clipped in the same
-        /// order, so the same regions.
+        /// Whether <see cref="OverlapRegions"/> would return any region, for
+        /// <see cref="HasOverlap(Polygon, Polygon, List{Polygon}, List{Polygon})"/>.
         /// </summary>
-        private static List<Polygon> OverlapRegions(
+        private static bool Overlaps(
             List<CollisionTriangle> trisA,
             List<CollisionTriangle> trisB,
             List<Polygon> holesA,
-            List<Polygon> holesB,
-            bool verdictOnly = false
+            List<Polygon> holesB
         )
         {
             var regions = new List<Polygon>();
-            ClipTrianglePairs(trisA, trisB, regions, StopAtFirst(verdictOnly, holesA, holesB));
-            return SubtractHolesFromAny(regions, holesA, holesB);
-        }
-
-        private static List<Polygon> OverlapRegions(
-            List<Polygon> trisA,
-            List<Polygon> trisB,
-            List<Polygon> holesA,
-            List<Polygon> holesB,
-            bool verdictOnly = false
-        )
-        {
-            var regions = new List<Polygon>();
-            ClipTrianglePairs(trisA, trisB, regions, StopAtFirst(verdictOnly, holesA, holesB));
-            return SubtractHolesFromAny(regions, holesA, holesB);
+            ClipTrianglePairs(trisA, trisB, regions, HasNoHoles(holesA, holesB));
+            return AnySurvives(regions, holesA, holesB);
         }
 
         /// <summary>
-        /// Without holes nothing is subtracted, so for a caller that needs only the verdict
-        /// the first clipped region decides it. Check returns the regions, so it gets all.
+        /// Without holes nothing is subtracted, so the first clipped region decides the verdict.
         /// </summary>
-        private static bool StopAtFirst(bool verdictOnly, List<Polygon> holesA, List<Polygon> holesB) =>
-            verdictOnly
-            && (holesA == null || holesA.Count == 0)
-            && (holesB == null || holesB.Count == 0);
+        private static bool HasNoHoles(List<Polygon> holesA, List<Polygon> holesB) =>
+            (holesA == null || holesA.Count == 0) && (holesB == null || holesB.Count == 0);
 
-        /// <summary>The clipped regions less the holes; an empty list is returned as is.</summary>
-        private static List<Polygon> SubtractHolesFromAny(
+        /// <summary>
+        /// Whether <see cref="SubtractHoles"/> would leave anything of <paramref name="regions"/>.
+        /// What a piece is cut into depends on no other piece, so each is taken through the
+        /// holes, in the same order and with the same arithmetic, before the next one: the first
+        /// to get past them all decides. Cutting every piece by every hole instead multiplies
+        /// them, which on two perforated sheets took minutes.
+        /// </summary>
+        private static bool AnySurvives(
             List<Polygon> regions,
             List<Polygon> holesA,
             List<Polygon> holesB
-        ) => regions.Count > 0 ? SubtractHoles(regions, holesA, holesB) : regions;
+        )
+        {
+            if (regions.Count == 0 || HasNoHoles(holesA, holesB))
+                return regions.Count > 0;
+
+            var holes = AllHoles(holesA, holesB);
+            var holeTris = new List<Polygon>[holes.Count];
+            var holeBounds = holes.ConvertAll(VertexBounds);
+            var pieces = new List<Polygon>();
+            var waiting = new Stack<(Polygon Piece, int Hole, int Triangle)>();
+
+            foreach (var region in regions)
+            {
+                waiting.Push((region, 0, 0));
+                while (waiting.Count > 0)
+                {
+                    var (piece, hole, triangle) = waiting.Pop();
+                    if (!NextCut(piece, ref hole, ref triangle))
+                        return true;
+
+                    pieces.Clear();
+                    SubtractTriangle(piece, holeTris[hole][triangle], pieces);
+                    foreach (var left in pieces)
+                        waiting.Push((left, hole, triangle + 1));
+                }
+            }
+
+            return false;
+
+            // Moves on to the next hole triangle that reaches the piece; false when none is left.
+            bool NextCut(Polygon piece, ref int hole, ref int triangle)
+            {
+                for (; hole < holes.Count; hole++, triangle = 0)
+                {
+                    var box = piece.BoundingBox;
+                    var bounds = holeBounds[hole];
+                    if (box.Right <= bounds.Left || bounds.Right <= box.Left
+                        || box.Top <= bounds.Bottom || bounds.Top <= box.Bottom)
+                        continue;
+
+                    holeTris[hole] ??= TriangulateWithBounds(holes[hole]);
+                    for (; triangle < holeTris[hole].Count; triangle++)
+                        if (Reaches(holeTris[hole][triangle], piece))
+                            return true;
+                }
+
+                return false;
+            }
+        }
 
         /// <summary>
         /// Clips every triangle pair whose bounding boxes overlap, in (A, B) order, adding the
@@ -647,16 +689,7 @@ namespace OpenNest.Geometry
             List<Polygon> holesB
         )
         {
-            var allHoles = new List<Polygon>();
-            if (holesA != null)
-                allHoles.AddRange(holesA);
-            if (holesB != null)
-                allHoles.AddRange(holesB);
-
-            if (allHoles.Count == 0)
-                return regions;
-
-            foreach (var hole in allHoles)
+            foreach (var hole in AllHoles(holesA, holesB))
             {
                 var holeTris = TriangulateWithBounds(hole);
                 var surviving = new List<Polygon>();
@@ -676,6 +709,37 @@ namespace OpenNest.Geometry
             return regions;
         }
 
+        /// <summary>The bounds of a hole, and so of its triangles, measured here because the
+        /// caller's stored box may be out of date.</summary>
+        private static (double Left, double Right, double Bottom, double Top) VertexBounds(
+            Polygon hole)
+        {
+            var left = double.PositiveInfinity;
+            var right = double.NegativeInfinity;
+            var bottom = double.PositiveInfinity;
+            var top = double.NegativeInfinity;
+
+            foreach (var vertex in hole.Vertices)
+            {
+                left = System.Math.Min(left, vertex.X);
+                right = System.Math.Max(right, vertex.X);
+                bottom = System.Math.Min(bottom, vertex.Y);
+                top = System.Math.Max(top, vertex.Y);
+            }
+
+            return (left, right, bottom, top);
+        }
+
+        private static List<Polygon> AllHoles(List<Polygon> holesA, List<Polygon> holesB)
+        {
+            var holes = new List<Polygon>();
+            if (holesA != null)
+                holes.AddRange(holesA);
+            if (holesB != null)
+                holes.AddRange(holesB);
+            return holes;
+        }
+
         /// <summary>
         /// Subtracts hole triangles from a convex region. At each edge, emit the outside
         /// portion and carry only the inside remainder to the next edge. The emitted
@@ -691,28 +755,10 @@ namespace OpenNest.Geometry
 
                 foreach (var piece in current)
                 {
-                    // Subtraction must also remove thin fragments created by clipping.
-                    // The pair-level length tolerance would skip some of these even
-                    // when their area is large enough to count as an overlap.
-                    var a = piece.BoundingBox;
-                    var b = holeTri.BoundingBox;
-                    if (a.Right <= b.Left || b.Right <= a.Left || a.Top <= b.Bottom || b.Top <= a.Bottom)
-                    {
+                    if (Reaches(holeTri, piece))
+                        SubtractTriangle(piece, holeTri, next);
+                    else
                         next.Add(piece);
-                        continue;
-                    }
-
-                    var remainder = OpenVertices(piece);
-                    var holeVerts = OpenVertices(holeTri);
-                    for (var i = 0; i < holeVerts.Count && remainder.Count >= 3; i++)
-                    {
-                        var start = holeVerts[i];
-                        var end = holeVerts[(i + 1) % holeVerts.Count];
-                        var outside = PositiveAreaPolygon(ClipHalfSpace(remainder, start, end, false));
-                        if (outside != null)
-                            next.Add(outside);
-                        remainder = ClipHalfSpace(remainder, start, end, true);
-                    }
                 }
 
                 current = next;
@@ -721,6 +767,36 @@ namespace OpenNest.Geometry
             }
 
             return current;
+        }
+
+        /// <summary>
+        /// Whether a hole triangle's box overlaps a piece's. Subtraction must also remove thin
+        /// fragments created by clipping. The pair-level length tolerance would skip some of
+        /// these even when their area is large enough to count as an overlap.
+        /// </summary>
+        private static bool Reaches(Polygon holeTri, Polygon piece)
+        {
+            var a = piece.BoundingBox;
+            var b = holeTri.BoundingBox;
+            return !(a.Right <= b.Left || b.Right <= a.Left
+                || a.Top <= b.Bottom || b.Top <= a.Bottom);
+        }
+
+        /// <summary>Adds what is left of a piece outside one hole triangle to
+        /// <paramref name="left"/>.</summary>
+        private static void SubtractTriangle(Polygon piece, Polygon holeTri, List<Polygon> left)
+        {
+            var remainder = OpenVertices(piece);
+            var holeVerts = OpenVertices(holeTri);
+            for (var i = 0; i < holeVerts.Count && remainder.Count >= 3; i++)
+            {
+                var start = holeVerts[i];
+                var end = holeVerts[(i + 1) % holeVerts.Count];
+                var outside = PositiveAreaPolygon(ClipHalfSpace(remainder, start, end, false));
+                if (outside != null)
+                    left.Add(outside);
+                remainder = ClipHalfSpace(remainder, start, end, true);
+            }
         }
 
         /// <summary>

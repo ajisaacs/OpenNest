@@ -81,6 +81,38 @@ public class CollisionHoleTests
         Assert.Equal(82, result.OverlapArea, 6);
     }
 
+    /// <summary>
+    /// Cutting every piece of the overlap by every hole takes minutes here; the first piece
+    /// left decides. The limit is far above the few hundredths of a second that needs.
+    /// </summary>
+    [Fact]
+    public void HasOverlap_PerforatedSheetsOnEachOther_IsDecidedQuickly()
+    {
+        var (sheet, holes) = Perforated(0, 0);
+        var (other, otherHoles) = Perforated(3.3, 2.45);
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var overlaps = Collision.HasOverlap(sheet, other, holes, otherHoles);
+
+        Assert.True(overlaps);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
+
+        static (Polygon Outline, List<Polygon> Holes) Perforated(double x, double y)
+        {
+            const int perSide = 32;
+            var holes = new List<Polygon>();
+            for (var i = 0; i < perSide * perSide; i++)
+            {
+                var hole = new Shape();
+                hole.Entities.Add(new Circle(x + 0.5 + i % perSide, y + 0.5 + i / perSide, 0.3));
+                holes.Add(hole.ToPolygonWithTolerance(0.001));
+            }
+
+            var (right, top) = (x + perSide, y + perSide);
+            return (Polygon((x, y), (right, y), (right, top), (x, top)), holes);
+        }
+    }
+
     [Fact]
     public void Check_MultipleConcaveHolesMatchesIndependentBooleanArea()
     {

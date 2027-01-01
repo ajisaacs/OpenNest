@@ -301,6 +301,100 @@ public class CollisionOverlapOnlyTests
         }
     }
 
+    /// <summary>
+    /// Parts with up to fifty holes each: whether anything is left once all are cut out, over
+    /// sheets lying on each other and small parts in, across and beside a hole.
+    /// </summary>
+    [Fact]
+    public void SeededManyHoles_MatchLegacyVerdicts()
+    {
+        var random = new Random(379);
+        var overlaps = 0;
+        var clearedByHoles = 0;
+        for (var pair = 0; pair < 3000; pair++)
+        {
+            var (a, holesA) = Perforated(random);
+            var (b, holesB) = pair % 3 == 0
+                ? Perforated(random)
+                : (Square(0.2 + 0.5 * random.NextDouble()), new List<Polygon>());
+            var x = 5 * random.NextDouble() - 0.5;
+            var y = 5 * random.NextDouble() - 0.5;
+            if (pair % 3 == 1 && holesA.Count > 0)
+            {
+                // At a hole's corner, give or take a little.
+                var hole = holesA[random.Next(holesA.Count)].BoundingBox;
+                x = hole.Left + 0.2 * (random.NextDouble() - 0.3);
+                y = hole.Bottom + 0.2 * (random.NextDouble() - 0.3);
+            }
+
+            b = Move(b, x, y);
+            holesB = holesB.Select(hole => Move(hole, x, y)).ToList();
+            var expected = LegacyCollision.HasOverlap(a, b, holesA, holesB);
+
+            Assert.True(expected == Collision.HasOverlap(a, b, holesA, holesB), $"pair={pair}");
+            Assert.True(
+                expected == Collision.HasOverlap(b, a, holesB, holesA), $"swapped pair={pair}");
+            if (expected)
+                overlaps++;
+            else if (Collision.HasOverlap(a, b))
+                clearedByHoles++;
+        }
+
+        output.WriteLine($"overlaps={overlaps}; clear only because of holes={clearedByHoles}");
+        Assert.True(overlaps > 500);
+        Assert.True(clearedByHoles > 200);
+
+        static (Polygon Outline, List<Polygon> Holes) Perforated(Random random)
+        {
+            var columns = random.Next(1, 8);
+            var rows = random.Next(1, 8);
+            var size = 0.4 + 0.4 * random.NextDouble();
+            var holes = new List<Polygon>();
+            for (var i = 0; i < columns * rows; i++)
+                if (random.Next(8) != 0)
+                    holes.Add(Move(Square(size), 0.2 + i % columns, 0.2 + i / columns));
+            return (Ring((0, 0), (columns, 0), (columns, rows), (0, rows)), holes);
+        }
+    }
+
+    /// <summary>
+    /// Holes of both parts that leave nothing of the overlap only together, each taking a
+    /// share of the same piece.
+    /// </summary>
+    [Fact]
+    public void SeededHolesSharingAnOverlap_MatchLegacyVerdicts()
+    {
+        var random = new Random(3790);
+        var overlaps = 0;
+        var clear = 0;
+        for (var pair = 0; pair < 3000; pair++)
+        {
+            var holes = new[] { new List<Polygon>(), new List<Polygon>() };
+            for (var i = random.Next(3, 9); i > 0; i--)
+            {
+                var (x, y) = (random.Next(3), random.Next(3));
+                var (right, top) = (random.Next(x + 1, 4), random.Next(y + 1, 4));
+                holes[random.Next(2)].Add(random.Next(4) == 0
+                    ? Ring((x, y), (right, y), (x, top))
+                    : Ring((x, y), (right, y), (right, top), (x, top)));
+            }
+
+            var sheet = Square(3);
+            var expected = LegacyCollision.HasOverlap(sheet, sheet, holes[0], holes[1]);
+
+            Assert.True(
+                expected == Collision.HasOverlap(sheet, sheet, holes[0], holes[1]), $"pair={pair}");
+            if (expected)
+                overlaps++;
+            else
+                clear++;
+        }
+
+        output.WriteLine($"overlaps={overlaps}; clear={clear}");
+        Assert.True(overlaps > 500);
+        Assert.True(clear > 200);
+    }
+
     [Fact]
     public void HasOverlap_DoesNotMutateInputs()
     {
