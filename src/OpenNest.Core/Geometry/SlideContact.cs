@@ -365,6 +365,64 @@ namespace OpenNest.Geometry
                 : ContactSide.Ambiguous;
         }
 
+        /// <summary>
+        /// Distance from a point to the nearest boundary along a unit direction, or
+        /// double.MaxValue when there is none that way. Entities end exactly where they end:
+        /// the ray queries of <see cref="SpatialQuery"/> let a long one run on past it, which
+        /// next to an outline shows walls that are not there.
+        /// </summary>
+        internal double DistanceToBoundary(Vector point, double dirX, double dirY)
+        {
+            var nearest = double.MaxValue;
+            foreach (var entity in entities)
+            {
+                if (entity is Line line)
+                {
+                    var from = line.pt1 - point;
+                    var to = line.pt2 - point;
+                    var fromSide = dirX * from.Y - dirY * from.X;
+                    var toSide = dirX * to.Y - dirY * to.X;
+                    if ((fromSide > 0) == (toSide > 0))
+                        continue;
+                    var along = fromSide / (fromSide - toSide);
+                    Keep(dirX * (from.X + along * (to.X - from.X))
+                        + dirY * (from.Y + along * (to.Y - from.Y)));
+                    continue;
+                }
+
+                var arc = entity as Arc;
+                var circle = entity as Circle;
+                if (arc == null && circle == null)
+                    continue;
+                var center = arc?.Center ?? circle.Center;
+                if (!SlideCurvePrimitives.SolveRayCircle(point.X, point.Y, center.X, center.Y,
+                    arc?.Radius ?? circle.Radius, dirX, dirY, out var first, out var second))
+                    continue;
+                foreach (var hit in new[] { first, second })
+                {
+                    var at = new Vector(point.X + hit * dirX, point.Y + hit * dirY);
+                    if (arc == null || IsOn(arc, center.AngleTo(at)))
+                        Keep(hit);
+                }
+            }
+
+            return nearest;
+
+            void Keep(double distance)
+            {
+                if (distance >= -IncidenceTolerance)
+                    nearest = System.Math.Min(nearest, System.Math.Max(0, distance));
+            }
+
+            static bool IsOn(Arc arc, double angle)
+            {
+                const double rounding = 1e-9;
+                var turned = Angle.NormalizeRad(
+                    arc.IsReversed ? arc.StartAngle - angle : angle - arc.StartAngle);
+                return turned <= arc.SweepAngle() + rounding || turned >= Angle.TwoPI - rounding;
+            }
+        }
+
         private bool StartsNear(int index, Vector point) =>
             EntityEndpoints.TryGet(entities[index], out var start, out _)
             && start.DistanceTo(point) <= JointTolerance;
@@ -613,7 +671,7 @@ namespace OpenNest.Geometry
         /// For boundaries that overlap where the slide starts: only a contact the moving
         /// material was clear of just before it blocks. Material it is already in, and is
         /// sliding out of or deeper into, does not, and neither does a contact that cannot be
-        /// classified.
+        /// classified or the floor of a slot the other boundary covers from side to side.
         /// </summary>
         public bool StartsOverlapped { get; init; }
 
@@ -698,7 +756,40 @@ namespace OpenNest.Geometry
                 return false;
 
             // Material on both sides of the contact was shared before it was reached.
-            return !StartsOverlapped || !Enters(movingPoint, stationaryPoint, -dirX, -dirY);
+            return !StartsOverlapped
+                || !Enters(movingPoint, stationaryPoint, -dirX, -dirY)
+                    && !AcrossASlot(movingPoint, stationaryPoint, dirX, dirY);
+        }
+
+        // How far before the contact a slot is measured: past rounding, short of any fillet.
+        private const double SlotProbe = 1e-4;
+
+        /// <summary>
+        /// True when the contact is the floor of a gap in one boundary that the other's material
+        /// covers from side to side, in both of its walls already: the gap cannot hold it.
+        /// </summary>
+        private bool AcrossASlot(
+            Vector movingPoint, Vector stationaryPoint, double dirX, double dirY)
+        {
+            var step = new Vector(dirX * SlotProbe, dirY * SlotProbe);
+            var inMoving = movingPoint - MovingOrigin;
+            var inStationary = stationaryPoint - StationaryOrigin;
+            return Covers(moving, inMoving - step, stationary, inStationary - step, dirX, dirY)
+                || Covers(stationary, inStationary + step, moving, inMoving + step, dirX, dirY);
+        }
+
+        /// <summary>True when the material around one point reaches past the gap around the
+        /// other on both sides, square to the slide.</summary>
+        private static bool Covers(SlideContactGeometry material, Vector inMaterial,
+            SlideContactGeometry gap, Vector inGap, double dirX, double dirY)
+        {
+            return ReachesPast(-dirY, dirX) && ReachesPast(dirY, -dirX);
+
+            bool ReachesPast(double x, double y)
+            {
+                var wall = gap.DistanceToBoundary(inGap, x, y);
+                return material.DistanceToBoundary(inMaterial, x, y) > wall + Tolerance.Epsilon;
+            }
         }
 
         private bool Enters(Vector movingPoint, Vector stationaryPoint, double dirX, double dirY) =>
