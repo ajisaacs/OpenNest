@@ -47,7 +47,10 @@ so they move as one, and the sorted rows never end farther out than the fill did
 The fillers keep a part, or an interlocked pair, that fits its area to within the geometry
 tolerance (0.00001), while the runner's candidate validation holds the work area closer. In whole
 jobs the four strategies move a part that far past the work area back to its edge
-(`PlateNester.PullInside`); a part farther out is left for the validation to refuse.
+(`PlateNester.PulledInside`); a part farther out is left for the validation to refuse. The part is
+measured by its own turned outline, as the validation measures it: where a file's rounding leaves an
+arc's ends at two radii, the turned program's box can end up to 0.00001 short of the outline.
+A part whose arcs are off by more than that can still be refused.
 
 ## Lattice fill rules
 

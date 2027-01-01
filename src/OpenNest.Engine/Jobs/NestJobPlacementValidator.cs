@@ -113,7 +113,8 @@ internal static class NestJobPlacementValidator
         return new ShapeTopology(perimeter, cutouts);
     }
 
-    private static Shape TransformContour(Shape source, NestJobPlacement placement)
+    /// <summary>A contour of the job's geometry as <paramref name="placement"/> puts it.</summary>
+    internal static Shape TransformContour(Shape source, NestJobPlacement placement)
     {
         var contour = (Shape)source.Clone();
         contour.Rotate(placement.Rotation);

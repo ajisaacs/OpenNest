@@ -29,6 +29,7 @@ internal sealed class PlateNester : IPlateNester
     private readonly Func<Plate, PlateFiller> fillerFactory;
     private readonly OrderedPlateNester restrictedRotationNester = new();
     private readonly CandidatePlacementContext context = new();
+    private readonly Dictionary<string, Shape> perimeters = new(StringComparer.Ordinal);
 
     /// <param name="fillerFactory">Builds the trial's filler; injectable for tests.</param>
     internal PlateNester(Func<Plate, PlateFiller> fillerFactory)
@@ -68,47 +69,58 @@ internal sealed class PlateNester : IPlateNester
         if (parts == null)
             throw new InvalidOperationException("Filler returned null placements.");
 
-        PullInside(parts, request.Stock.WorkArea);
-        return new PlateCandidate(context.MapPlacements(parts));
+        return new PlateCandidate(
+            context.MapPlacements(parts).ConvertAll(pose => PulledInside(pose, request)));
     }
 
     /// <summary>
-    /// Moves a part that ends within the fillers' tolerance past the work area back to its edge.
-    /// The fillers keep a part, or an interlocked pair, that fits their area to within the
-    /// geometry tolerance (<see cref="NestTolerances.WorkAreaSlack"/>), while the runner's
-    /// candidate validation holds the work area far closer and refuses the whole plate. The move
-    /// is a small part of the spacing slack, so the part's neighbors stay legal. A part the
-    /// validation already accepts is not touched, and one farther out is left for it to refuse.
+    /// The pose, moved back to the work area's edge when the part ends within the fillers'
+    /// tolerance past it. The fillers keep a part, or an interlocked pair, that fits their area
+    /// to within the geometry tolerance (<see cref="NestTolerances.WorkAreaSlack"/>), while the
+    /// runner's candidate validation holds the work area far closer and refuses the whole plate.
+    /// The move is a small part of the spacing slack, so the part's neighbors stay legal. A part
+    /// the validation already accepts is not touched, and one farther out is left for it to refuse.
+    /// The part is measured as the validation does: where rounded arc ends leave two radii, the
+    /// box of a turned program can differ from its turned contour's by the same tolerance.
     /// </summary>
-    internal static void PullInside(IEnumerable<Part> parts, Box workArea)
+    private NestJobPlacement PulledInside(NestJobPlacement pose, PlatePlacementRequest request)
     {
-        foreach (var part in parts)
+        if (PerimeterOf(pose.PartId, request) is not { } perimeter)
+            return pose;
+        var workArea = request.Stock.WorkArea;
+        var box = NestJobPlacementValidator.TransformContour(perimeter, pose).BoundingBox;
+        var x = Pull(workArea.Left - box.Left, box.Right - workArea.Right);
+        var y = Pull(workArea.Bottom - box.Bottom, box.Top - workArea.Top);
+        return x == 0 && y == 0 ? pose : pose with { X = pose.X + x, Y = pose.Y + y };
+    }
+
+    /// <summary>The requirement's own outline, or null when it cannot be read.</summary>
+    private Shape PerimeterOf(string partId, PlatePlacementRequest request)
+    {
+        if (!perimeters.TryGetValue(partId, out var perimeter))
         {
-            if (part == null)
-                continue;
-            var box = part.BoundingBox;
-            var x = Pull(workArea.Left - box.Left, box.Right - workArea.Right);
-            var y = Pull(workArea.Bottom - box.Bottom, box.Top - workArea.Top);
-            if (x != 0 || y != 0)
-                part.Offset(x, y);
+            var part = request.Parts.First(candidate => candidate.Id == partId);
+            perimeters[partId] = perimeter = JobPartGeometry.TryRead(part.Geometry)?.Perimeter;
         }
+        return perimeter;
     }
 
     /// <summary>
     /// The move along one axis for a part <paramref name="under"/> past the low edge and
     /// <paramref name="over"/> past the high edge (negative when inside): back to the edge it
-    /// passed, when that is within the fillers' tolerance and leaves the other edge inside.
+    /// passed, when that is within reach and the part fits between the two edges.
     /// </summary>
     private static double Pull(double under, double over)
     {
-        if (InReach(under) && over + under <= 0)
+        if (under + over > NestJobPlacementValidator.WorkAreaTolerance)
+            return 0;
+        if (InReach(under))
             return under;
-        if (InReach(over) && under + over <= 0)
-            return -over;
-        return 0;
+        return InReach(over) ? -over : 0;
     }
 
+    // The fillers' tolerance is on the program's box, and the outline may reach as far past it.
     private static bool InReach(double overhang) =>
         overhang > NestJobPlacementValidator.WorkAreaTolerance
-        && overhang <= NestTolerances.WorkAreaSlack;
+        && overhang <= 2 * NestTolerances.WorkAreaSlack;
 }

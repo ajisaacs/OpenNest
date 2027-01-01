@@ -124,6 +124,79 @@ public class StripWorkAreaTests
         Validate(candidate, stock, part);
     }
 
+    /// <summary>
+    /// A part whose lowest point is where an arc starts, 0.000005 nearer the arc's center than
+    /// the arc ends, as coordinates rounded for a file leave it. The program's box takes the
+    /// point as written, the outline the arc's own radius, which reaches a little lower.
+    /// </summary>
+    private static Program ArcWithUnevenRadii(out double lowest)
+    {
+        var center = new Vector(1, 2);
+        var start = center + new Vector(0.999995, 0).Rotate(-System.Math.PI / 3);
+        lowest = start.Y;
+        var program = new Program();
+        program.MoveTo(1, 3);
+        program.LineTo(0, 3);
+        program.LineTo(0, 2);
+        program.LineTo(start);
+        program.ArcTo(new Vector(1, 3), center, RotationType.CCW);
+        return program;
+    }
+
+    [Fact]
+    public void PartWhoseOutlineReachesPastItsProgramsBox_IsMovedBackToTheEdge()
+    {
+        var stock = SmallSheet();
+        var program = ArcWithUnevenRadii(out var lowest);
+        var part = new NestJobPart("arc", PartGeometrySnapshot.FromProgram(program), 1);
+
+        // The program's box stands exactly on the work area's bottom edge.
+        var location = new Vector(5, 1 - lowest);
+        var candidate = PlaceAt(stock, part, location);
+
+        Assert.InRange(Assert.Single(candidate.Placements).Y - location.Y, 0.000004, 0.000005);
+        Validate(candidate, stock, part);
+    }
+
+    /// <summary>The filler's tolerance and the outline's reach past the box add up.</summary>
+    [Fact]
+    public void PartPastTheEdgeByBothItsBoxAndItsOutline_IsMovedBackToTheEdge()
+    {
+        var stock = SmallSheet();
+        var program = ArcWithUnevenRadii(out var lowest);
+        var part = new NestJobPart("arc", PartGeometrySnapshot.FromProgram(program), 1);
+
+        var candidate = PlaceAt(stock, part, new Vector(5, 1 - lowest - 0.000009));
+
+        Validate(candidate, stock, part);
+    }
+
+    /// <summary>A part as tall as the work area, but for the last bit of a rounded sum.</summary>
+    [Fact]
+    public void PartThatFillsTheWorkArea_IsMovedBackOntoIt()
+    {
+        var stock = SmallSheet();
+        var height = 8 + 2e-15;
+        var part = new NestJobPart(
+            "tall", PartGeometrySnapshot.FromProgram(TestDrawingFactory.Rectangle(4, height)), 1);
+
+        var candidate = PlaceAt(stock, part, new Vector(5, 1.000005));
+
+        Validate(candidate, stock, part);
+    }
+
+    /// <summary>Moving it off one edge would only push it past the other.</summary>
+    [Fact]
+    public void PartTallerThanTheWorkArea_IsNotMoved()
+    {
+        var part = new NestJobPart(
+            "tall", PartGeometrySnapshot.FromProgram(TestDrawingFactory.Rectangle(4, 8.000004)), 1);
+
+        var candidate = PlaceAt(SmallSheet(), part, new Vector(5, 1.000003));
+
+        Assert.Equal(1.000003, Assert.Single(candidate.Placements).Y);
+    }
+
     [Fact]
     public void PartTheValidationAlreadyAccepts_IsNotMoved()
     {
