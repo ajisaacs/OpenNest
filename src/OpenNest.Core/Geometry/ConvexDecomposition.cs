@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using OpenNest.Math;
 using NumericVector = System.Numerics.Vector;
 
 namespace OpenNest.Geometry
@@ -136,9 +137,17 @@ namespace OpenNest.Geometry
             {
                 var currVertex = LowestSet(untested, words);
 
-                // Every remaining vertex is known not to be an ear: nothing more can be cut.
-                if (currVertex < 0)
-                    break;
+                // Every remaining vertex is known not to be an ear. An outline that ends the
+                // last digits off its start, or runs on past it, leaves two vertices on one
+                // side that each block the other's ears. Taking out the one that bounds no
+                // area frees the rest; without one, nothing more can be cut.
+                var isFlat = currVertex < 0;
+                if (isFlat)
+                {
+                    currVertex = FlatVertex(verts, prevOf, nextOf, ids, n);
+                    if (currVertex < 0)
+                        break;
+                }
 
                 untested[currVertex >> 6] &= ~(1UL << currVertex);
 
@@ -152,9 +161,11 @@ namespace OpenNest.Geometry
                 var curr = verts[currVertex];
                 var next = verts[nextVertex];
 
-                if (IsEar(prev, curr, next, xs, ys, ids, n, out var blocker))
+                var blocker = -1;
+                if (isFlat || IsEar(prev, curr, next, xs, ys, ids, n, out blocker))
                 {
-                    sink.Add(prev, curr, next);
+                    if (!isFlat)
+                        sink.Add(prev, curr, next);
 
                     var packed = System.Array.BinarySearch(ids, 0, n, currVertex);
                     var after = n - packed - 1;
@@ -188,6 +199,30 @@ namespace OpenNest.Geometry
                     firstBlocked[blocker] = currVertex;
                 }
             }
+        }
+
+        /// <summary>
+        /// The remaining vertex whose triangle with its two neighbors is smallest, or -1 when
+        /// none is below the area the clip loop counts as contact.
+        /// </summary>
+        private static int FlatVertex(Vector[] verts, int[] prevOf, int[] nextOf, int[] ids, int n)
+        {
+            var flattest = -1;
+            var least = Tolerance.Epsilon;
+            for (var i = 0; i < n; i++)
+            {
+                var prev = verts[prevOf[ids[i]]];
+                var curr = verts[ids[i]];
+                var next = verts[nextOf[ids[i]]];
+                var twiceArea = System.Math.Abs(Cross(prev, curr, next));
+                if (twiceArea < least)
+                {
+                    least = twiceArea;
+                    flattest = ids[i];
+                }
+            }
+
+            return flattest;
         }
 
         [System.ThreadStatic]

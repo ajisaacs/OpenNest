@@ -255,7 +255,11 @@ approximations. A pair is reported when its total shared area exceeds
 `Tolerance.Epsilon` (`0.00001` square units). Contact and rounding dust below that
 are not overlap. The engine's `Collision` kernel instead drops each convex fragment
 at or below that area, so a sliver it splits into small fragments can read clear
-there while this diagnostic reports it. Rounding to the 1e-8 grid can move an area
+there while this diagnostic reports it. The kernel clips triangles cut from each outline
+(`ConvexDecomposition`). An outline entered partway along a side can end the last digits off
+its start, or run on past it; where no more triangles can be cut, a point there that bounds
+no area is dropped and the cutting goes on, so the triangles cover the whole part.
+Rounding to the 1e-8 grid can move an area
 that is within rounding error of the threshold to either side of it, in either
 direction relative to the kernel. Floating-point coordinates still have finite
 resolution.

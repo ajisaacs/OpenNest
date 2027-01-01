@@ -97,6 +97,48 @@ public class CompactorOverlapPushTests
         Assert.Equal(0, direction == PushDirection.Left ? bounds.Left : bounds.Bottom, 6);
     }
 
+    [Theory]
+    [InlineData(PushDirection.Left)]
+    [InlineData(PushDirection.Right)]
+    [InlineData(PushDirection.Down)]
+    [InlineData(PushDirection.Up)]
+    public void OnTopOfASolidPartEnteredMidSide_PushesOffIt(PushDirection direction)
+    {
+        // Relative moves, as converted files hold them: the last point misses the first by the
+        // last digits, and half the part was left out of the overlap test.
+        var program = new Program(Mode.Incremental);
+        program.Codes.Add(new RapidMove(new Vector(1.0891, 1.6334)));
+        var moves = new (double X, double Y)[]
+            { (1.1386, 0), (0, 3.6322), (-5.0366, 0), (0, -3.6322), (3.898, 0) };
+        foreach (var (x, y) in moves)
+            program.Codes.Add(new LinearMove(new Vector(x, y)));
+        var solid = new Part(new Drawing("solid", program), new Vector(15, 15));
+        solid.UpdateBounds();
+
+        foreach (var along in new[] { 0.1, 0.5, 0.9 })
+        {
+            foreach (var up in new[] { 0.1, 0.5, 0.9 })
+            {
+                var moving = Rectangle(
+                    solid.Left + along * solid.BoundingBox.Length - 0.5,
+                    solid.Bottom + up * solid.BoundingBox.Width - 0.5, 1, 1);
+                var plate = PlateWith(0.25, solid, moving);
+
+                Push(plate, direction, moving);
+
+                var bounds = moving.BoundingBox;
+                var toEdge = direction switch
+                {
+                    PushDirection.Left => bounds.Left,
+                    PushDirection.Right => 200 - bounds.Right,
+                    PushDirection.Down => bounds.Bottom,
+                    _ => 200 - bounds.Top,
+                };
+                Assert.Equal(0, toEdge, 6);
+            }
+        }
+    }
+
     // Holes a 20 x 10 bar's leading side, or its corner, passes over inside a solid plate.
     public static TheoryData<string, double, bool> SmallHoles()
     {
