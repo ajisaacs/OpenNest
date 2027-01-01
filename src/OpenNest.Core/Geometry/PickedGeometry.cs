@@ -26,21 +26,24 @@ namespace OpenNest.Geometry
             DrawingView view,
             List<Entity> entities,
             List<Entity> symbols,
+            List<Arc> cornerArcs,
             IReadOnlyCollection<Entity> notCut)
         {
-            Entities = entities;
+            Entities = [.. entities.Union(cornerArcs)];
             Symbols = symbols;
 
             // A block's copy of the edge can stand in for the drawing's own.
             var edge = view.Outline.Entities.ToHashSet();
             var isStoodInFor = !edge.IsSubsetOf(entities);
-            OpenLines = Geometry.OpenLines.Find(
+            var open = Geometry.OpenLines.Find(
                 view.Outline,
                 entities.Where(e => IsCut(e)
                     && !IsBreak(e)
                     && !notCut.Contains(e)
                     && !edge.Contains(e)
+                    && !cornerArcs.Contains(e)
                     && !(isStoodInFor && IsRepeated(e, edge))));
+            OpenLines = [.. open, .. cornerArcs];
         }
 
         /// <summary>The part's entities, the drawing's own first.</summary>
@@ -55,6 +58,8 @@ namespace OpenNest.Geometry
         /// <summary>
         /// Those of <see cref="Entities"/> that are inside the part and close nothing, such as
         /// fold lines and a chamfer's inner line: cut as well, they would leave its outline open.
+        /// With them are the arcs that round a corner its outline runs past, which are outside the
+        /// part where the corner goes in.
         /// </summary>
         public IReadOnlyList<Entity> OpenLines { get; }
 
@@ -70,15 +75,19 @@ namespace OpenNest.Geometry
             IEnumerable<IReadOnlyList<Entity>> inserts,
             IReadOnlyCollection<Entity> always)
         {
-            var own = drawn
+            var all = drawn.ToList();
+            var own = all
                 .Where(e => always.Contains(e) || DrawingViews.Holds(view, e))
                 .ToList();
-            var added = inserts
+            var blocks = inserts.ToList();
+            var added = blocks
                 .Select(insert => insert.Where(e => DrawingViews.Holds(view, e)).ToList())
                 .Where(insert => insert.Count > 0)
                 .ToList();
+            var withOutline = blocks.Where(insert => insert.Any(view.Outline.Entities.Contains));
+            var cornerArcs = CornerArcs(view, all.Concat(withOutline.SelectMany(insert => insert)));
             if (added.Count == 0)
-                return new PickedGeometry(view, own, [], always);
+                return new PickedGeometry(view, own, [], cornerArcs, always);
 
             // Only a closed outline of the drawing's settles that a block's is a copy. Loose
             // lines may leave the part open, and a bend's line is not cut.
@@ -133,7 +142,18 @@ namespace OpenNest.Geometry
                 loose.AddRange(Chains(kept.Skip(before).Where(IsCut)));
             }
 
-            return new PickedGeometry(view, kept, symbols, always);
+            return new PickedGeometry(view, kept, symbols, cornerArcs, always);
+        }
+
+        // Cut with the sharp corner, such an arc would only cut across it.
+        private static List<Arc> CornerArcs(DrawingView view, IEnumerable<Entity> drawn)
+        {
+            var edges = view.Outline.Entities.OfType<Line>().ToList();
+            return drawn
+                .OfType<Arc>()
+                .Where(arc => IsCut(arc)
+                    && CornerChange.ToRounded(arc, edges) != null)
+                .ToList();
         }
 
         // Cut open on purpose. A file gives its entities a layer of its own by that name.

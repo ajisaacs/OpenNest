@@ -18,6 +18,8 @@ namespace OpenNest.Controls
         Include,
         AddRadiusDimension,
         AddDiameterDimension,
+        UseRoundedCorner,
+        UseSharpCorner,
         SeparatePart,
         SeparateAllParts,
     }
@@ -249,6 +251,8 @@ namespace OpenNest.Controls
                 menu.Items.Add(diameter);
             }
 
+            AddCornerItems(menu, selection);
+
             if (SeparablePartCount >= 2)
             {
                 menu.Items.Add(new ToolStripSeparator());
@@ -263,6 +267,47 @@ namespace OpenNest.Controls
             menu.Closed += (s, e) => BeginInvoke(new Action(menu.Dispose));
             menu.Show(this, location);
         }
+
+        // Offered on an arc between two edges, whichever way the corner is cut now.
+        private void AddCornerItems(ContextMenuStrip menu, List<Entity> selection)
+        {
+            var arcs = selection.OfType<Arc>().ToList();
+            var toRound = arcs.Where(arc => FindCornerChange(arc, true) != null).ToList();
+            var toSharpen = arcs.Where(arc => FindCornerChange(arc, false) != null).ToList();
+            if (toRound.Count + toSharpen.Count == 0)
+                return;
+
+            menu.Items.Add(new ToolStripSeparator());
+            AddItem("Use Rounded Corner", EntityAction.UseRoundedCorner, toRound);
+            AddItem("Use Sharp Corner", EntityAction.UseSharpCorner, toSharpen);
+
+            void AddItem(string text, EntityAction action, List<Arc> corners)
+            {
+                if (corners.Count == 0)
+                    return;
+                var item = new ToolStripMenuItem(corners.Count == 1 ? text : text + "s");
+                item.Click += (s, e) => RaiseEntityAction(action, corners);
+                menu.Items.Add(item);
+            }
+        }
+
+        /// <summary>
+        /// What cutting the corner at <paramref name="arc"/> rounded, or sharp, would change; null
+        /// when it is no corner of what is cut, or is cut that way already.
+        /// </summary>
+        internal CornerChange FindCornerChange(Arc arc, bool isRounded)
+        {
+            var lines = Entities.OfType<Line>().Where(IsCut).ToList();
+            return isRounded ? CornerChange.ToRounded(arc, lines)
+                : IsCut(arc) ? CornerChange.ToSharp(arc, lines)
+                : null;
+        }
+
+        private bool IsCut(Entity entity) =>
+            entity.IsVisible
+            && entity.Layer is { IsVisible: true }
+            && !IsExcluded(entity)
+            && RoleOf(entity) == EntityRole.Cut;
 
         /// <summary>Adds every selectable entity joined end to end to the current selection.</summary>
         public void SelectChain()

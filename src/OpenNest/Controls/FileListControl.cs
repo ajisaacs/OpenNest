@@ -124,6 +124,12 @@ namespace OpenNest.Controls
         /// </summary>
         public DimensionCheckResult DimensionFindings { get; set; } = DimensionCheckResult.None;
 
+        /// <summary>
+        /// Whether the user made a corner rounded or sharp since <see cref="StartPart"/>, which
+        /// moves edges without changing their IDs.
+        /// </summary>
+        public bool HasChangedCorners { get; set; }
+
         private HashSet<Guid> startIds;
         private HashSet<Guid> startExcluded = new();
         private List<(Vector, Vector, BendDirection, double?, double?)> startBends;
@@ -138,6 +144,7 @@ namespace OpenNest.Controls
             startBends = BendSettings();
             startFactor = TotalFactor;
             startTreadSide = TreadSide;
+            HasChangedCorners = false;
         }
 
         /// <summary>
@@ -147,6 +154,7 @@ namespace OpenNest.Controls
         public bool IsPartEdited =>
             startIds == null
             || IsFlipped
+            || HasChangedCorners
             || TreadSide != startTreadSide
             || System.Math.Abs(TotalFactor / startFactor - 1) > 1e-9
             || LabelBox != null

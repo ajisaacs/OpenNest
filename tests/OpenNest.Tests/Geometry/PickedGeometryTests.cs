@@ -52,6 +52,50 @@ public class PickedGeometryTests
         AssertSame(pieces, Part(pieces, Rect(0, 0, 12, 8)));
     }
 
+    // An L whose edges run past both arcs. The one at (12, 8) is inside the sharp outline, the one
+    // where the L goes in, at (6, 4), outside it.
+    [Fact]
+    public void ArcsThatRoundTheOutlinesCorners_AreOnThePart_ButNotCut()
+    {
+        List<Entity> edges = [.. Loop((0, 0), (12, 0), (12, 8), (6, 8), (6, 4), (0, 4))];
+        var outer = new Arc(new Vector(11, 7), 1, 0, Pi / 2);
+        var inner = new Arc(new Vector(5, 5), 1, Pi * 3 / 2, 0);
+        var elsewhere = new Arc(new Vector(2, 6), 1, Pi * 3 / 2, 0);
+
+        var part = Part([.. edges, outer, inner, elsewhere]);
+
+        AssertSame([.. edges, outer, inner], part);
+        Assert.Equal([outer, inner], part.OpenLines);
+    }
+
+    [Fact]
+    public void ArcsThatRoundTheCornersOfAPartInABlock_AreOnThePart_ButNotCut()
+    {
+        List<Entity> edges = [.. Loop((0, 0), (12, 0), (12, 8), (6, 8), (6, 4), (0, 4))];
+        var outer = new Arc(new Vector(11, 7), 1, 0, Pi / 2);
+        var inner = new Arc(new Vector(5, 5), 1, Pi * 3 / 2, 0);
+
+        var part = Part([], [.. edges, outer, inner]);
+
+        AssertSame([.. edges, outer, inner], part);
+        Assert.Equal([outer, inner], part.OpenLines);
+    }
+
+    // So shallow a corner that its arc alone would count as an open line.
+    [Fact]
+    public void TheArcOfAShallowCorner_IsLeftOutOnce()
+    {
+        List<Entity> edges = [.. Loop((0, 0), (12, 0), (12, 4), (6, 8), (0, 8))];
+        var (half, radius) = (System.Math.Atan2(4, 6) / 2, 2.0);
+        var center = new Vector(6 - radius * System.Math.Tan(half), 8 - radius);
+        var arc = new Arc(center, radius, Pi / 2 - 2 * half, Pi / 2);
+
+        var part = Part([.. edges, arc]);
+
+        Assert.Same(arc, Assert.Single(part.OpenLines));
+        Assert.Equal(6, part.Entities.Count);
+    }
+
     [Fact]
     public void AnEdgeOnlyPartlyRepeated_IsKept()
     {

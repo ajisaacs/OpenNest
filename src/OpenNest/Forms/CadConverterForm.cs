@@ -1790,6 +1790,11 @@ namespace OpenNest.Forms
                         e.Action == EntityAction.AddRadiusDimension ? DimensionKind.Radius : DimensionKind.Diameter);
                     return;
 
+                case EntityAction.UseRoundedCorner:
+                case EntityAction.UseSharpCorner:
+                    ChangeCorners(item, e.Entities, e.Action == EntityAction.UseRoundedCorner);
+                    return;
+
                 case EntityAction.Exclude:
                     foreach (var entity in e.Entities)
                         item.ExcludedEntityIds.Add(entity.Id);
@@ -1810,17 +1815,22 @@ namespace OpenNest.Forms
                     };
                     foreach (var entity in e.Entities)
                     {
-                        item.ExcludedEntityIds.Remove(entity.Id);
-                        if (role == EntityRoles.Default(entity))
-                            item.EntityRoles.Remove(entity.Id);
-                        else
-                            item.EntityRoles[entity.Id] = role;
+                        IncludeAs(item, entity, role);
                     }
                     break;
             }
 
             OnFilterChanged(this, EventArgs.Empty);
             entityView1.Invalidate();
+        }
+
+        private static void IncludeAs(FileListItem item, Entity entity, EntityRole role)
+        {
+            item.ExcludedEntityIds.Remove(entity.Id);
+            if (role == EntityRoles.Default(entity))
+                item.EntityRoles.Remove(entity.Id);
+            else
+                item.EntityRoles[entity.Id] = role;
         }
 
         private static void SyncSuppressedState(FileListItem item)

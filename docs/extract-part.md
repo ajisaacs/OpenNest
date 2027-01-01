@@ -102,7 +102,8 @@ the block inserts not yet brought in, one list an insert.
   this exact shape counts: from each end of an arc a line runs on, tangent to the arc and in
   line with an edge of the arc's layer that ends there, and the two meet where no other line ends.
   `RawEntities` keeps them, as dimensions measure to the sharp corner. An edge drawn whole to the
-  corner, past the arc, is kept: nothing in the file says which of the two is the part's.
+  corner, past the arc, is kept: nothing in the file says which of the two is the part's, and the
+  user [chooses](#corners-drawn-both-ways).
 - **Where an outline runs.** Lines are joined end to end in the order of the file. Where others
   are joined to an outline, such as the inner line of a chamfer and its miters, that can end up on
   them, so `OuterBoundary` follows the outside of them all instead:
@@ -237,6 +238,23 @@ Known limits:
   up less than a third of the part, such as the outer circle of a countersink.
 - A drawing whose view is the whole file opens on **Part** with all its lines, unless **Use This
   Part** is clicked.
+
+### Corners drawn both ways
+
+Where edges run past an arc to the sharp corner, the outline is the sharp one. **Use This Part**
+puts the arc on the part too, excluded, also where the corner goes in and the arc is outside the
+outline (`PickedGeometry`). Right-clicking an arc on **Part** offers **Use Rounded Corner** when two
+edges reach it and at least one runs on toward the corner its tangents meet in, and **Use Sharp
+Corner** when two edges end at it. `CornerChange` (Core) works out both:
+
+- Rounded ends the edges at the arc, excludes lines that lie between it and the corner, and
+  cuts the arc, whatever its role was. A corner is not offered when an edge runs on
+  beyond it or stops short of it, at a smaller arc.
+- Sharp carries the edges on to the corner and excludes the arc.
+- Edges within 0.001 of the tangent count, looser than import, which changes things unasked.
+- The edges are replaced by copies with the same ids, in what Simplify starts from as well. A
+  corner whose edges hold a breakoff or a tabbed cutout is refused, as tabs are placed by distance
+  along them. An arc Simplify made is not made sharp, as Simplify would put it back.
 
 ### Block inserts drawn over the part
 

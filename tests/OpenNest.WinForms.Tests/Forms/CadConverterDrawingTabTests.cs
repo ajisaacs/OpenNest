@@ -12,6 +12,7 @@ using OpenNest.Forms;
 using OpenNest.Geometry;
 using OpenNest.IO;
 using static OpenNest.WinForms.Tests.FormTesting;
+using Arc = OpenNest.Geometry.Arc;
 using Circle = OpenNest.Geometry.Circle;
 using Entity = OpenNest.Geometry.Entity;
 using Layer = OpenNest.Geometry.Layer;
@@ -496,6 +497,10 @@ public class CadConverterDrawingTabTests
 
         public List<string> Warnings { get; } = [];
 
+        public string? Notice { get; private set; }
+
+        internal override void ReportCornerNotice(string message) => Notice = message;
+
         internal override bool ConfirmNewPart(string message)
         {
             Asked++;
@@ -663,6 +668,150 @@ public class CadConverterDrawingTabTests
             [Across(Plate, plate), Up(Plate, plate), Across(Edge, edge), Up(Edge, edge)],
             [],
             test);
+
+    private const double Pi = System.Math.PI;
+
+    // An L of 72 sq in. whose edges run on past the arcs, all the way to two corners: one of
+    // radius 2 at (16, 18), and one of radius 1 where the L goes in, at (10, 14).
+    private static void WithCornersDrawnBothWays(Action<QuietForm, FileListItem, Arc[]> test)
+    {
+        var outer = new Arc(new Vector(14, 16), 2, 0, Pi / 2);
+        var inner = new Arc(new Vector(9, 15), 1, Pi * 3 / 2, 0);
+        WithFile(
+            [
+                .. OnLayer(
+                    new Line(4, 10, 16, 10), new Line(16, 10, 16, 18), new Line(16, 18, 10, 18),
+                    new Line(10, 18, 10, 14), new Line(10, 14, 4, 14), new Line(4, 14, 4, 10),
+                    outer, inner),
+                .. Rectangle(Edge),
+            ],
+            [Across(Plate)], [], (form, item) =>
+            {
+                Assert.True(form.UsePart());
+                test(form, item, item.Entities.OfType<Arc>().ToArray());
+            });
+    }
+
+    private const double Sharp = 72;
+    private const double Rounded = 72 - 4 * (1 - Pi / 4) + (1 - Pi / 4);
+
+    private static double CutArea(QuietForm form) => Assert.Single(form.GetDrawings()).Area;
+
+    private static void Ask(QuietForm form, EntityAction action, params Entity[] entities) =>
+        typeof(CadConverterForm)
+            .GetMethod("OnEntityActionRequested", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(form, [form, new EntityActionEventArgs(action, entities)]);
+
+    private static string[] CornerMenu(QuietForm form, params Entity[] selection)
+    {
+        using var menu = new ContextMenuStrip();
+        typeof(EntityView)
+            .GetMethod("AddCornerItems", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(Field<EntityView>(form, "entityView1"), [menu, selection.ToList()]);
+        return menu.Items.OfType<ToolStripMenuItem>().Select(item => item.Text!).ToArray();
+    }
+
+    [Fact]
+    public void TheArcsOfCornersDrawnSharpToo_AreOnThePart_ButNotCut() =>
+        WithCornersDrawnBothWays((form, item, arcs) =>
+        {
+            Assert.Equal(2, arcs.Length);
+            Assert.All(arcs, arc => Assert.Contains(arc.Id, item.LeftOutIds));
+            Assert.Equal(Sharp, CutArea(form), 4);
+            Assert.False(item.IsPartEdited);
+        });
+
+    [Fact]
+    public void CornersCanBeMadeRounded_AndSharpAgain() =>
+        WithCornersDrawnBothWays((form, item, arcs) =>
+        {
+            var source = Snapshot(item.Source);
+            Assert.Equal(["Use Rounded Corners"], CornerMenu(form, arcs));
+            Assert.Empty(CornerMenu(form, item.Entities.OfType<Line>().First()));
+
+            Ask(form, EntityAction.UseRoundedCorner, arcs);
+
+            Assert.Equal(Rounded, CutArea(form), 3);
+            Assert.Equal("", Field<Label>(form, "lblLeftOut").Text);
+            Assert.True(item.IsPartEdited);
+            Assert.Equal(["Use Sharp Corner"], CornerMenu(form, arcs[0]));
+
+            Ask(form, EntityAction.UseSharpCorner, arcs);
+
+            Assert.Equal(Sharp, CutArea(form), 4);
+            Assert.Equal(["Use Rounded Corners"], CornerMenu(form, arcs));
+            Assert.Equal(source, Snapshot(item.Source));
+        });
+
+    // The edges may be a nest's own, which keeps them unless the window is accepted.
+    [Fact]
+    public void MakingACornerRounded_LeavesTheEdgesItHad() =>
+        WithCornersDrawnBothWays((form, item, arcs) =>
+        {
+            var edges = item.Entities.OfType<Line>().ToList();
+            var lengths = edges.Select(edge => edge.Length).ToList();
+
+            Ask(form, EntityAction.UseRoundedCorner, arcs);
+
+            Assert.Equal(lengths, edges.Select(edge => edge.Length));
+            Assert.Equal(edges.Select(e => e.Id), item.Entities.OfType<Line>().Select(e => e.Id));
+        });
+
+    [Fact]
+    public void ACornerUnderABreakoff_IsNotChanged() =>
+        WithCornersDrawnBothWays((form, item, arcs) =>
+        {
+            item.Breakoffs.Add(new Breakoffs.Breakoff
+            {
+                EdgeIds = [item.Entities.OfType<Line>().First(line => line.BoundingBox.Right > 15.9
+                    && line.BoundingBox.Top > 17.9).Id],
+            });
+            var outer = arcs.Single(arc => arc.Radius > 1.5);
+
+            Ask(form, EntityAction.UseRoundedCorner, outer);
+
+            Assert.StartsWith("A breakoff or tabbed cutout uses this corner", form.Notice);
+            Assert.Contains(outer.Id, item.ExcludedEntityIds);
+            Assert.False(item.HasChangedCorners);
+        });
+
+    [Theory]
+    [InlineData(EntityAction.Etch)]
+    [InlineData(EntityAction.Display)]
+    public void AnArcThatWasNotCut_IsCutOnceItsCornerIsRounded(EntityAction action) =>
+        WithCornersDrawnBothWays((form, _, arcs) =>
+        {
+            Ask(form, action, arcs);
+
+            Ask(form, EntityAction.UseRoundedCorner, arcs);
+
+            Assert.Equal(Rounded, CutArea(form), 3);
+        });
+
+    [Fact]
+    public void ACornerSimplifyRounded_IsNotMadeSharp() =>
+        WithCornersDrawnBothWays((form, item, arcs) =>
+        {
+            Ask(form, EntityAction.UseRoundedCorner, arcs);
+            item.OriginalEntities = [.. item.Entities.Except(arcs)];
+
+            Ask(form, EntityAction.UseSharpCorner, arcs);
+
+            Assert.StartsWith("Simplify made this arc", form.Notice);
+            Assert.Equal(Rounded, CutArea(form), 3);
+        });
+
+    // Simplify starts again from the geometry it kept.
+    [Fact]
+    public void ACornerMadeRounded_StaysRoundedInWhatSimplifyStartsFrom() =>
+        WithCornersDrawnBothWays((form, item, arcs) =>
+        {
+            item.OriginalEntities = [.. item.Entities];
+
+            Ask(form, EntityAction.UseRoundedCorner, arcs);
+
+            Assert.Equal(item.Entities, item.OriginalEntities);
+        });
 
     private static void WithFile(
         List<Entity> entities,

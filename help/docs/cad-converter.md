@@ -81,6 +81,10 @@ they're for.
       choose **Include** to bring it back.
     - **Add Radius Dimension** and **Add Diameter Dimension** (circles and arcs only):
       see [Dimensions](#dimensions).
+    - **Use Rounded Corner** and **Use Sharp Corner** (arcs between two straight edges only):
+      cut the corner along the arc, or straight out to the point. Use these when a drawing
+      shows a corner both ways and the wrong one is cut. The arc is gray while the corner is
+      sharp. A corner that **Simplify** rounded can't be made sharp.
 
 Text in the file isn't cut. To engrave it, right-click the text and choose
 **Convert "…" to Geometry**; OpenNest asks for an engraving font (`.CHR`) the first
@@ -398,7 +402,8 @@ Check the part before accepting:
   drawing list says how many. If one is a real cut, such as a slit, right-click it and choose
   **Include**.
 - Where a drawing also extends the edges of a rounded corner to a sharp point, as many do for
-  dimensioning, the radius is cut and the extensions are left out.
+  dimensioning, the radius is cut and the extensions are left out. If a corner still comes out
+  sharp on the **Part** tab, right-click its gray arc and choose **Use Rounded Corner**.
 - Closed shapes inside the part are always kept, and so is anything that looks like a notch
   or like a hole with a gap in it.
 - When a closed shape inside takes up more than a third of the part both ways, nothing is left out:
