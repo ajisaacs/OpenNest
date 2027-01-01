@@ -4,6 +4,7 @@ using OpenNest.CNC;
 using OpenNest.Engine.Jobs;
 using OpenNest.Engine.Jobs.Placement;
 using OpenNest.Engine.Jobs.Placement.Fillers;
+using OpenNest.Engine.Tests.NestingEngines;
 using OpenNest.Geometry;
 
 namespace OpenNest.Engine.Tests.Jobs;
@@ -13,7 +14,7 @@ namespace OpenNest.Engine.Tests.Jobs;
 /// part past it, and the runner's candidate validation then threw the whole plate away: the
 /// staircase sort restacked interlocked rows a full spacing apart, lengthening a fill that already
 /// reached the sheet edge, and the fillers keep a pair that fits its area only to within the
-/// geometry tolerance, which the validation does not allow.
+/// geometry tolerance, which could be more than the validation allows.
 /// </summary>
 public class StripWorkAreaTests
 {
@@ -185,24 +186,104 @@ public class StripWorkAreaTests
         Validate(candidate, stock, part);
     }
 
+    private static NestJobPart TallPlate(double height) =>
+        new("tall", PartGeometrySnapshot.FromProgram(TestDrawingFactory.Rectangle(4, height)), 1);
+
+    /// <summary>
+    /// A part may be larger than the work area by the layout check's own slack, wherever in the
+    /// fillers' tolerance it was put down.
+    /// </summary>
+    [Theory]
+    [InlineData(1.000003)]
+    [InlineData(1.00001)]
+    [InlineData(0.999986)]
+    public void PartALittleTallerThanTheWorkArea_IsAccepted(double y)
+    {
+        var stock = SmallSheet();
+        var part = TallPlate(8.000006);
+
+        var candidate = PlaceAt(stock, part, new Vector(5, y));
+
+        Validate(candidate, stock, part);
+    }
+
     /// <summary>Moving it off one edge would only push it past the other.</summary>
     [Fact]
-    public void PartTallerThanTheWorkArea_IsNotMoved()
+    public void PartTallerThanTheWorkArea_IsNotMovedAndIsRefused()
     {
-        var part = new NestJobPart(
-            "tall", PartGeometrySnapshot.FromProgram(TestDrawingFactory.Rectangle(4, 8.000004)), 1);
+        var stock = SmallSheet();
+        var part = TallPlate(8.000015);
 
-        var candidate = PlaceAt(SmallSheet(), part, new Vector(5, 1.000003));
+        var candidate = PlaceAt(stock, part, new Vector(5, 1));
 
-        Assert.Equal(1.000003, Assert.Single(candidate.Placements).Y);
+        Assert.Equal(1, Assert.Single(candidate.Placements).Y);
+        Assert.Throws<InvalidOperationException>(() => Validate(candidate, stock, part));
+    }
+
+    /// <summary>
+    /// What is placed a few millionths past the work area also passes the final layout check, whose
+    /// area budget is the work area's: the parts here leave no area over on a full-size sheet.
+    /// </summary>
+    [Theory]
+    [InlineData("Lattice", 96, 1)]
+    [InlineData("Strip", 96, 1)]
+    [InlineData("Default", 96, 1)]
+    [InlineData("Lattice", 48, 2)]
+    [InlineData("Strip", 48, 2)]
+    public void PartsThatCoverTheWorkArea_PassTheLayoutCheck(
+        string strategy, double length, int count)
+    {
+        var stock = new NestPlateStock("sheet", new Size(48, 96), 1, 0, new Spacing(0, 0, 0, 0));
+        var part = new NestJobPart("full", PartGeometrySnapshot.FromProgram(
+            TestDrawingFactory.Rectangle(length, 48.000006)), count);
+        var job = new NestJob([part], [stock], new NestJobOptions(strategy));
+
+        var result = NestingEngineRegistry.Create(strategy).Solve(job);
+
+        LayoutAssert.Valid(job, result);
+        Assert.Equal(count, result.Plates.Sum(plate => plate.Placements.Count));
+    }
+
+    /// <summary>Fixed rotations take another path, which once skipped the big part.</summary>
+    [Theory]
+    [InlineData("Lattice")]
+    [InlineData("Strip")]
+    public void FixedRotationPartThatCoversTheWorkArea_PassesTheLayoutCheck(string strategy)
+    {
+        NestJobPart Part(string id, double length, double width, int quantity) => new(
+            id, PartGeometrySnapshot.FromProgram(TestDrawingFactory.Rectangle(length, width)),
+            quantity, rotation: RotationPolicy.Fixed(0));
+        var stock = new NestPlateStock("sheet", new Size(8, 10), 1, 0, new Spacing(0, 0, 0, 0));
+        var job = new NestJob([Part("big", 10.000006, 8, 1), Part("small", 2, 1, 6)], [stock],
+            new NestJobOptions(strategy));
+
+        var result = NestingEngineRegistry.Create(strategy).Solve(job);
+
+        LayoutAssert.Valid(job, result);
+        Assert.NotEmpty(result.Plates);
+    }
+
+    /// <summary>Exported dimensions often are a few millionths over the sheet's.</summary>
+    [Theory]
+    [InlineData("Lattice")]
+    [InlineData("Strip")]
+    [InlineData("Default")]
+    public void WholeJobWithAPartALittleTallerThanTheWorkArea_IsPlaced(string strategy)
+    {
+        var job = new NestJob([TallPlate(8.000006)], [SmallSheet()], new NestJobOptions(strategy));
+
+        var result = NestingEngineRegistry.Create(strategy).Solve(job);
+
+        Assert.Equal(NestJobStatus.Complete, result.Status);
+        Assert.Single(result.Plates);
     }
 
     [Fact]
-    public void PartTheValidationAlreadyAccepts_IsNotMoved()
+    public void PartOnTheEdgeButForRounding_IsNotMoved()
     {
         var stock = SmallSheet();
         var part = Plate4x3();
-        // 5e-8 past the top: inside the validation's own tolerance.
+        // 5e-8 past the top.
         var location = new Vector(5, 6.00000005);
 
         var placement = Assert.Single(PlaceAt(stock, part, location).Placements);

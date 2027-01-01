@@ -33,23 +33,17 @@ public class RectanglesRepeatTests : RepeatEngineSafetyTests
     }
 
     [Fact]
-    public void CandidateOutsideTheStricterCertificationBoundsRetainsOrdinaryAllocation()
+    public void LayoutWithAPartALittleOverTheSheetIsRepeated()
     {
-        // MaxRects/layout-check slack accepts this overhang; the candidate validator does not.
-        // This real Solve must pack five times rather than certifying a repeat from that layout.
+        // The packer, the candidate validator and the layout check allow the same overhang, so one
+        // packed sheet certifies the other four.
         var job = Job([Rectangle("a", 10.000006, 9, 5)], [Stock("s", 10, 10)]);
         var batches = new List<RepeatBatch>();
-        var calls = 0;
-        var result = new RectanglesNestingEngine { SheetPacked = _ => calls++, BatchSelected = batches.Add }.Solve(job);
+        var result = new RectanglesNestingEngine { BatchSelected = batches.Add }.Solve(job);
         LayoutAssert.Valid(job, result);
         Assert.Equal(NestJobStatus.Complete, result.Status);
         Assert.Equal(5, result.Plates.Count);
-        Assert.Equal(60, calls);
-        Assert.Equal(5, batches.Count);
-        Assert.All(batches, b => Assert.Equal(1, b.Copies));
-        var candidate = new PlateCandidate(result.Plates[0].Placements);
-        Assert.Throws<InvalidOperationException>(() => NestJobValidator.ValidateCandidate(candidate, job.Plates[0],
-            new Dictionary<string, int> { ["a"] = 5 }, job.Parts.ToDictionary(p => p.Id)));
+        Assert.Equal(5, Assert.Single(batches).Copies);
     }
 
     private static (string, double, double, double) Pose(NestJobPlacement p) => (p.PartId, p.X, p.Y, p.Rotation);

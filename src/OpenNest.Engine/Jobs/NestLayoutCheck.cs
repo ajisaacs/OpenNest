@@ -648,7 +648,8 @@ public static class NestLayoutCheck
     /// ValidateSpacing check can miss - Collision.HasOverlap (and
     /// Part.Intersects, which uses the same algorithm) has been observed
     /// to return false negatives on real, complex production geometry, so
-    /// this check does not depend on it.
+    /// this check does not depend on it. The budget takes in the slack
+    /// parts may reach past each edge (<see cref="NestTolerances.WorkAreaSlack"/>).
     /// </summary>
     private static void ValidateAreaBudget(
         List<Part> parts,
@@ -671,8 +672,9 @@ public static class NestLayoutCheck
     private static double AreaBudget(Plate plate)
     {
         var workArea = plate.WorkArea();
+        const double slack = 2 * NestTolerances.WorkAreaSlack;
         return plate.Outline == null
-            ? workArea.Width * workArea.Length
+            ? (workArea.Width + slack) * (workArea.Length + slack)
             : DrawingJobMapper.FromPlate("plate", plate, null).UsableOutline().Sum(Clipper.Area);
     }
 

@@ -110,7 +110,7 @@ internal static class SheetByStock
                 catch (InvalidOperationException)
                 {
                     // Keep the original one-sheet path if the candidate validator cannot certify
-                    // reuse (including its stricter work-area tolerance). Final job validation still applies.
+                    // reuse. Final job validation still applies.
                     copies = 1;
                 }
             }

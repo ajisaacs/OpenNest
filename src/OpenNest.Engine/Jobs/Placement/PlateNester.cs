@@ -76,10 +76,11 @@ internal sealed class PlateNester : IPlateNester
     /// <summary>
     /// The pose, moved back to the work area's edge when the part ends within the fillers'
     /// tolerance past it. The fillers keep a part, or an interlocked pair, that fits their area
-    /// to within the geometry tolerance (<see cref="NestTolerances.WorkAreaSlack"/>), while the
-    /// runner's candidate validation holds the work area far closer and refuses the whole plate.
-    /// The move is a small part of the spacing slack, so the part's neighbors stay legal. A part
-    /// the validation already accepts is not touched, and one farther out is left for it to refuse.
+    /// to within the geometry tolerance (<see cref="NestTolerances.WorkAreaSlack"/>), which with
+    /// the outline's own reach can be past what the runner's candidate validation allows, and it
+    /// refuses the whole plate. The move is a small part of the spacing slack, so the part's
+    /// neighbors stay legal. A part on the edge is not touched, and one farther out is left for
+    /// the validation to refuse.
     /// The part is measured as the validation does: where rounded arc ends leave two radii, the
     /// box of a turned program can differ from its turned contour's by the same tolerance.
     /// </summary>
@@ -108,11 +109,12 @@ internal sealed class PlateNester : IPlateNester
     /// <summary>
     /// The move along one axis for a part <paramref name="under"/> past the low edge and
     /// <paramref name="over"/> past the high edge (negative when inside): back to the edge it
-    /// passed, when that is within reach and the part fits between the two edges.
+    /// passed, when that is within reach. A part larger than the work area is moved only while it
+    /// then passes the other edge by no more than the validation allows.
     /// </summary>
     private static double Pull(double under, double over)
     {
-        if (under + over > NestJobPlacementValidator.WorkAreaTolerance)
+        if (under + over > NestTolerances.WorkAreaSlack)
             return 0;
         if (InReach(under))
             return under;
@@ -121,6 +123,8 @@ internal sealed class PlateNester : IPlateNester
 
     // The fillers' tolerance is on the program's box, and the outline may reach as far past it.
     private static bool InReach(double overhang) =>
-        overhang > NestJobPlacementValidator.WorkAreaTolerance
-        && overhang <= 2 * NestTolerances.WorkAreaSlack;
+        overhang > EdgeRounding && overhang <= 2 * NestTolerances.WorkAreaSlack;
+
+    // A part this little past the edge counts as on it.
+    private const double EdgeRounding = 0.0000001;
 }

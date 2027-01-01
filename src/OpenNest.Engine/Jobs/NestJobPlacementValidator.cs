@@ -8,9 +8,10 @@ namespace OpenNest.Engine.Jobs;
 /// <summary>Validates a trial against immutable job geometry before the runner commits accounting.</summary>
 internal static class NestJobPlacementValidator
 {
-    /// <summary>How far past the work area a candidate's contour may reach.</summary>
-    internal const double WorkAreaTolerance = 0.0000001;
-    private const double Epsilon = WorkAreaTolerance;
+    // How far past the work area a candidate's contour may reach: as far as the layout check
+    // allows, so a part drawn a few millionths larger than its sheet is accepted by both.
+    private const double WorkAreaSlack = NestTolerances.WorkAreaSlack;
+    private const double Epsilon = 0.0000001;
     // Flattening for the placement overlap check: the same 0.001 Part.Intersects uses. Part
     // spacing is judged by NestLayoutCheck.KeepsSpacing instead, so at a positive spacing this
     // validator accepts no pair the layout check rejects. Without spacing only the overlap check
@@ -136,10 +137,10 @@ internal static class NestJobPlacementValidator
     private static bool FitsWorkArea(Shape contour, Box workArea)
     {
         var bounds = contour.BoundingBox;
-        return bounds.Left >= workArea.Left - Epsilon
-            && bounds.Right <= workArea.Right + Epsilon
-            && bounds.Bottom >= workArea.Bottom - Epsilon
-            && bounds.Top <= workArea.Top + Epsilon;
+        return bounds.Left >= workArea.Left - WorkAreaSlack
+            && bounds.Right <= workArea.Right + WorkAreaSlack
+            && bounds.Bottom >= workArea.Bottom - WorkAreaSlack
+            && bounds.Top <= workArea.Top + WorkAreaSlack;
     }
 
     private static bool Overlaps(ShapeTopology left, ShapeTopology right)
