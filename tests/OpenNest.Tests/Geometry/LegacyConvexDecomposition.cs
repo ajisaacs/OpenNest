@@ -1,8 +1,10 @@
 #nullable disable
 // Frozen, test-only copy of src/OpenNest.Core/Geometry/ConvexDecomposition.cs at commit
 // a9fc9f0a (before the linked-list ear scan that remembers why a vertex failed).
-// Only #nullable disable, the namespace, type name and visibility differ from the original.
-// Do not edit: differential tests use it as the independent pre-change oracle.
+// Only #nullable disable, the namespace, type name and visibility differ from the original, and
+// Side: the original measured a line from whichever end came first and could cut a triangle across
+// a notch (see NotchTriangulationTests). The ear scan is untouched.
+// Do not edit otherwise: differential tests use it as the independent pre-change oracle.
 using System.Collections.Generic;
 using OpenNest.Geometry;
 
@@ -139,14 +141,21 @@ namespace OpenNest.Tests.Geometry
         /// </summary>
         private static bool PointInTriangle(Vector p, Vector a, Vector b, Vector c)
         {
-            var d1 = Cross(a, b, p);
-            var d2 = Cross(b, c, p);
-            var d3 = Cross(c, a, p);
+            var d1 = Side(a, b, p);
+            var d2 = Side(b, c, p);
+            var d3 = Side(c, a, p);
 
             var hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
             var hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
 
             return !(hasNeg && hasPos);
+        }
+
+        /// <summary>Which side of a line p lies on, from the same end either way.</summary>
+        private static double Side(Vector a, Vector b, Vector p)
+        {
+            var origin = b.X < a.X || (b.X == a.X && b.Y < a.Y) ? b : a;
+            return (b.X - a.X) * (p.Y - origin.Y) - (b.Y - a.Y) * (p.X - origin.X);
         }
 
         /// <summary>

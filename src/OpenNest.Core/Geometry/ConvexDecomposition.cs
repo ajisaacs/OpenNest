@@ -337,6 +337,15 @@ namespace OpenNest.Geometry
                 var width = System.Numerics.Vector<double>.Count;
                 var zero = System.Numerics.Vector<double>.Zero;
                 var all = new System.Numerics.Vector<long>(-1);
+                var base1 = EdgeBase(prev, curr);
+                var base2 = EdgeBase(curr, next);
+                var base3 = EdgeBase(next, prev);
+                var base1X = new System.Numerics.Vector<double>(base1.X);
+                var base1Y = new System.Numerics.Vector<double>(base1.Y);
+                var base2X = new System.Numerics.Vector<double>(base2.X);
+                var base2Y = new System.Numerics.Vector<double>(base2.Y);
+                var base3X = new System.Numerics.Vector<double>(base3.X);
+                var base3Y = new System.Numerics.Vector<double>(base3.Y);
                 var prevX = new System.Numerics.Vector<double>(prev.X);
                 var prevY = new System.Numerics.Vector<double>(prev.Y);
                 var currX = new System.Numerics.Vector<double>(curr.X);
@@ -344,7 +353,7 @@ namespace OpenNest.Geometry
                 var nextX = new System.Numerics.Vector<double>(next.X);
                 var nextY = new System.Numerics.Vector<double>(next.Y);
 
-                // The edge vectors Cross forms first: b - a for (prev, curr), (curr, next)
+                // The edge vectors Side forms first: b - a for (prev, curr), (curr, next)
                 // and (next, prev).
                 var edge1X = new System.Numerics.Vector<double>(curr.X - prev.X);
                 var edge1Y = new System.Numerics.Vector<double>(curr.Y - prev.Y);
@@ -358,9 +367,9 @@ namespace OpenNest.Geometry
                     var x = new System.Numerics.Vector<double>(xs, i);
                     var y = new System.Numerics.Vector<double>(ys, i);
 
-                    var d1 = edge1X * (y - prevY) - edge1Y * (x - prevX);
-                    var d2 = edge2X * (y - currY) - edge2Y * (x - currX);
-                    var d3 = edge3X * (y - nextY) - edge3Y * (x - nextX);
+                    var d1 = edge1X * (y - base1Y) - edge1Y * (x - base1X);
+                    var d2 = edge2X * (y - base2Y) - edge2Y * (x - base2X);
+                    var d3 = edge3X * (y - base3Y) - edge3Y * (x - base3X);
 
                     var hasNeg =
                         NumericVector.LessThan(d1, zero)
@@ -429,15 +438,32 @@ namespace OpenNest.Geometry
         /// </summary>
         private static bool PointInTriangle(Vector p, Vector a, Vector b, Vector c)
         {
-            var d1 = Cross(a, b, p);
-            var d2 = Cross(b, c, p);
-            var d3 = Cross(c, a, p);
+            var d1 = Side(a, b, p);
+            var d2 = Side(b, c, p);
+            var d3 = Side(c, a, p);
 
             var hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
             var hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
 
             return !(hasNeg && hasPos);
         }
+
+        /// <summary>
+        /// Positive when p lies left of the line from a to b, negative when right of it. Both
+        /// directions of one line measure from the same end, so they give exactly opposite
+        /// answers. A cut is an edge of the ear on its one side and of what remains on the other:
+        /// with a corner within rounding of it, measuring each from its own start let the corner
+        /// fall outside both, and a triangle was cut across a notch.
+        /// </summary>
+        private static double Side(Vector a, Vector b, Vector p)
+        {
+            var origin = EdgeBase(a, b);
+            return (b.X - a.X) * (p.Y - origin.Y) - (b.Y - a.Y) * (p.X - origin.X);
+        }
+
+        /// <summary>The end of a line both its directions are measured from.</summary>
+        private static Vector EdgeBase(Vector a, Vector b) =>
+            b.X < a.X || (b.X == a.X && b.Y < a.Y) ? b : a;
 
         /// <summary>
         /// Signed area of a polygon. Positive = CCW, negative = CW.

@@ -258,7 +258,9 @@ at or below that area, so a sliver it splits into small fragments can read clear
 there while this diagnostic reports it. The kernel clips triangles cut from each outline
 (`ConvexDecomposition`). An outline entered partway along a side can end the last digits off
 its start, or run on past it; where no more triangles can be cut, a point there that bounds
-no area is dropped and the cutting goes on, so the triangles cover the whole part.
+no area is dropped and the cutting goes on, so the triangles cover the whole part. A corner can lie
+on a cut but for rounding, as an L's does when its notch is half its size; each line is measured
+from the same end in both directions, so no triangle is cut across the notch.
 Rounding to the 1e-8 grid can move an area
 that is within rounding error of the threshold to either side of it, in either
 direction relative to the kernel. Floating-point coordinates still have finite

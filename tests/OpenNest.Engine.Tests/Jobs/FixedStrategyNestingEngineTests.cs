@@ -135,4 +135,31 @@ public class FixedStrategyNestingEngineTests
         // Checks NestLayoutCheck and that every pose is an angle the policy allows.
         LayoutAssert.Valid(job, result);
     }
+
+    /// <summary>
+    /// An L whose notch is half its size has the notch's corner on the line between two others.
+    /// Lattice's layout of it was refused as overlapping, though the parts stood 0.25 apart.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Strategies))]
+    public void HalfNotchedL_IsPlacedInFull(string strategy)
+    {
+        var program = new Program();
+        program.MoveTo(0, 0);
+        program.LineTo(2.719, 0);
+        program.LineTo(2.719, 4.812);
+        program.LineTo(1.3595, 4.812);
+        program.LineTo(1.3595, 2.406);
+        program.LineTo(0, 2.406);
+        program.LineTo(0, 0);
+        var part = new NestJobPart("l", PartGeometrySnapshot.FromProgram(program), 6);
+        var stock = new NestPlateStock(
+            "s", new Size(17, 22), 1, 0.25, new Spacing(0.5, 0.5, 0.5, 0.5));
+        var job = new NestJob([part], [stock], new NestJobOptions(strategy));
+
+        var result = new FixedStrategyNestingEngine(strategy).Solve(job);
+
+        Assert.Equal(NestJobStatus.Complete, result.Status);
+        LayoutAssert.Valid(job, result);
+    }
 }
