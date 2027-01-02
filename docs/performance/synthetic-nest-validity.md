@@ -74,12 +74,13 @@ The unit checks use labeled synthetic CSV rows and a real watchdog process-tree
 probe. The end-to-end command uses actual benchmark results and the production
 independent layout validator. This gate supplements, never replaces, the existing
 geometry, contract, cancellation, sequencing, posting and cross-platform unit suites.
-GitHub's cross-platform workflow (`.github/workflows/ci.yml`) runs two Linux jobs side by
+GitHub's cross-platform workflow (`.github/workflows/ci.yml`) runs its Linux test jobs side by
 side. The `suites` job runs `scripts/test_ci_results.py`, the OpenNest, Desktop, IO, Server and
 FrontEnd test suites in Release, then the checker tests and the seven-fixture gate with
 `--parallel 2` under a six-minute step limit; each step runs even when an earlier one failed.
-The `engine-tests` job runs OpenNest.Engine.Tests in Release. The final `tests` check
-(`scripts/check-ci-results.sh`) passes only when both jobs succeeded; a failed, canceled or
+The `engine-tests` job runs OpenNest.Engine.Tests in Release, split into two parts by opposite
+test filters so every test runs in exactly one. The final `tests` check
+(`scripts/check-ci-results.sh`) passes only when `suites` and both parts succeeded; a failed, canceled or
 skipped job fails it, and the check name is unchanged. `python3 scripts/test_ci_results.py -v`
 exercises that check.
 

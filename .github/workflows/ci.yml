@@ -18,7 +18,7 @@ concurrency:
 
 # Runners are billed per job, rounded up to the minute, and each job restores
 # and builds the shared projects again. So the small suites share one job and
-# build once; Engine.Tests, the longest, runs beside them in its own.
+# build once; Engine.Tests, the longest, runs beside them split over two jobs.
 jobs:
   suites:
     name: Unit tests and synthetic nests
@@ -57,9 +57,19 @@ jobs:
           python3 scripts/check-synthetic-nests.py --parallel 2
 
   engine-tests:
-    name: Unit tests (OpenNest.Engine.Tests)
+    name: Unit tests (OpenNest.Engine.Tests, ${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each filter is the exact opposite of the other, so every test, new ones
+        # included, runs in one part. Change both together.
+        include:
+          - part: irregular
+            filter: 'FullyQualifiedName~.NestingEngines.Irregular&FullyQualifiedName!~.IrregularSearchUntilCancelledTests'
+          - part: rest
+            filter: 'FullyQualifiedName!~.NestingEngines.Irregular|FullyQualifiedName~.IrregularSearchUntilCancelledTests'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -68,7 +78,9 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Run OpenNest.Engine.Tests
-        run: dotnet test tests/OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj -c Release
+        env:
+          TEST_FILTER: ${{ matrix.filter }}
+        run: dotnet test tests/OpenNest.Engine.Tests/OpenNest.Engine.Tests.csproj -c Release --filter "$TEST_FILTER"
 
   # Preserve the existing check name for required-status consumers.
   tests:
