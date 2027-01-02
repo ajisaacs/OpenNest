@@ -86,7 +86,7 @@ thickness settings). It has three choices:
 |--------|--------|---------|
 | Off | nothing | |
 | Part number | the drawing name in its label box | `1234` |
-| Part number and bend groups | the same, and each bend's group letter in a circle beside its bend line | `1234`, and `Ⓐ` or `Ⓑ` by each bend |
+| Part number and bend groups | the same, and each bend's group letter in a circle beside its bend line (none for down bends) | `1234`, and `Ⓐ` or `Ⓑ` by each bend |
 
 When it is not Off, Plan Cutting adds each part's label to the clean program it
 plans from, so the label is emitted as scribe (etch) moves like any other mark: it shows in the plan,
@@ -128,6 +128,10 @@ A `labelMode` number that names no choice (the reader accepts numbers) loads as 
   letter inside is 0.6 of the circle's height. It is never on the line, where forming would deform it: the circle sits
   just past the band kept clear along the bend, which is the clearance or, when the bend has a
   radius and angle, half the arc it rolls the material through if that is wider.
+  - Down bends get no letter, as they get no etch dashes: the etched face is the outside of the
+    bend, where the mark would show on the finished part. Letters still keep clear of them, and a
+    down bend never carries the letter for a parallel up bend. A bend whose direction is unknown
+    gets one.
   - No label box is needed: the box is for the part number, and a letter only keeps clear of it.
   - Size: a circle half an inch across, else three eighths, else a quarter (12, 9 or 6 mm), an
     eighth inch (3 mm) clear, as the label text sizes are (`LabelBoxOptions.Sizes`). The nest's
@@ -146,8 +150,8 @@ A `labelMode` number that names no choice (the reader accepts numbers) loads as 
     Converter's preview has no nest and always uses the standard sizes.
   - Position: for each size, beside each etch dash of an up bend long enough to have two, then the
     middle of the line, then its quarter points, on the left of the line (from its start to its
-    end) and then the right. The first that fits is kept. Down bends have no dashes, so their
-    letter starts at the middle.
+    end) and then the right. The first that fits is kept. A bend of unknown direction
+    has no dashes, so its letter starts at the middle.
   - Fit: on material a clearance inside every edge and hole, clear of every bend's band, of scribe
     and etch marks and break cuts, of the label box and of the letters placed before it. A bend
     with no such spot gets no letter.

@@ -371,6 +371,7 @@ the sheet, so it's worked out when the cutting is planned.
   holes, other marks and the label box. It's the largest of the label sizes that fits; a
   bend with no room for one gets none. To etch larger or smaller letters, set **Bend
   letter size** in the [cutting settings](cutting-planner.md#part-labels).
+- Down bends get no letter: it would show on the outside of the finished bend.
 - Parallel bends within 12 in (300 mm) of each other share one letter.
 - Bend letters don't need a label box. A drawing without one still gets its bend
   letters, just no number.

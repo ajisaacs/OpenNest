@@ -35,6 +35,7 @@ public static class CuttingSettingsTips
         "Plan Cutting etches each part's number in the label box set in the CAD Converter, "
         + "alone or with each bend's group letter beside its bend line "
         + "(A across the grain, B with it, then C and on). "
+        + "Down bends get no letter. "
         + "Parts with no label box get no part number.";
 
     public const string BendLabelHeight =

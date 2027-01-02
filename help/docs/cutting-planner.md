@@ -172,7 +172,8 @@ cuts:
 - **Part number**: the drawing's name, in the [label box](cad-converter.md#label-box)
   set in the CAD Converter. A drawing with no label box gets no number.
 - **Part number and bend groups**: the number, and each bend's
-  [group letter](cad-converter.md#bend-groups) in a circle beside its bend line.
+  [group letter](cad-converter.md#bend-groups) in a circle beside its bend line. Down
+  bends get no letter.
 
 With bend groups chosen, **Bend letter size** sets how big the circle around each letter
 is, at least 1/4 in (6 mm): a smaller number is raised to that. Where the size doesn't fit

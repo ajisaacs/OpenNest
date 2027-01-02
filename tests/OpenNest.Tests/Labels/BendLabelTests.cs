@@ -51,13 +51,34 @@ public class BendLabelTests
     }
 
     [Fact]
-    public void DownBend_HasNoDashes_SoItsLetterSitsAtTheMiddle()
+    public void DownBend_GetsNoLetter()
     {
         var bend = Bend(5, 0, 5, 5, BendDirection.Down);
+
+        Assert.Empty(BendLabels.Place(Rectangle(0, 0, 10, 5), [bend], null));
+    }
+
+    [Fact]
+    public void BendOfUnknownDirection_HasNoDashes_SoItsLetterSitsAtTheMiddle()
+    {
+        var bend = Bend(5, 0, 5, 5, BendDirection.Unknown);
 
         var spot = Assert.Single(BendLabels.Place(Rectangle(0, 0, 10, 5), [bend], Box(2, 4)));
 
         Assert.Equal(2.5, spot.Center.Y, 6);
+    }
+
+    [Fact]
+    public void UpBendBesideAParallelDownBend_KeepsItsLetter_ClearOfTheDownBend()
+    {
+        // The down bend comes first and is near enough to share a letter, but it carries none.
+        // It runs through the first spot the up bend's letter would take.
+        var bends = new List<Bend> { Bend(2, 5.4, 28, 5.4, BendDirection.Down), Bend(2, 5, 28, 5) };
+
+        var spot = Assert.Single(BendLabels.Place(Rectangle(0, 0, 30, 30), bends, null));
+
+        Assert.Equal(1, spot.Bend);
+        Assert.True(DistanceToLine(spot.Center, bends[0]) >= Clearance + spot.Diameter / 2);
     }
 
     [Fact]
@@ -147,7 +168,7 @@ public class BendLabelTests
     [Fact]
     public void SetHeight_SizesTheCircle_AndStillShrinksOnANarrowFlange()
     {
-        var bend = Bend(5, 0, 5, 5, BendDirection.Down);
+        var bend = Bend(5, 0, 5, 5);
 
         var smaller = Assert.Single(BendLabels.Place(Rectangle(0, 0, 10, 5), [bend], null, Units.Inches, 0.25));
         Assert.Equal(0.25, smaller.Diameter, 9);
@@ -186,8 +207,8 @@ public class BendLabelTests
         var spot = Assert.Single(BendLabels.Place(Rectangle(0, 0, 10, 5), [Bend(5, 0, 5, 5)], null));
         Assert.Equal(0.5, spot.Diameter, 9);
 
-        var metric = Assert.Single(BendLabels.Place(Rectangle(0, 0, 250, 125), [Bend(125, 0, 125, 125, BendDirection.Down)],
-            null, Units.Millimeters));
+        var metric = Assert.Single(BendLabels.Place(
+            Rectangle(0, 0, 250, 125), [Bend(125, 0, 125, 125)], null, Units.Millimeters));
         Assert.Equal(12, metric.Diameter, 9);
         // 3 mm clear of the line, then the circle's radius.
         Assert.InRange(DistanceToLine(metric.Center, Bend(125, 0, 125, 125)), 9, 9.5);

@@ -19,7 +19,8 @@ namespace OpenNest.Labels
 
     /// <summary>
     /// The bend group letter etched beside each bend line, so a part whose bends fall in several
-    /// groups shows which bend is which. Parallel bends close together share one letter.
+    /// groups shows which bend is which. Parallel bends close together share one letter. Down
+    /// bends get none: the etched face is the outside of the bend, where the mark would show.
     /// </summary>
     /// <remarks>
     /// Each letter sits in a circle on flat material just past the bend's radius band, never on
@@ -77,8 +78,9 @@ namespace OpenNest.Labels
         /// the line and then the right; the first that fits is kept. A spot fits on material a
         /// clearance inside every edge, clear of every bend's band, of scribe marks and break
         /// cuts, of the label box and of the letters placed before it. A bend with no such spot
-        /// gets none. Neither does a bend with a letter already placed for a parallel bend within
-        /// <see cref="SharedReach"/> of its line: the two are always in one group, so they share it.
+        /// gets none. Neither does a down bend, nor a bend with a letter already placed for a
+        /// parallel bend within <see cref="SharedReach"/> of its line: the two are always in one
+        /// group, so they share it.
         /// </remarks>
         public static List<BendLabelSpot> Place(IEnumerable<Entity> entities, IReadOnlyList<Bend> bends, LabelBox box,
             Units units = Units.Inches, double height = 0)
@@ -134,7 +136,7 @@ namespace OpenNest.Labels
             for (var index = 0; index < bends.Count; index++)
             {
                 var bend = bends[index];
-                if (!IsBend(bend))
+                if (!IsBend(bend) || bend.Direction == BendDirection.Down)
                     continue;
 
                 // A parallel bend's letter close by says this bend's group too.

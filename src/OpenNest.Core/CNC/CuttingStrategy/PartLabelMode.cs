@@ -9,7 +9,10 @@ namespace OpenNest.CNC.CuttingStrategy
         /// <summary>The drawing name only, for example <c>1234</c>.</summary>
         PartNumber,
 
-        /// <summary>The drawing name in its label box, and each bend's group letter in a circle beside its bend line.</summary>
+        /// <summary>
+        /// The drawing name in its label box, and each bend's group letter in a circle beside its
+        /// bend line; down bends get none.
+        /// </summary>
         PartNumberAndBendGroups,
     }
 }
