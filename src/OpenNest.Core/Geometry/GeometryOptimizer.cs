@@ -108,20 +108,12 @@ namespace OpenNest.Geometry
         /// </summary>
         public static void JoinFullCircles(List<Entity> entities)
         {
-            var groups = new List<List<Arc>>();
-            foreach (var arc in entities.OfType<Arc>())
-            {
-                if (!SpecialLayers.IsMaterial(arc.Layer))
-                    continue;
+            var lines = entities.OfType<Line>().ToList();
+            var starts = new SortedPositions(lines.Select(line => line.StartPoint.X));
+            var circles = new Dictionary<Entity, Circle>(ReferenceEqualityComparer.Instance);
+            var joined = new HashSet<Entity>(ReferenceEqualityComparer.Instance);
 
-                var group = groups.Find(g => IsSameCircle(g[0], arc));
-                if (group == null)
-                    groups.Add(new List<Arc> { arc });
-                else
-                    group.Add(arc);
-            }
-
-            foreach (var group in groups)
+            foreach (var group in GroupByCircle(entities.OfType<Arc>()))
             {
                 var longest = group.OrderByDescending(a => a.SweepAngle()).First();
                 var tolerance = Tolerance.ChainTolerance / longest.Radius;
@@ -131,23 +123,55 @@ namespace OpenNest.Geometry
                 if (group.Count < 2 || overlap > MaxSeamOverlap || !CoversCircle(spans, tolerance))
                     continue;
 
-                var chords = entities
-                    .OfType<Line>()
-                    .Where(line => IsSeamChord(line, longest, spans, tolerance))
-                    .ToList();
-
-                var index = entities.FindIndex(e => e is Arc arc && group.Contains(arc));
-                entities.Insert(
-                    index,
-                    new Circle(longest.Center, longest.Radius)
-                    {
-                        Layer = longest.Layer,
-                        Color = longest.Color,
-                    }
-                );
-                entities.RemoveAll(e => e is Arc arc && group.Contains(arc));
-                entities.RemoveAll(e => e is Line line && chords.Contains(line));
+                circles[group[0]] = new Circle(longest.Center, longest.Radius)
+                {
+                    Layer = longest.Layer,
+                    Color = longest.Color,
+                };
+                joined.UnionWith(group);
+                joined.UnionWith(starts
+                    .Near(longest.Center.X, longest.Radius + 2 * Tolerance.ChainTolerance)
+                    .Select(start => lines[start])
+                    .Where(line => IsSeamChord(line, longest, spans, tolerance)));
             }
+
+            // Each circle takes the place of the first of its arcs.
+            for (var i = 0; i < entities.Count; i++)
+                if (circles.TryGetValue(entities[i], out var circle))
+                    entities[i] = circle;
+            entities.RemoveAll(joined.Contains);
+        }
+
+        // The cut arcs of each circle, in the order of the list. An arc goes with the first circle
+        // it is near enough to, as measured to that circle's first arc.
+        private static List<List<Arc>> GroupByCircle(IEnumerable<Arc> arcs)
+        {
+            // Twice the tolerance, so that the centers of one circle are never two columns apart.
+            const double columnWidth = 2 * Tolerance.ChainTolerance;
+            var groups = new List<List<Arc>>();
+            var columns = new Dictionary<double, List<int>>();
+
+            foreach (var arc in arcs.Where(arc => SpecialLayers.IsMaterial(arc.Layer)))
+            {
+                var column = System.Math.Floor(arc.Center.X / columnWidth);
+                var found = new[] { column - 1, column, column + 1 }
+                    .SelectMany(near => columns.GetValueOrDefault(near) ?? [])
+                    .Where(group => IsSameCircle(groups[group][0], arc))
+                    .DefaultIfEmpty(groups.Count)
+                    .Min();
+
+                if (found < groups.Count)
+                {
+                    groups[found].Add(arc);
+                    continue;
+                }
+
+                groups.Add([arc]);
+                if (!columns.TryGetValue(column, out var inColumn))
+                    columns[column] = inColumn = [];
+                inColumn.Add(found);
+            }
+            return groups;
         }
 
         /// <summary>The most the arcs of a joined circle may overlap, in radians: 30 degrees.</summary>
@@ -234,6 +258,8 @@ namespace OpenNest.Geometry
         )
             where T : class
         {
+            // Twice the tolerance, so that rounding never leaves out one that is just within it.
+            const double reach = 2 * Tolerance.Epsilon;
             var positions = new SortedPositions(items.Select(position));
             var isJoined = new bool[items.Count];
 
@@ -244,7 +270,7 @@ namespace OpenNest.Geometry
 
                 var item = items[i];
                 var candidates = positions
-                    .Near(position(item))
+                    .Near(position(item), reach)
                     .Where(other => other > i && !isJoined[other] && related(item, items[other]))
                     .Order()
                     .ToList();
@@ -406,9 +432,6 @@ namespace OpenNest.Geometry
         /// <summary>Finds which of many positions are close to a given one.</summary>
         private sealed class SortedPositions
         {
-            // Twice the tolerance, so that rounding never leaves out one that is just within it.
-            private const double Reach = 2 * Tolerance.Epsilon;
-
             private readonly double[] sorted;
             private readonly int[] indexes;
 
@@ -419,11 +442,14 @@ namespace OpenNest.Geometry
                 Array.Sort(sorted, indexes);
             }
 
-            /// <summary>The indexes of the positions near the given one, in no order.</summary>
-            public IEnumerable<int> Near(double position)
+            /// <summary>
+            /// The indexes of the positions no further than <paramref name="reach"/> from the
+            /// given one, in no order.
+            /// </summary>
+            public IEnumerable<int> Near(double position, double reach)
             {
-                for (var i = FirstFrom(position - Reach);
-                    i < sorted.Length && sorted[i] <= position + Reach; i++)
+                for (var i = FirstFrom(position - reach);
+                    i < sorted.Length && sorted[i] <= position + reach; i++)
                     yield return indexes[i];
             }
 

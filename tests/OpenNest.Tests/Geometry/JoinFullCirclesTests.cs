@@ -44,6 +44,37 @@ public class JoinFullCirclesTests
     }
 
     [Fact]
+    public void TheCircle_TakesThePlaceOfItsFirstArc()
+    {
+        var before = new Line(5, 5, 6, 5) { Layer = Cut };
+        var after = new Line(5, 6, 6, 6) { Layer = Cut };
+        List<Entity> entities = [before, ArcDeg(0, 0, 1, 0, 180), after, ArcDeg(0, 0, 1, 180, 0)];
+
+        GeometryOptimizer.JoinFullCircles(entities);
+
+        Assert.Equal(3, entities.Count);
+        Assert.Same(before, entities[0]);
+        Assert.IsType<Circle>(entities[1]);
+        Assert.Same(after, entities[2]);
+    }
+
+    // The last arc is near enough to either of the first two, which are not to each other.
+    [Fact]
+    public void AnArcNearTwoCircles_GoesWithTheFirst()
+    {
+        const double aside = Tolerance.ChainTolerance * 0.8;
+        var second = ArcDeg(2 * aside, 0, 1, 0, 180);
+        List<Entity> entities =
+            [ArcDeg(0, 0, 1, 0, 180), second, ArcDeg(aside, 0, 1, 180, 0)];
+
+        GeometryOptimizer.JoinFullCircles(entities);
+
+        Assert.Equal(2, entities.Count);
+        Assert.Equal(0, Assert.IsType<Circle>(entities[0]).Center.X);
+        Assert.Same(second, entities[1]);
+    }
+
+    [Fact]
     public void Joins_OverlappingArcs_WithNoChord()
     {
         var entities = new List<Entity> { ArcDeg(0, 0, 1, 210, 30), ArcDeg(0, 0, 1, 30, 215.5) };

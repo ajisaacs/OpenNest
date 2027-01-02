@@ -67,6 +67,19 @@ public class GeometryOptimizerTests
         }
     }
 
+    // Both outer lines are in line with the middle one, but not with each other.
+    [Fact]
+    public void ALineInLineWithTwoOthers_JoinsOnlyTheFirst()
+    {
+        const double aside = Tolerance.Epsilon * 0.8;
+        List<Line> lines =
+            [new(0, 0, 0, 1), new(2 * aside, 0, 2 * aside, 1), new(aside, 1, aside, 2)];
+
+        GeometryOptimizer.Optimize(lines);
+
+        Assert.Equal([2, 1], lines.Select(line => line.Length), (a, b) => a.IsEqualTo(b));
+    }
+
     // Each way around, so that the one further on is found on either side of the first.
     [Theory]
     [InlineData(0, 1)]
