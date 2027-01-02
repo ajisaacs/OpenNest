@@ -85,26 +85,6 @@ public class AngleCandidateBuilderTests
         Assert.Equal(new[] { item.RotationStart }, angles);
     }
 
-    [Fact]
-    public void Characterization_KnownGoodAngles_PreserveBaseOrderAndPruning()
-    {
-        var builder = new AngleCandidateBuilder();
-        builder.RecordProductive(new List<AngleResult>
-        {
-            new() { AngleDeg = 0, PartCount = 1 },
-            new() { AngleDeg = 45, PartCount = 2 },
-            new() { AngleDeg = 45, PartCount = 3 },
-            new() { AngleDeg = 97, PartCount = 1 },
-            new() { AngleDeg = 65, PartCount = 0 },
-            new() { AngleDeg = 120, PartCount = -1 },
-        });
-        var item = new NestItem { Drawing = TestHelpers.MakeRectDrawing(20, 10) };
-
-        var angles = builder.Build(item, MakeClassification(Angle.ToRadians(7)), new Box(0, 0, 100, 50));
-
-        AssertAngleOrder(new[] { 7.0, 97, 0, 45 }.Select(Angle.ToRadians), angles);
-    }
-
     private static void AssertAngleOrder(IEnumerable<double> expected, List<double> actual)
     {
         var values = expected.ToArray();
@@ -286,14 +266,13 @@ public class AngleCandidateBuilderTests
     [InlineData("constraints-circle")]
     [InlineData("constraints-rectangle")]
     [InlineData("constraints-irregular")]
-    [InlineData("known-good")]
     public void Build_BypassBranches_DoNotCheckAvailabilityOrExtractOrPredict(string branch)
     {
         var calls = new PredictionCalls();
         var builder = calls.CreateBuilder();
         var item = new NestItem { Drawing = TestHelpers.MakeRectDrawing(20, 10) };
         var classification = MakeClassification(Angle.ToRadians(7));
-        var expected = new[] { 7.0, 97, 45 };
+        var expected = new[] { 7.0, 97 };
         if (branch.EndsWith("circle"))
         {
             classification.Type = PartType.Circle;
@@ -311,48 +290,11 @@ public class AngleCandidateBuilderTests
             item.StepAngle = 0;
             expected = new[] { 10.0, 15, 20 };
         }
-        if (branch == "known-good")
-            builder.RecordProductive(new List<AngleResult> { new() { AngleDeg = 45, PartCount = 1 } });
 
         var angles = builder.Build(item, classification, new Box(0, 0, 100, 50));
 
         Assert.Empty(calls.Calls);
         AssertAngleOrder(expected.Select(Angle.ToRadians), angles);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Build_ForceFullSweep_IgnoresKnownGoodPruning_AndStillHonorsAvailability(bool available)
-    {
-        var calls = new PredictionCalls { Available = available };
-        var builder = calls.CreateBuilder();
-        builder.ForceFullSweep = true;
-        builder.RecordProductive(new List<AngleResult> { new() { AngleDeg = 45, PartCount = 1 } });
-        var item = new NestItem { Drawing = TestHelpers.MakeRectDrawing(20, 10) };
-
-        var angles = builder.Build(item, MakeClassification(Angle.ToRadians(7)), new Box(0, 0, 100, 50));
-
-        AssertAngleOrder(FallbackAngles(), angles);
-        Assert.Equal(available ? new[] { "available", "extract", "predict" } : new[] { "available" }, calls.Calls);
-    }
-
-    [Fact]
-    public void Build_OnlyNonproductiveAngles_DoNotPruneOrBypassAvailability()
-    {
-        var calls = new PredictionCalls { Available = false };
-        var builder = calls.CreateBuilder();
-        builder.RecordProductive(new List<AngleResult>
-        {
-            new() { AngleDeg = 45, PartCount = 0 },
-            new() { AngleDeg = 60, PartCount = -1 },
-        });
-        var item = new NestItem { Drawing = TestHelpers.MakeRectDrawing(20, 10) };
-
-        var angles = builder.Build(item, MakeClassification(Angle.ToRadians(7)), new Box(0, 0, 100, 50));
-
-        AssertAngleOrder(FallbackAngles(), angles);
-        Assert.Equal(new[] { "available" }, calls.Calls);
     }
 
 #if DEBUG
@@ -422,9 +364,9 @@ public class AngleCandidateBuilderTests
     }
 
     [Fact]
-    public void ForceFullSweep_ProducesFullSweep()
+    public void Build_IrregularPart_SweepsEveryFiveDegrees()
     {
-        var builder = new AngleCandidateBuilder { ForceFullSweep = true };
+        var builder = new AngleCandidateBuilder();
         var item = new NestItem { Drawing = TestHelpers.MakeRectDrawing(5, 5) };
         var workArea = new Box(0, 0, 100, 100);
 
@@ -432,34 +374,6 @@ public class AngleCandidateBuilderTests
 
         // Full sweep at 5deg steps = ~36 angles (0 to 175), plus base angles
         Assert.True(angles.Count > 10);
-    }
-
-    [Fact]
-    public void RecordProductive_PrunesSubsequentBuilds()
-    {
-        var builder = new AngleCandidateBuilder { ForceFullSweep = true };
-        var item = new NestItem { Drawing = TestHelpers.MakeRectDrawing(20, 10) };
-        var workArea = new Box(0, 0, 100, 8);
-
-        // First build — full sweep
-        var firstAngles = builder.Build(item, MakeClassification(), workArea);
-
-        // Record some as productive
-        var productive = new List<AngleResult>
-        {
-            new AngleResult { AngleDeg = 0, PartCount = 5 },
-            new AngleResult { AngleDeg = 45, PartCount = 3 },
-        };
-        builder.RecordProductive(productive);
-
-        // Second build — should be pruned to known-good + base angles
-        builder.ForceFullSweep = false;
-        var secondAngles = builder.Build(item, MakeClassification(), workArea);
-
-        Assert.True(
-            secondAngles.Count < firstAngles.Count,
-            $"Pruned ({secondAngles.Count}) should be fewer than full ({firstAngles.Count})"
-        );
     }
 
     [Fact]

@@ -31,7 +31,7 @@ internal sealed class PlateFillPolicy
         KeepsRemnant = keepsRemnant;
     }
 
-    /// <summary>Plain fill: default ranking and the filler's learned angle candidates.</summary>
+    /// <summary>Plain fill: default ranking and the filler's angle candidates.</summary>
     internal static PlateFillPolicy Fill { get; } = new(
         (_, _) => new DefaultFillComparer(),
         null,
@@ -92,7 +92,7 @@ internal sealed class PlateFillPolicy
 
     /// <summary>
     /// The remnant angles: the primary angle and its quarter turn, narrowest extent first. No
-    /// circle case, sweep or learned angles, and the item's rotation range is ignored.
+    /// circle case or sweep, and the item's rotation range is ignored.
     /// </summary>
     internal List<double> BuildFixedAngles(NestItem item, ClassificationResult classification)
     {

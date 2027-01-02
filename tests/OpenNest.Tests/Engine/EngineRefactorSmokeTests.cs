@@ -41,24 +41,6 @@ public class EngineRefactorSmokeTests
         Assert.True(parts.Count > 0, "PlateFiller group fill should produce parts");
     }
 
-    [Fact]
-    public void PlateFiller_ForceFullAngleSweep_StillWorks()
-    {
-        var plate = new Plate(60, 120);
-        var filler = new PlateFiller(plate);
-        filler.ForceFullAngleSweep = true;
-        var item = new NestItem { Drawing = TestHelpers.MakeRectDrawing(20, 10) };
-
-        var parts = filler.Fill(
-            item,
-            plate.WorkArea(),
-            null,
-            System.Threading.CancellationToken.None
-        );
-
-        Assert.True(parts.Count > 0, "ForceFullAngleSweep should still produce results");
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -118,11 +100,7 @@ public class EngineRefactorSmokeTests
         var plate = new Plate(60, 120);
         var drawing = TestHelpers.MakeRectDrawing(20, 10);
 
-        var result = OpenNest.Engine.ML.BruteForceRunner.Run(
-            drawing,
-            plate,
-            forceFullAngleSweep: true
-        );
+        var result = OpenNest.Engine.ML.BruteForceRunner.Run(drawing, plate);
 
         Assert.NotNull(result);
         Assert.True(result.PartCount > 0);

@@ -29,10 +29,10 @@ internal enum PlateLayout
 /// <summary>
 /// The interactive and whole-job filler behind Fill, Strip and both Remnants. A
 /// <see cref="PlateLayout.FillThenPack"/> filler is reused for a whole <see cref="Nest"/> (and
-/// across clamp refills), so its learned angles carry over between items. A
+/// across clamp refills); every fill tries its own angles, whatever was filled before. A
 /// <see cref="PlateLayout.Strips"/> filler runs every single-area fill and pack on a fresh
-/// <see cref="PlateLayout.FillThenPack"/> filler, so nothing it learns or its
-/// <see cref="PlateNumber"/> reaches them.
+/// <see cref="PlateLayout.FillThenPack"/> filler, so its <see cref="PlateNumber"/> never
+/// reaches them.
 /// </summary>
 internal class PlateFiller
 {
@@ -69,12 +69,6 @@ internal class PlateFiller
     public ShrinkAxis TrimAxis => policy.TrimAxis;
 
     private IFillComparer Comparer => comparer ??= policy.CreateComparer();
-
-    internal bool ForceFullAngleSweep
-    {
-        get => angleBuilder.ForceFullSweep;
-        set => angleBuilder.ForceFullSweep = value;
-    }
 
     /// <summary>
     /// When true, a positive item quantity lets supporting strategies stop adding rows once a
@@ -771,7 +765,7 @@ internal class PlateFiller
         if (fillItems.Count > 0)
         {
             // Each strip gets fresh remnant fillers: they run in parallel and carry no
-            // PlateNumber or learned angles.
+            // PlateNumber.
             Func<NestItem, Box, List<Part>> heightFillFunc = (item, box) =>
             {
                 var inner = new PlateFiller(Plate, PlateFillPolicy.HorizontalRemnant);
@@ -926,8 +920,6 @@ internal class PlateFiller
                 context.WinnerPhase = NestPhase.RectBestFit;
             }
         }
-
-        angleBuilder.RecordProductive(context.AngleResults);
     }
 
     /// <summary>

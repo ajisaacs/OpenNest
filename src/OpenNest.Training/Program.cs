@@ -207,7 +207,7 @@ int RunDataCollection(string dir, string dbPath, string saveDir, double s, strin
                 }
 
                 var sizeSw = Stopwatch.StartNew();
-                var result = BruteForceRunner.Run(drawing, runPlate, forceFullAngleSweep: true);
+                var result = BruteForceRunner.Run(drawing, runPlate);
                 sizeSw.Stop();
 
                 if (result == null)

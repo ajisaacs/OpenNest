@@ -21,8 +21,7 @@ namespace OpenNest.Engine.Jobs.Placement;
 /// candidate trial (the runner reuses one <see cref="IPlateNester"/> instance per job). This is safe
 /// because the fillers mutate <see cref="NestItem.Quantity"/> (per-trial) and canonical-frame copies,
 /// never the shared <see cref="Drawing"/> or its <c>Quantity</c>. Identity is by Drawing reference,
-/// never by name. Each trial gets a fresh private <see cref="Plate"/> and filler, so learned angles
-/// never cross trials.
+/// never by name. Each trial gets a fresh private <see cref="Plate"/> and filler.
 /// </remarks>
 internal sealed class PlateNester : IPlateNester
 {

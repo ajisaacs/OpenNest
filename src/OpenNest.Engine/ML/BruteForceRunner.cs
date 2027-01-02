@@ -25,14 +25,9 @@ namespace OpenNest.Engine.ML
 
     public static class BruteForceRunner
     {
-        public static BruteForceResult Run(
-            Drawing drawing,
-            Plate plate,
-            bool forceFullAngleSweep = false
-        )
+        public static BruteForceResult Run(Drawing drawing, Plate plate)
         {
             var filler = new PlateFiller(plate);
-            filler.ForceFullAngleSweep = forceFullAngleSweep;
             var item = new NestItem { Drawing = drawing };
 
             var sw = Stopwatch.StartNew();

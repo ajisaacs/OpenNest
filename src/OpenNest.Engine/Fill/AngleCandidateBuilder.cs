@@ -10,7 +10,6 @@ namespace OpenNest.Engine.Fill
 {
     public class AngleCandidateBuilder
     {
-        private readonly HashSet<double> knownGoodAngles = new();
         private readonly Func<bool> isPredictionAvailable;
         private readonly Func<Drawing, bool, PartFeatures> extractFeatures;
         private readonly Func<PartFeatures, double, double, List<double>> predictAngles;
@@ -34,8 +33,6 @@ namespace OpenNest.Engine.Fill
             this.extractFeatures = extractFeatures;
             this.predictAngles = predictAngles;
         }
-
-        public bool ForceFullSweep { get; set; }
 
         public List<double> Build(NestItem item, ClassificationResult classification, Box workArea)
         {
@@ -86,9 +83,6 @@ namespace OpenNest.Engine.Fill
         private List<double> BuildIrregularAngles(NestItem item, double primaryAngle, Box workArea)
         {
             var baseAngles = new[] { primaryAngle, primaryAngle + Angle.HalfPI };
-
-            if (knownGoodAngles.Count > 0 && !ForceFullSweep)
-                return BuildPrunedList(baseAngles);
 
             var angles = new List<double>(baseAngles);
 
@@ -150,33 +144,9 @@ namespace OpenNest.Engine.Fill
             return mlAngles;
         }
 
-        private List<double> BuildPrunedList(double[] baseAngles)
-        {
-            var pruned = new List<double>(baseAngles);
-            foreach (var a in knownGoodAngles)
-            {
-                if (!ContainsAngle(pruned, a))
-                    pruned.Add(a);
-            }
-
-            Debug.WriteLine(
-                $"[AngleCandidateBuilder] Pruned to {pruned.Count} angles (known-good)"
-            );
-            return pruned;
-        }
-
         private static bool ContainsAngle(List<double> angles, double angle)
         {
             return angles.Any(existing => existing.IsEqualTo(angle));
-        }
-
-        public void RecordProductive(List<AngleResult> angleResults)
-        {
-            foreach (var ar in angleResults)
-            {
-                if (ar.PartCount > 0)
-                    knownGoodAngles.Add(Angle.ToRadians(ar.AngleDeg));
-            }
         }
     }
 }

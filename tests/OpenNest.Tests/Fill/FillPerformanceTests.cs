@@ -363,7 +363,7 @@ public class FillPerformanceTests
         var item = new NestItem { Drawing = new Drawing("performance-L", program) };
         var workArea = new Box(3, 5, 120, 80);
         var classification = new ClassificationResult { Type = PartType.Irregular, PrimaryAngle = 0.13 };
-        var builder = new AngleCandidateBuilder { ForceFullSweep = true };
+        var builder = new AngleCandidateBuilder();
         var build = new Func<List<double>>(() => builder.Build(item, classification, workArea));
         // Independent pre-4b fallback expression; exact ordered equality, not only count.
         var expected = new List<double> { classification.PrimaryAngle, classification.PrimaryAngle + OpenNest.Math.Angle.HalfPI };
@@ -385,7 +385,7 @@ public class FillPerformanceTests
             + $"architecture={RuntimeInformation.ProcessArchitecture}; processors={Environment.ProcessorCount}; "
             + $"Stopwatch.Frequency={Stopwatch.Frequency} ticks/s.");
         output.WriteLine("no-model angles: concave L (0,0)-(20,0)-(20,6)-(8,6)-(8,14)-(0,14), "
-            + "primary=0.13 rad, workArea=(3,5,120,80), ForceFullSweep=true; public production builder, no delegates replaced. "
+            + "primary=0.13 rad, workArea=(3,5,120,80); public production builder, no delegates replaced. "
             + $"Initialization completed outside timing; warmup=2 x {warmupCalls}, measured={repetitions} x {callsPerBatch}. "
             + "Synchronous current-thread allocations; construction/assertions/output excluded, loop/result consumption included. "
             + "Warm missing-model branch only, not ONNX inference, cold-start latency, or whole-job speedup.");

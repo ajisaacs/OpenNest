@@ -26,8 +26,7 @@ namespace OpenNest.Engine.Tests.Jobs;
 /// case solves twice in-process and must agree. A digest that differs between machines means
 /// a layout decision depends on the machine (as <c>PairFiller</c>'s batches once followed the
 /// processor count); fix that rather than repinning. The whole-plate Fill nests fill several
-/// irregular drawings with one filler, so later items use the angles
-/// <c>AngleCandidateBuilder.RecordProductive</c> learned from earlier ones.
+/// irregular drawings with one filler.
 /// Re-captured when quantity trimming began keeping interlocked pairs whole
 /// (<c>ShrinkFiller.TrimToCount</c>): nine quantity-limited cases kept their counts but drop
 /// different copies. Whole-job leftovers trying pairs first changed none of these pins.
@@ -69,6 +68,9 @@ namespace OpenNest.Engine.Tests.Jobs;
 /// x = 42 instead of 45.59 and the Horizontal Remnant one at y = 23 instead of 23.5; the mixed
 /// Vertical Remnant nest ends at x = 48 instead of 48.18 and the Horizontal Remnant one at
 /// y = 27.5 instead of 29. The Strip nest and job keep their x extent. All pass the layout check.
+/// The learned-angle nests are now the bar-first nests: a filler no longer limits an item to the
+/// angles that placed the items before it. Only their Fill nest was re-captured, with the same 28
+/// parts; its cross now lies at an angle the bar could not use.
 /// Not pinned: richer mixes that pair parallelogram, chevron or tee parts at oblique angles
 /// with other irregular items. Their Fill and Vertical Remnant nests vary between runs, most
 /// likely because best-fit pair candidates are gathered in a <c>ConcurrentBag</c> and equal
@@ -94,7 +96,7 @@ public class FillStackCharacterizationTests
 
     /// <summary>
     /// 46 x 3 bar with a stepped end: irregular, and too long for the 48 x 28 work area at all
-    /// but the sweep angles near 0 and 180 degrees, so only those prove productive and get learned.
+    /// but the sweep angles near 0 and 180 degrees.
     /// </summary>
     private static Program LongBar()
     {
@@ -110,9 +112,8 @@ public class FillStackCharacterizationTests
     }
 
     /// <summary>
-    /// 6 x 6 cross with 2" arms. Filled after <see cref="LongBar"/>, its layout differs between
-    /// the learned (pruned) angle list and a full sweep. (A chevron did until herringbone pairs,
-    /// which do not depend on learned angles, began to win it.)
+    /// 6 x 6 cross with 2" arms. Its layout depends on the angles tried, so it shows a filler
+    /// that reuses the angles of <see cref="LongBar"/>, filled before it.
     /// </summary>
     private static Program Cross()
     {
@@ -290,11 +291,11 @@ public class FillStackCharacterizationTests
         ];
 
     /// <summary>
-    /// The bar fills first and is productive only near 0 and 180 degrees, so the Fill filler
-    /// prunes the cross and notched fills to the angles it learned (see
-    /// <see cref="Nest_LearnedAngleItems_DependsOnLearnedAngles"/>).
+    /// The bar fills first and fits only near 0 and 180 degrees; the cross and notched fills
+    /// after it must still try every angle
+    /// (<see cref="Fill_AfterADifferentPart_MatchesAFreshFiller"/>).
     /// </summary>
-    private static List<NestItem> LearnedAngleItems() =>
+    private static List<NestItem> BarFirstItems() =>
         [
             new() { Drawing = new Drawing("bar", LongBar()), Quantity = 3 },
             new() { Drawing = new Drawing("cross", Cross()), Quantity = 20 },
@@ -334,36 +335,43 @@ public class FillStackCharacterizationTests
     }
 
     [Theory]
-    [InlineData("Fill", 28, "58E544673B69F3CB")]
+    [InlineData("Fill", 28, "E401EE62F1774607")]
     [InlineData("Strip", 28, "BB448C553CFECBD8")]
     [InlineData("Vertical Remnant", 28, "E146E6F08C26C375")]
     [InlineData("Horizontal Remnant", 27, "2A1D753C97A4DEC5")]
-    public void Nest_LearnedAngleItems_PinnedLayout(
+    public void Nest_BarFirstItems_PinnedLayout(
         string strategy,
         int expectedCount,
         string expectedDigest
     )
     {
-        var layout = Stable(() => NestLayout(strategy, LearnedAngleItems));
+        var layout = Stable(() => NestLayout(strategy, BarFirstItems));
 
         AssertPinned(layout, expectedCount, expectedDigest);
     }
 
     /// <summary>
-    /// Keeps <see cref="Nest_LearnedAngleItems_PinnedLayout"/> sensitive to learned angles: the
-    /// Fill layout must differ from the same nest with a full sweep for every item. If this
-    /// fails, the fixture no longer catches a filler that forgets learned angles between items.
+    /// The bar fits only near 0 and 180 degrees. A filler that carried those angles over to the
+    /// cross, whose angles are measured from its own canonical position, would miss layouts.
     /// </summary>
     [Fact]
-    public void Nest_LearnedAngleItems_DependsOnLearnedAngles()
+    public void Fill_AfterADifferentPart_MatchesAFreshFiller()
     {
-        string Solve(bool fullSweep)
-        {
-            var filler = new PlateFiller(MakePlate()) { ForceFullAngleSweep = fullSweep };
-            return Layout(filler.Nest(LearnedAngleItems(), null, CancellationToken.None));
-        }
+        var reused = new PlateFiller(MakePlate());
+        FillWholePlate(reused, "bar", LongBar());
 
-        Assert.NotEqual(Solve(fullSweep: true), Solve(fullSweep: false));
+        var afterBar = FillWholePlate(reused, "cross", Cross());
+        var fresh = FillWholePlate(new PlateFiller(MakePlate()), "cross", Cross());
+
+        Assert.Equal(fresh, afterBar);
+    }
+
+    private static string FillWholePlate(PlateFiller filler, string name, Program program)
+    {
+        var item = new NestItem { Drawing = new Drawing(name, program) };
+        var parts = filler.Fill(item, filler.Plate.WorkArea(), null, CancellationToken.None);
+        Assert.NotEmpty(parts);
+        return Layout(parts);
     }
 
     // --- interactive fill beside clamps ---
