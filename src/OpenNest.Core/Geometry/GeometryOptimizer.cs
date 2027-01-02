@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using OpenNest.Math;
 
 namespace OpenNest.Geometry
@@ -11,6 +10,7 @@ namespace OpenNest.Geometry
         public static void Optimize(IList<Arc> arcs) =>
             MergePass(
                 arcs,
+                arc => arc.Center.X,
                 (a, b) => a.IsCoradialTo(b),
                 (Arc a, Arc b, out Arc joined) => TryJoinArcs(a, b, out joined)
             );
@@ -18,6 +18,7 @@ namespace OpenNest.Geometry
         public static void Optimize(IList<Line> lines) =>
             MergePass(
                 lines,
+                line => line.IsVertical() ? line.StartPoint.X : line.YIntercept(),
                 (a, b) => a.IsCollinearTo(b),
                 (Line a, Line b, out Line joined) => TryJoinLines(a, b, out joined)
             );
@@ -222,38 +223,63 @@ namespace OpenNest.Geometry
 
         private delegate bool TryJoin<T>(T a, T b, out T joined);
 
+        // Joins each item to the ones after it that it is related to, in the order of the list:
+        // which ones join can depend on that order. Related items have positions within the
+        // tolerance of each other, so only those are compared.
         private static void MergePass<T>(
             IList<T> items,
+            Func<T, double> position,
             Func<T, T, bool> related,
             TryJoin<T> tryJoin
         )
             where T : class
         {
+            var positions = new SortedPositions(items.Select(position));
+            var isJoined = new bool[items.Count];
+
             for (var i = 0; i < items.Count; ++i)
             {
+                if (isJoined[i])
+                    continue;
+
                 var item = items[i];
-                var candidates = FindRelated(items, item, i, related);
-                var index = 0;
+                var candidates = positions
+                    .Near(position(item))
+                    .Where(other => other > i && !isJoined[other] && related(item, items[other]))
+                    .Order()
+                    .ToList();
+                var next = 0;
 
-                while (index < candidates.Count)
+                while (next < candidates.Count)
                 {
-                    var candidate = candidates[index];
-
-                    if (!tryJoin(item, candidate, out var joined))
+                    if (!tryJoin(item, items[candidates[next]], out var joined))
                     {
-                        index++;
+                        next++;
                         continue;
                     }
 
-                    candidates.Remove(candidate);
-                    items.Remove(candidate);
+                    isJoined[candidates[next]] = true;
+                    candidates.RemoveAt(next);
 
                     item = joined;
-                    index = 0;
+                    next = 0;
                 }
 
                 items[i] = item;
             }
+
+            RemoveWhere(items, isJoined);
+        }
+
+        private static void RemoveWhere<T>(IList<T> items, bool[] isRemoved)
+        {
+            var kept = 0;
+            for (var i = 0; i < isRemoved.Length; i++)
+                if (!isRemoved[i])
+                    items[kept++] = items[i];
+
+            while (items.Count > kept)
+                items.RemoveAt(items.Count - 1);
         }
 
         public static bool TryJoinLines(Line line1, Line line2, out Line lineOut)
@@ -377,43 +403,44 @@ namespace OpenNest.Geometry
             return true;
         }
 
-        /// <summary>
-        /// The items from <paramref name="startIndex"/> on, other than <paramref name="item"/>
-        /// itself, that are <paramref name="related"/> to it, in their order in the list. Which
-        /// ones join can depend on that order, so it must not vary from run to run.
-        /// </summary>
-        private static List<T> FindRelated<T>(
-            IList<T> items,
-            T item,
-            int startIndex,
-            Func<T, T, bool> related
-        )
-            where T : class
+        /// <summary>Finds which of many positions are close to a given one.</summary>
+        private sealed class SortedPositions
         {
-            var matches = new List<int>();
+            // Twice the tolerance, so that rounding never leaves out one that is just within it.
+            private const double Reach = 2 * Tolerance.Epsilon;
 
-            Parallel.For(
-                startIndex,
-                items.Count,
-                index =>
+            private readonly double[] sorted;
+            private readonly int[] indexes;
+
+            public SortedPositions(IEnumerable<double> positions)
+            {
+                sorted = positions.ToArray();
+                indexes = Enumerable.Range(0, sorted.Length).ToArray();
+                Array.Sort(sorted, indexes);
+            }
+
+            /// <summary>The indexes of the positions near the given one, in no order.</summary>
+            public IEnumerable<int> Near(double position)
+            {
+                for (var i = FirstFrom(position - Reach);
+                    i < sorted.Length && sorted[i] <= position + Reach; i++)
+                    yield return indexes[i];
+            }
+
+            private int FirstFrom(double position)
+            {
+                var (low, high) = (0, sorted.Length);
+                while (low < high)
                 {
-                    var candidate = items[index];
-
-                    if (Object.ReferenceEquals(item, candidate))
-                        return;
-
-                    if (!related(item, candidate))
-                        return;
-
-                    lock (matches)
-                    {
-                        matches.Add(index);
-                    }
+                    var middle = (low + high) / 2;
+                    // CompareTo sorts a position that is not a number first, as the sort did.
+                    if (sorted[middle].CompareTo(position) < 0)
+                        low = middle + 1;
+                    else
+                        high = middle;
                 }
-            );
-
-            matches.Sort();
-            return matches.ConvertAll(index => items[index]);
+                return low;
+            }
         }
     }
 }

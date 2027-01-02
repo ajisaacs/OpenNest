@@ -67,6 +67,29 @@ public class GeometryOptimizerTests
         }
     }
 
+    // Each way around, so that the one further on is found on either side of the first.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    [InlineData(1000, 1)]
+    [InlineData(1000, -1)]
+    public void LinesAndArcs_JustWithinTheToleranceOfEachOther_Join(double at, int side)
+    {
+        var aside = at + side * Tolerance.Epsilon * 0.99;
+        List<Line> upright =
+            [new(at, 0, at, 1), new(at + 5, 0, at + 5, 1), new(aside, 1, aside, 2)];
+        List<Line> level = [new(0, at, 1, at), new(0, at + 5, 1, at + 5), new(1, aside, 2, aside)];
+        List<Arc> arcs = [new(at, 0, 1, 0, 1), new(at + 5, 0, 1, 0, 1), new(aside, 0, 1, 1, 2)];
+
+        GeometryOptimizer.Optimize(upright);
+        GeometryOptimizer.Optimize(level);
+        GeometryOptimizer.Optimize(arcs);
+
+        Assert.Equal([2, 1], upright.Select(line => line.Length), (a, b) => a.IsEqualTo(b));
+        Assert.Equal([2, 1], level.Select(line => line.Length), (a, b) => a.IsEqualTo(b));
+        Assert.Equal([2, 1], arcs.Select(arc => arc.SweepAngle()), (a, b) => a.IsEqualTo(b));
+    }
+
     [Fact]
     public void Arcs_OfDifferentColors_DoNotJoin()
     {
