@@ -28,6 +28,9 @@
   "HeadHeightUnlockCode": "",
   "HeadHeightLockDistance": 0.4,
   "HeadRaiseCode": "",
+  "LowerLiftOnShortTravels": false,
+  "ShortTravelLift": 0.25,
+  "ShortTravelUpTo": 2,
   "MaterialCodes": {
     "Mild Steel": "MSN",
     "Mild Steel, O2": "MS",

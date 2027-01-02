@@ -19,7 +19,10 @@ public class PostSettingsLayoutTests
 
         Assert.NotNull(sections);
         Assert.Equal(
-            new[] { "Machine", "Sheets", "Material", "Program output", "Cutting conditions", "Macros" },
+            new[]
+            {
+                "Machine", "Sheets", "Material", "Program output", "Cutting conditions", "Head lift", "Macros",
+            },
             sections.Select(s => s.Name)
         );
         Assert.All(sections, s => Assert.NotEmpty(s.Description));

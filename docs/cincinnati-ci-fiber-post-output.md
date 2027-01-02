@@ -81,6 +81,8 @@ uses the Cincinnati machine-sample convention, not a generic TF5200 laser API:
   material's lift height (see [macro meanings](#macro-meanings)). To go higher, enter an **Extra raise** macro (`L#`) or code; it is
   written just before the marked rapid's `G0`, and for a marked hole call before its hole's first `G0`. The
   block is blank by default, and nothing is written then.
+- With **Lift less on short travels** on, a cut followed by a short, clear travel gets a lower lift;
+  see [short travels](#short-travels).
 - Common lines cut once: see [common lines](#common-lines) below.
 - Contour geometry comes from Core's shared `PostContours` (`OpenNest.CNC.Posting`):
   hole subprograms and incremental programs are flattened to sheet coordinates,
@@ -218,6 +220,45 @@ With marks written, a plate set to etch the grain on its drops gets those marks 
 leading marks, so later restart labels move up by their count; a long rapid out to them or back to
 the first part takes `HeadRaiseCode` when it is set. See
 [grain marks on drops](grain-marks.md).
+
+## Short travels
+
+`ZHSOFF` lifts the head after every cut by `V.P.Z_LIFT`, in millimeters, which `L0` sets to the
+material's lift (1 in for most). **Lift less on short travels** (under **Head lift**, off by default)
+writes a lower value after `L0`:
+
+```text
+N1:
+/L "L0"
+/V.P.Z_LIFT=6.35
+V.E.R3=1
+G0X4Y7
+```
+
+The value holds for the lift at the end of that one cut, because the next `L0` sets the material's
+again. **Short travel lift** (0.25 in by default, 0.1 to 1) is the lift; keep it below the
+material's, which it replaces, and **Short travels up to** (2 in)
+the longest travel that counts, from the end of one cut to the next pierce. Both are in inches, for
+millimeter nests too.
+
+Every other travel keeps the material's lift:
+
+- one that touches anything already cut on the sheet or runs inside it (`CutsSoFar`), the hole just cut
+  included. So a hole with a lead-out, which ends inside its slug, always gets the full lift. A part's
+  open cuts, such as an outline cut in pieces around its tabs, count as the whole box around them. The
+  slits that lead-ins and lead-outs leave in the scrap do not count;
+- one Plan Cutting marked to raise the head;
+- to or from an etch mark, a cut-off or a common-line cut, and the last travel on a sheet.
+
+The head height lock (`L16`) cannot do this. It only stops height following, which `ZHSOFF` does
+itself just before it lifts.
+
+**Not yet run on the machine.** Dry run it with the laser off, then try scrap:
+
+- The check follows the beam's path, not the width of the head. A part tipped up beside the path can
+  still be hit.
+- The materials read from the control pierce at 0.4 in or higher. With a lower lift the head may still
+  rise when it reaches the next pierce, perhaps standing still, so time it against the full lift.
 
 ## Where a program starts
 
@@ -395,7 +436,7 @@ See [CIFiberPostConfig](../src/Posts/OpenNest.Posts.CincinnatiCIFiber/CIFiberPos
 for macro names, material mappings, unit codes, precision, and table limits.
 The post is named for the machine family; table size belongs in configuration.
 In the desktop app these settings open in a sectioned editor (Machine, Sheets,
-Material, Program output, Cutting conditions, Macros) with a material-code table; values are
+Material, Program output, Cutting conditions, Head lift, Macros) with a material-code table; values are
 validated and saved only when OK is pressed. **Macros** lists every code the post writes in one
 table (`PostCodeGrid`), in program order under **Program**, **Each cut**, **Etching** and **Head height**. Only
 the code can be edited, and the selected row's full help shows below. Any post gets the table by
@@ -493,7 +534,8 @@ Every program is read back with the reader below and compared with the nest befo
 written (`CIFiberReadBackCheck`), so a program that would cut something else is refused and an
 existing file is left alone. For each sheet layout, in order, it compares the size and quantity,
 and for each cut the pierce, the compensation side, any head raise block the settings ask for, and every move's end,
-arc center, direction and length, within the posted decimals. Units and thickness are compared once.
+arc center, direction and length, within the posted decimals. A head lift set where
+[short travels](#short-travels) do not allow it is refused. Units and thickness are compared once.
 
 The refusal names the sheet layout, cut and part. A setting that changes what the program means,
 such as a macro name used for two purposes, can cause it.
@@ -601,7 +643,8 @@ one program per sheet.
 [Condition tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberConditionTests.cs) cover the size
 limits, the size measure and settings saved by older versions;
 [etch tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberEtchTests.cs) the mark blocks and their
-order; [skipped-mark tests](../tests/OpenNest.Tests/Diagnostics/SkippedMarkRapidTests.cs) the check of
+order; [short-travel tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberShortTravelTests.cs) which
+travels get the lower lift; [skipped-mark tests](../tests/OpenNest.Tests/Diagnostics/SkippedMarkRapidTests.cs) the check of
 the rapids that replace marks left out; [multi-sheet tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberMultiSheetTests.cs) plate
 quantity, the lines between sheets, restart labels and the 9999 limit;
 [machine-value tests](../tests/OpenNest.Tests/CincinnatiCIFiber/CIFiberMachineValuesTests.cs) the

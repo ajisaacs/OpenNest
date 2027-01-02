@@ -169,6 +169,12 @@ public sealed class PostedCut
     /// </summary>
     public List<(int Before, bool Lock)> HeadLocks { get; } = new();
 
+    /// <summary>
+    /// How far the program lifts the head after the cut, in millimeters, when it sets that itself;
+    /// null when the material's lift is used, and not a number when the value cannot be read.
+    /// </summary>
+    public double? LiftAfter { get; set; }
+
     /// <summary>The line the cut starts on (its label or first macro).</summary>
     public int FirstLine { get; set; }
 

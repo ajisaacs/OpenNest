@@ -152,6 +152,7 @@ public sealed class CIFiberProgramReader
         private static readonly Regex ControlMessage = Pattern(@"^#MSG\b");
         private static readonly Regex Dwell = Pattern(@"^G0?4\s+(?:\d+\.?\d*|\.\d+)$");
         private static readonly Regex PartCounter = Pattern(@"^V\.[EP]\.PART_NO\s*=");
+        private static readonly Regex HeadLift = Pattern(@"^V\.P\.Z_LIFT\s*=\s*(.*)$");
         private static readonly Regex Parameter = Pattern(@"^P\d+\s*=");
         private static readonly Regex PartNumberComment = AnyCase(@"^PART\s*#\s*(\d+)$");
         private static readonly Regex PartNameComment = AnyCase(@"^PART\s*:\s*(.*)$");
@@ -374,6 +375,12 @@ public sealed class CIFiberProgramReader
                 // Values keep their case (the material code is compared without it).
                 var equals = text.IndexOf('=');
                 ReadVariable(variable.Groups[1].Value, equals >= 0 ? text[(equals + 1)..].Trim() : "", number);
+                return;
+            }
+            if (HeadLift.Match(upper) is { Success: true } lift)
+            {
+                EnsureCut(number);
+                _cut.Cut.LiftAfter = ReadLift(lift.Groups[1].Value, number);
                 return;
             }
             if (Dwell.IsMatch(upper))
@@ -681,6 +688,14 @@ public sealed class CIFiberProgramReader
                     _program.Warn(number, $"Unknown value V.E.{name}.");
                     return;
             }
+        }
+
+        private double ReadLift(string value, int number)
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lift))
+                return lift;
+            _program.Warn(number, $"V.P.Z_LIFT is not a number: \"{value}\".");
+            return double.NaN;
         }
 
         private double? Number(string value, int number, string name)
@@ -1274,7 +1289,7 @@ public sealed class CIFiberProgramReader
         private static bool SameCut(PostedCut a, PostedCut b)
         {
             if (a.Kind != b.Kind || a.Condition != b.Condition || a.Compensation != b.Compensation
-                || a.RaisedBefore != b.RaisedBefore || !a.HeadLocks.SequenceEqual(b.HeadLocks)
+                || a.RaisedBefore != b.RaisedBefore || a.LiftAfter != b.LiftAfter || !a.HeadLocks.SequenceEqual(b.HeadLocks)
                 || !Near(a.Pierce, b.Pierce) || a.Moves.Count != b.Moves.Count)
                 return false;
             for (var m = 0; m < a.Moves.Count; m++)

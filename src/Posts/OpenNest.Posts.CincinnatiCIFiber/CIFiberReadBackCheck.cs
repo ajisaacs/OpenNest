@@ -20,6 +20,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     public sealed class CIFiberReadBackCheck
     {
         private const double HeaderTolerance = 0.001;
+        private const double LiftTolerance = 0.001;
 
         private readonly CIFiberPostConfig _config;
         private readonly double _pointTolerance;
@@ -37,7 +38,19 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private sealed record Move(Motion Motion, double Length);
 
         private sealed record Cut(string PartName, Vector Pierce, PostedCompensation Compensation, bool Raised,
-            List<Move> Moves, IReadOnlyList<(int Before, bool Lock)> HeadLocks);
+            List<Move> Moves, IReadOnlyList<(int Before, bool Lock)> HeadLocks)
+        {
+            /// <summary>The nest's part; null for a cut read from the program.</summary>
+            public Part Part { get; init; }
+
+            public bool IsMark { get; init; }
+
+            /// <summary>The head lifts fully before and after it (<see cref="CIFiberShortTravels"/>).</summary>
+            public bool KeepsFullLift { get; init; }
+
+            /// <summary>The lift after the cut in millimeters, when it is not the material's.</summary>
+            public double? LiftAfter { get; init; }
+        }
 
         /// <summary>
         /// Refuses <paramref name="program"/> unless it cuts <paramref name="plates"/>, in order,
@@ -45,7 +58,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         /// </summary>
         public void EnsureMatches(Nest nest, IReadOnlyList<Plate> plates, string program)
         {
-            var expected = plates.Select(plate => ExpectedCuts(plate, LockDistance(nest))).ToList();
+            var expected = plates
+                .Select(plate => WithLowLifts(ExpectedCuts(plate, LockDistance(nest)), nest.Units)).ToList();
             if (expected.All(cuts => cuts.Count == 0))
                 return;
 
@@ -113,6 +127,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             // An extra raise is harmless; a missing one leaves the head lower than the settings ask for.
             if (_config.HasHeadRaiseCode() && expected.Raised && !read.Raised)
                 return "does not raise the head before its rapid";
+            // Leaving the material's lift is always safe; another only where the settings and the travel allow it.
+            if (read.LiftAfter is { } lift && !(System.Math.Abs(lift - (expected.LiftAfter ?? double.NaN)) <= LiftTolerance))
+                return "sets a head lift after it that the post settings and the travel do not allow";
             if (!expected.HeadLocks.SequenceEqual(read.HeadLocks))
                 return "does not lock and unlock the head height where it should at the far sheet edge";
             if (expected.Moves.Count != read.Moves.Count)
@@ -189,6 +206,17 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             return WithMotion(cuts);
         }
 
+        /// <summary>The cuts with the lower lift on those followed by a short, clear travel.</summary>
+        private List<Cut> WithLowLifts(List<Cut> cuts, Units units)
+        {
+            var steps = cuts.Select(cut => new CIFiberShortTravels.Step(cut.Part, cut.Pierce,
+                cut.Moves.Select(move => move.Motion).ToList(), cut.Raised, cut.IsMark, cut.KeepsFullLift)).ToList();
+            var low = CIFiberShortTravels.LowLifts(steps, _config, units);
+            return cuts.Select((cut, i) => low[i]
+                ? cut with { LiftAfter = CIFiberShortTravels.LiftMillimeters(_config) }
+                : cut).ToList();
+        }
+
         /// <summary>
         /// Whether a cut-off segment planned from the far sheet edge must be cut toward it: without
         /// head-height lock codes nothing may start at that edge.
@@ -207,7 +235,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             var farEdge = planned.Pierce;
             var nearEnd = planned.UnlockedCuts().Single().EndPoint;
             return new Cut(part.BaseDrawing.Name ?? "", nearEnd, PostedCompensation.None, true,
-                Moves(nearEnd, [new LinearMove(farEdge)]), []);
+                Moves(nearEnd, [new LinearMove(farEdge)]), [])
+            { Part = part, KeepsFullLift = true };
         }
 
         /// <summary>The configured lock distance, in the nest's units.</summary>
@@ -265,7 +294,12 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             motions.AddRange(withoutLockedCuts ? contour.UnlockedCuts() : contour.Cuts);
 
             return new Cut(part.BaseDrawing?.Name ?? "", pierce, compensation, raised,
-                Moves(pierce, motions), []);
+                Moves(pierce, motions), [])
+            {
+                Part = part,
+                IsMark = contour.IsMark,
+                KeepsFullLift = CIFiberShortTravels.KeepsFullLift(part, contour),
+            };
         }
 
         // ----- what the program cuts -----
@@ -273,7 +307,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private List<Cut> ReadCuts(PostedSheet sheet) =>
             WithMotion(sheet.Parts.SelectMany(part => part.Cuts.Select(cut =>
                 new Cut(part.Name, cut.Pierce, cut.Compensation, cut.RaisedBefore, Moves(cut.Pierce, cut.Moves),
-                    cut.HeadLocks))));
+                    cut.HeadLocks)
+                { LiftAfter = cut.LiftAfter })));
 
         // ----- motion -----
 

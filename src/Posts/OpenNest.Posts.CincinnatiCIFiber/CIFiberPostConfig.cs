@@ -40,8 +40,13 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         Description = "Which cutting condition each contour gets, by its size: small (L2), medium (L3) or large (L4). Cut-offs and common-line cuts always use large. The codes are under Macros."
     )]
     [PostSettingsSection(
-        MacrosSection,
+        HeadLiftSection,
         5,
+        Description = "How far the head lifts between cuts. The machine lifts it after every cut by the material's Z Lift, set on the control."
+    )]
+    [PostSettingsSection(
+        MacrosSection,
+        6,
         Description = "The codes a program calls, in the order it uses them. Click a code to change it. Each must exist on the machine."
     )]
     public class CIFiberPostConfig
@@ -51,6 +56,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private const string MaterialSection = "Material";
         private const string OutputSection = "Program output";
         private const string ConditionsSection = "Cutting conditions";
+        private const string HeadLiftSection = "Head lift";
         private const string MacrosSection = "Macros";
 
         /// <summary>Emitted in the "( CONFIGURATION - ... )" header comment.</summary>
@@ -407,6 +413,52 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         [PostCode("Head height", "Extra raise", "Goes higher before the rapids that need it")]
         [JsonConverter(typeof(CodeLineConverter))]
         public string HeadRaiseCode { get; set; } = "";
+
+        /// <summary>
+        /// Lift the head by <see cref="ShortTravelLift"/> instead of the material's lift when the
+        /// next cut is close and nothing already cut lies between (<see cref="CIFiberShortTravels"/>).
+        /// Off by default: not yet run on the machine.
+        /// </summary>
+        [DisplayName("Lift less on short travels")]
+        [Description(
+            "The head lifts only by \"Short travel lift\" when the next cut is close and the way there passes over nothing "
+                + "already cut. Every other travel keeps the material's lift, and so do etch marks, cut-offs and common "
+                + "lines. Not yet tried on the machine: a part tipped up beside the path can still be hit, so dry run it "
+                + "with the laser off, then try scrap."
+        )]
+        [PostSetting(HeadLiftSection, 0)]
+        public bool LowerLiftOnShortTravels { get; set; }
+
+        /// <summary>The lift on a short travel, in inches, for millimeter nests too.</summary>
+        [DisplayName("Short travel lift (in)")]
+        [Description(
+            "How far the head lifts on a short travel, always in inches. It replaces the material's lift, so keep "
+                + "it below that. Most materials pierce at 0.4 in or higher, so with less than that the head may still rise "
+                + "when it gets there. Used only with \"Lift less on short travels\" on."
+        )]
+        [PostSetting(HeadLiftSection, 1, Minimum = SmallestShortTravelLift, Maximum = LargestShortTravelLift, DecimalPlaces = 3)]
+        public double ShortTravelLift
+        {
+            get => _shortTravelLift;
+            set => _shortTravelLift = System.Math.Clamp(value, SmallestShortTravelLift, LargestShortTravelLift);
+        }
+
+        private double _shortTravelLift = 0.25;
+
+        // Well clear of the 0.02 to 0.04 in the head cuts at, so a mistyped 0 never drags the nozzle.
+        private const double SmallestShortTravelLift = 0.1;
+
+        // The lift most materials have already.
+        private const double LargestShortTravelLift = 1;
+
+        /// <summary>The longest travel, in inches, that counts as short.</summary>
+        [DisplayName("Short travels up to (in)")]
+        [Description(
+            "The longest travel that counts as short, from the end of one cut to the next pierce, always in inches. "
+                + "Used only with \"Lift less on short travels\" on."
+        )]
+        [PostSetting(HeadLiftSection, 2, Minimum = 0, Maximum = 200, DecimalPlaces = 3)]
+        public double ShortTravelUpTo { get; set; } = 2;
 
         /// <summary>Whether the head-raise block is set.</summary>
         public bool HasHeadRaiseCode() => !string.IsNullOrWhiteSpace(HeadRaiseCode);

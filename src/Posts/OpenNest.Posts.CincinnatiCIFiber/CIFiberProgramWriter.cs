@@ -33,6 +33,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
     ///     N&lt;n&gt;: /L "L1" V.E.R3=&lt;n&gt; G0X..Y..   (etch setup; etch marks first, when written)
     ///          /L "L7"  G1/G2/G3 ...  /L "ZHSOFF"   (etch)
     ///     N&lt;n&gt;: /L "L0" V.E.R3=&lt;n&gt; G0X..Y..   (pierce)
+    ///          (/V.P.Z_LIFT=6.35 after L0 when the travel after the cut is short, if turned on)
     ///          /L "L4" (large) | /L "L3" (medium) | /L "L2" (small), by contour size,
     ///          then G41 | G42   (whichever puts the kerf in the scrap)
     ///          G1X..Y..          (lead-in, or G2/G3)
@@ -76,6 +77,9 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         private const double CubicMillimetersPerCubicInch = 16387.064;
 
         private readonly PostMachineValues _machine;
+
+        // The cuts being written that the head lifts less after.
+        private readonly HashSet<PostContour> _lowLifts = new();
 
         /// <summary>The header line naming what posted the program (<see cref="PostSource"/>); null for none.</summary>
         public string SourceComment { get; init; }
@@ -248,6 +252,7 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             var cuts = runs.Select(run => run.Plate).Distinct()
                 .ToDictionary(plate => plate, plate => PartCuts(plate, lockDistance));
             var firstLabels = NumberSheets(runs, cuts);
+            FindLowLifts(cuts.Values, nest.Units);
 
             WriteHeader(nest, runs.Count > 0 ? runs[0].Plate : nest.Plates.FirstOrDefault(), runs, w);
             WriteRestartSheetSizes(nest, runs, firstLabels, w);
@@ -273,6 +278,20 @@ namespace OpenNest.Posts.CincinnatiCIFiber
             }
 
             WriteTail(w);
+        }
+
+        private void FindLowLifts(IEnumerable<List<PartCut>> sheets, Units units)
+        {
+            _lowLifts.Clear();
+            foreach (var parts in sheets)
+            {
+                var cuts = parts.SelectMany(cut => cut.Contours.Select(contour => (cut.Part, Contour: contour))).ToList();
+                var steps = cuts.Select(cut => new CIFiberShortTravels.Step(cut.Part, cut.Contour.Pierce,
+                    CIFiberShortTravels.MovesOf(cut.Contour), cut.Contour.Raised, cut.Contour.IsMark,
+                    CIFiberShortTravels.KeepsFullLift(cut.Part, cut.Contour))).ToList();
+                var low = CIFiberShortTravels.LowLifts(steps, _config, units);
+                _lowLifts.UnionWith(cuts.Where((_, i) => low[i]).Select(cut => cut.Contour));
+            }
         }
 
         /// <summary>
@@ -710,6 +729,8 @@ namespace OpenNest.Posts.CincinnatiCIFiber
         {
             CIFiberFormatter.Line(w, $"N{contourNumber}:");
             CIFiberFormatter.Line(w, SkippableLine(_config.LayerCancel));
+            if (_lowLifts.Contains(contour))
+                CIFiberFormatter.Line(w, CIFiberShortTravels.LiftLine(_config));
             CIFiberFormatter.Line(w, $"V.E.R3={contourNumber}");
             WriteRapidToPierce(contour, w);
 
