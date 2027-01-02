@@ -43,6 +43,30 @@ public class GeometryOptimizerTests
         Assert.Equal(2, line.Length, 6);
     }
 
+    // The first line is in line with those on either side of it, which are not in line with each
+    // other, so which ones it joins depends on which it meets first.
+    [Fact]
+    public void Lines_JoinInTheOrderTheyAreDrawn_EveryTime()
+    {
+        const double aside = Tolerance.Epsilon * 0.8;
+        static Line Upright(double x) => new(x, 0, x, 1) { Layer = Cut, Color = Green };
+
+        for (var run = 0; run < 20; run++)
+        {
+            List<Line> lines =
+            [
+                Upright(0),
+                .. Enumerable.Range(1, 200).Select(x => Upright(x)),
+                Upright(aside),
+                .. Enumerable.Range(0, 3000).Select(_ => Upright(-aside)),
+            ];
+
+            GeometryOptimizer.Optimize(lines);
+
+            Assert.Equal(aside, lines[0].EndPoint.X);
+        }
+    }
+
     [Fact]
     public void Arcs_OfDifferentColors_DoNotJoin()
     {

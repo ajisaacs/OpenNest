@@ -379,7 +379,8 @@ namespace OpenNest.Geometry
 
         /// <summary>
         /// The items from <paramref name="startIndex"/> on, other than <paramref name="item"/>
-        /// itself, that are <paramref name="related"/> to it.
+        /// itself, that are <paramref name="related"/> to it, in their order in the list. Which
+        /// ones join can depend on that order, so it must not vary from run to run.
         /// </summary>
         private static List<T> FindRelated<T>(
             IList<T> items,
@@ -389,7 +390,7 @@ namespace OpenNest.Geometry
         )
             where T : class
         {
-            var matches = new List<T>();
+            var matches = new List<int>();
 
             Parallel.For(
                 startIndex,
@@ -406,12 +407,13 @@ namespace OpenNest.Geometry
 
                     lock (matches)
                     {
-                        matches.Add(candidate);
+                        matches.Add(index);
                     }
                 }
             );
 
-            return matches;
+            matches.Sort();
+            return matches.ConvertAll(index => items[index]);
         }
     }
 }
