@@ -41,6 +41,17 @@ public sealed class NestSequenceTests
     }
 
     [Fact]
+    public void Allocation_StepsOverOffensiveNames()
+    {
+        using var factory = new ServerFactory();
+        using var database = new NestDatabase(factory.DatabasePath, pooling: false);
+        database.Insert(Guid.NewGuid(), new NestRecord { Name = "N26-KKJ" }, [1]);
+
+        Assert.Equal("N26-KKL", NestNames.Format(2026, database.AllocateNestNumber(2026)));
+        Assert.Equal("N26-KKM", NestNames.Format(2026, database.AllocateNestNumber(2026)));
+    }
+
+    [Fact]
     public async Task Allocation_IsUniqueUnderConcurrentClients()
     {
         using var factory = new ServerFactory();

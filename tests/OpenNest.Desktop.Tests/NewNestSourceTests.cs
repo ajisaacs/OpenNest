@@ -53,6 +53,17 @@ public sealed class NewNestSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task FileMode_StepsOverOffensiveNames()
+    {
+        Assert.True(NestNames.TryParse("N26-KKK", 2026, out var skipped));
+        user.NestNumber = skipped;
+        user.LastNestCreatedDate = Now.Date;
+
+        Assert.Equal("N26-KKL", (await Source().CreateAsync()).Nest.Name);
+        Assert.Equal("N26-KKM", (await Source().CreateAsync()).Nest.Name);
+    }
+
+    [Fact]
     public async Task FileMode_RestartsTheCounterInANewYear()
     {
         user.NestNumber = 40;

@@ -31,4 +31,26 @@ public class NestNamesTests
     [InlineData("N26-ZZZZZZZZZ")]
     public void TryParse_RejectsOtherYearsAndNonCanonicalNames(string? name) =>
         Assert.False(NestNames.TryParse(name, 2026, out _));
+
+    [Theory]
+    [InlineData("N26-KKK", "N26-KKL")]
+    [InlineData("N26-666", "N26-667")]
+    [InlineData("N26-JEW", "N26-JEX")]
+    [InlineData("N26-GAY", "N26-GAZ")]
+    [InlineData("N26-3KKK", "N26-3KKL")]
+    [InlineData("N26-KKK2", "N26-KKL2")]
+    public void NextAllowed_StepsOverOffensiveCodes(string skipped, string expected)
+    {
+        // A nest that already has the name still parses, so the counters stay above it.
+        Assert.True(NestNames.TryParse(skipped, 2026, out var number));
+
+        Assert.Equal(expected, NestNames.Format(2026, NestNames.NextAllowed(number)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(122)]
+    public void NextAllowed_KeepsOrdinaryNumbers(int number) =>
+        Assert.Equal(number, NestNames.NextAllowed(number));
 }

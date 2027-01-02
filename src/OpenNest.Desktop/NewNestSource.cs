@@ -153,7 +153,7 @@ public sealed class NewNestSource
             // Offline, an invalid server URL or an older server: fall back to this PC's counter.
         }
 
-        var local = user.NestNumber;
+        var local = NestNames.NextAllowed(user.NestNumber);
         user.NestNumber = local + 1;
         user.Save();
         return local;

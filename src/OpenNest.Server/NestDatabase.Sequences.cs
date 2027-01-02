@@ -16,6 +16,7 @@ public sealed partial class NestDatabase
     /// Allocates the next nest number for <paramref name="year"/>, shared by every client.
     /// The number is also kept above every stored generated name for the year (active or
     /// deleted), so names created offline or before the server counted are never reissued.
+    /// Numbers whose names would be offensive are skipped (<see cref="NestNames.NextAllowed"/>).
     /// </summary>
     public int AllocateNestNumber(int year)
     {
@@ -47,6 +48,8 @@ public sealed partial class NestDatabase
                         next = checked(used + 1);
                 }
             }
+
+            next = NestNames.NextAllowed(next);
 
             using (var command = _connection.CreateCommand())
             {

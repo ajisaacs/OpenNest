@@ -10,14 +10,24 @@ public static class NestNames
 {
     private const string Base29Digits = "2345679ACDEFGHJKLMNPQRTUVWXYZ";
 
+    /// <summary>
+    /// Codes that read as slurs or crude words on a label, never given to a new nest. Only
+    /// codes the alphabet can spell are listed (no 0, 1, 8, B, I, O or S).
+    /// </summary>
+    private static readonly string[] OffensiveCodes =
+    [
+        "5EX", "5HT", "666", "A55", "CNT", "CUM", "DCK", "DYK", "F4G", "FAG", "FAP", "FCK",
+        "FGT", "FKU", "FUC", "FUK", "FUQ", "FUX", "GAY", "GYP", "JAP", "JEW", "KKK", "KNT",
+        "KUM", "KYK", "NAZ", "NGA", "NGR", "PAK", "RAP", "RPE", "TWT", "WTF", "XXX",
+    ];
+
     /// <summary>Earliest and latest years a sequence may be allocated for.</summary>
     public const int MinYear = 2000, MaxYear = 2099;
 
     public static string Format(int year, int number)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(number);
-        var seq = ToBase29(number).PadLeft(3, Base29Digits[0]);
-        return $"N{year % 100:D2}-{seq}";
+        return $"N{year % 100:D2}-{Sequence(number)}";
     }
 
     /// <summary>
@@ -45,6 +55,23 @@ public static class NestNames
         number = (int)value;
         return Format(year, number) == name;
     }
+
+    /// <summary>
+    /// The first number at or after <paramref name="number"/> whose name holds no offensive
+    /// code. Counters give numbers out through this; <see cref="Format"/> and
+    /// <see cref="TryParse"/> still accept every number, so a name already in use stays valid.
+    /// </summary>
+    public static int NextAllowed(int number)
+    {
+        while (IsOffensive(Sequence(number)))
+            number = checked(number + 1);
+        return number;
+    }
+
+    private static bool IsOffensive(string sequence) =>
+        OffensiveCodes.Any(code => sequence.Contains(code, StringComparison.Ordinal));
+
+    private static string Sequence(int number) => ToBase29(number).PadLeft(3, Base29Digits[0]);
 
     private static string ToBase29(int value)
     {

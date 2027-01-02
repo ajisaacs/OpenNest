@@ -274,7 +274,10 @@ then read-only in the desktop until its status changes; see [cut nests](cut-nest
 **File > New** names a nest `N<yy>-<seq>` (`OpenNest.Data.NestNames`): the
 two-digit year and the year's sequence number in a base-29 alphabet without
 look-alike characters (no S, which reads as 5), padded to three digits (24,389 a year before a fourth
-appears). The sequence runs for the whole year. In Database mode the desktop
+appears). The sequence runs for the whole year. Numbers whose code would read as a slur or a
+crude word (`KKK`, `666`) are skipped when a new name is given out, by the server and by the PC's
+own counter (`NestNames.NextAllowed`); a nest that already has such a name keeps it. In Database
+mode the desktop
 asks `POST /api/nest-names/next` for the number, so every PC shares one
 counter per year (`nest_sequences`, schema version 6). The server also keeps
 the number above every stored generated name for that year, active or
